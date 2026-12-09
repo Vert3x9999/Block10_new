@@ -99,6 +99,12 @@ import GoldCoinIcon from './components/GoldCoinIcon';
 import SouvenirArt from './components/SouvenirArt';
 import SouvenirsVaultView from './components/SouvenirsVaultView';
 import ThemeWardrobeModal from './components/ThemeWardrobeModal';
+import LandingView from './components/LandingView';
+import ChangelogModal, {
+  CHANGELOG_SKIP_KEY,
+  CHANGELOG_SESSION_KEY,
+  LATEST_CHANGELOG_VERSION,
+} from './components/ChangelogModal';
 import {
   Trophy,
   RefreshCw,
@@ -143,6 +149,8 @@ import {
   Users,
   Palette,
   ArrowDown,
+  ChevronRight,
+  ScrollText,
 } from 'lucide-react';
 
 interface DragInfo {
@@ -167,6 +175,7 @@ interface PointerSample {
 }
 
 type ViewState =
+  | 'landing'
   | 'home'
   | 'game'
   | 'leaderboard'
@@ -299,8 +308,30 @@ const getItemColorClass = (item: 'hints' | 'undos' | 'refreshes' | 'rotators' | 
 
 const App: React.FC = () => {
   // --- View & Settings ---
-  const [view, setView] = useState<ViewState>('home');
+  const [view, setView] = useState<ViewState>('landing');
   const [gameMode, setGameMode] = useState<GameMode>('infinite');
+  const [showOnlineRewardsModal, setShowOnlineRewardsModal] = useState(false);
+
+  // Auto-popup Changelog before entering the Login Screen (always reopenable from corner button!)
+  const [changelogAutoMode, setChangelogAutoMode] = useState<boolean>(() => {
+    try {
+      const skipped = localStorage.getItem(CHANGELOG_SKIP_KEY) === 'true';
+      const seenSession = sessionStorage.getItem(CHANGELOG_SESSION_KEY) === 'true';
+      return !skipped && !seenSession;
+    } catch {
+      return true;
+    }
+  });
+  const [showChangelog, setShowChangelog] = useState<boolean>(() => {
+    try {
+      const skipped = localStorage.getItem(CHANGELOG_SKIP_KEY) === 'true';
+      const seenSession = sessionStorage.getItem(CHANGELOG_SESSION_KEY) === 'true';
+      return !skipped && !seenSession;
+    } catch {
+      return true;
+    }
+  });
+  const pendingEnterAfterSignInRef = useRef<boolean>(false);
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     return (localStorage.getItem('blockfit-theme') as 'dark' | 'light') || 'dark';
@@ -855,6 +886,10 @@ const App: React.FC = () => {
           }
           setPlayerProfile(profile);
           setIsOnboardingProfile(false);
+          if (pendingEnterAfterSignInRef.current) {
+            pendingEnterAfterSignInRef.current = false;
+            setView('home');
+          }
           fetchPlayerAvatar(user.uid, true)
             .then((url) => setMyAvatarUrl(url))
             .catch(() => {});
@@ -1054,17 +1089,39 @@ const App: React.FC = () => {
   ]);
 
   // --- Account Actions ---
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (enterLobbyAfter = false) => {
     setAuthBusy(true);
     setAuthError(null);
+    if (enterLobbyAfter) {
+      pendingEnterAfterSignInRef.current = true;
+    }
     try {
       await signInWithGoogle();
     } catch (err) {
+      pendingEnterAfterSignInRef.current = false;
       const friendly = formatFirebaseAuthError(err, lang);
       if (friendly) setAuthError(friendly);
     } finally {
       setAuthBusy(false);
     }
+  };
+
+  const handleCloseChangelog = (dontShowAgain = false) => {
+    setShowChangelog(false);
+    setChangelogAutoMode(false);
+    try {
+      sessionStorage.setItem(CHANGELOG_SESSION_KEY, 'true');
+      if (dontShowAgain) {
+        localStorage.setItem(CHANGELOG_SKIP_KEY, 'true');
+      }
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const handleOpenChangelogManually = () => {
+    setChangelogAutoMode(false);
+    setShowChangelog(true);
   };
 
   const handleCreateProfile = async (
@@ -1105,6 +1162,10 @@ const App: React.FC = () => {
       setPlayerProfile(created);
       setIsOnboardingProfile(false);
       setShowAccountModal(false);
+      if (pendingEnterAfterSignInRef.current || view === 'landing') {
+        pendingEnterAfterSignInRef.current = false;
+        setView('home');
+      }
     } catch (err) {
       setAuthError(
         formatFirebaseAuthError(err, lang) ||
@@ -1169,6 +1230,7 @@ const App: React.FC = () => {
       localStorage.setItem('blockfit-online-active-seconds', '0');
       localStorage.setItem('blockfit-online-claimed-milestones', '[]');
       setShowAccountModal(false);
+      setView('landing');
     } finally {
       setAuthBusy(false);
     }
@@ -2345,12 +2407,91 @@ const App: React.FC = () => {
         );
     const totalToolsCount =
       inventory.hints + inventory.undos + inventory.refreshes + inventory.rotators;
+    const readyOnlineCount = ONLINE_REWARD_MILESTONES.filter(
+      (m) => (isDeveloper || activeMinutes >= m.minutes) && !onlineClaimedMilestones.includes(m.minutes)
+    ).length;
+
+    const renderOnlineMilestoneGrid = () => (
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+        {ONLINE_REWARD_MILESTONES.map((m) => {
+          const isClaimed = onlineClaimedMilestones.includes(m.minutes);
+          const isReady = (isDeveloper || activeMinutes >= m.minutes) && !isClaimed;
+          const PrimaryIcon = getItemIcon(m.rewards[0].item);
+          const primaryColor = getItemColorClass(m.rewards[0].item);
+          const isLegendary = m.rarity === 'legendary';
+
+          return (
+            <button
+              key={m.minutes}
+              onClick={() => handleClaimOnlineMilestone(m)}
+              disabled={!isReady}
+              className={`relative flex flex-col items-center justify-between gap-1.5 p-2.5 rounded-xl border text-center transition-all min-h-[92px] ${
+                isClaimed
+                  ? 'bg-slate-100/60 dark:bg-white/[0.03] border-slate-200/60 dark:border-white/[0.05] opacity-55 cursor-default'
+                  : isReady
+                  ? 'bg-gradient-to-b from-amber-400/20 to-amber-500/10 border-amber-400 ring-1 ring-amber-400/50 hover:brightness-110 active:scale-95 cursor-pointer shadow-[0_6px_16px_rgba(245,158,11,0.22)]'
+                  : isLegendary
+                  ? 'bg-amber-500/[0.05] border-amber-400/40 opacity-85 cursor-not-allowed'
+                  : `${themeCls.subSurface} opacity-75 cursor-not-allowed`
+              }`}
+            >
+              <span className="text-xs font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                {m.minutes}
+                {t('minUnit', lang)}
+              </span>
+
+              <div className="flex items-center justify-center gap-1">
+                {m.rewards.length > 1 ? (
+                  m.rewards.map((rw, idx) => {
+                    const Icon = getItemIcon(rw.item);
+                    return (
+                      <Icon key={idx} size={16} className={getItemColorClass(rw.item)} />
+                    );
+                  })
+                ) : (
+                  <PrimaryIcon size={20} className={primaryColor} />
+                )}
+              </div>
+
+              <div className="text-xs font-bold leading-tight text-slate-800 dark:text-slate-100 line-clamp-1">
+                {m.rewards.length > 1
+                  ? `${t(getItemLabelKey(m.rewards[0].item), lang)}+${t(
+                      getItemLabelKey(m.rewards[1].item),
+                      lang
+                    )}`
+                  : `${t(getItemLabelKey(m.rewards[0].item), lang)} ×${m.rewards[0].amount}`}
+              </div>
+
+              <span
+                className={`text-xs font-extrabold flex items-center gap-0.5 ${
+                  isClaimed
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : isReady
+                    ? 'text-amber-600 dark:text-amber-300'
+                    : 'text-slate-400 dark:text-slate-500'
+                }`}
+              >
+                {isClaimed ? (
+                  <>
+                    <Check size={12} /> {t('claimedLabel', lang)}
+                  </>
+                ) : isReady ? (
+                  t('claimLabel', lang)
+                ) : (
+                  `${m.minutes - activeMinutes}${t('minUnit', lang)}`
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
 
     return (
-      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-28 md:pb-6 flex flex-col">
+      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-24 md:pb-6 flex flex-col">
         {/* Flagship Floating Top Bar */}
         <header
-          className={`flex items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 rounded-2xl mb-4 sm:mb-5 ${themeCls.card}`}
+          className={`flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl mb-3.5 sm:mb-5 ${themeCls.card}`}
         >
           {/* Left: Compact WOW Logo on Desktop/Tablet, Avatar on Mobile */}
           <div className="flex items-center gap-2.5 min-w-0">
@@ -2443,12 +2584,36 @@ const App: React.FC = () => {
         </header>
 
         {/* Flagship Responsive 2-Column Bento Game Hub */}
-        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
-          {/* Left Showcase Stage (7 cols): WOW Dynamic Logo + Grand Play Cards + 120m Online Track */}
+        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-7 items-start">
+          {/* Left Showcase Stage (7 cols): Airy Mobile Bar / Full Desktop Hero + Play Cards + Online Track */}
           <section className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4">
-            {/* WOW Hero Brand Stage */}
+            {/* Mobile Clean Compact Brand & Telemetry Bar (Zero Hero Bloat — Ceremonial Hero lives on Landing!) */}
+            <div className="md:hidden flex items-center justify-between gap-2 px-1">
+              <Block10Logo
+                paletteIndex={logoPaletteIndex}
+                onCyclePalette={handleCycleLogoPalette}
+                variant="compact"
+                styleTheme={styleTheme}
+              />
+              <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-700 dark:text-amber-300 font-extrabold">
+                  <Crown size={14} className="text-amber-500 fill-amber-500" />
+                  {totalCrowns}/300
+                </span>
+                <button
+                  onClick={() => setShowInventory(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-700 dark:text-sky-300 font-extrabold active:scale-95 transition-transform"
+                  aria-label={t('myInventory', lang)}
+                >
+                  <Backpack size={14} />
+                  {isDeveloper ? '∞' : totalToolsCount}
+                </button>
+              </div>
+            </div>
+
+            {/* Desktop & Tablet Full WOW Hero Brand Stage */}
             <div
-              className={`relative overflow-hidden rounded-3xl p-4 sm:p-6 flex flex-col gap-3.5 ${themeCls.card}`}
+              className={`hidden md:flex relative overflow-hidden rounded-3xl p-5 sm:p-6 flex-col gap-3.5 ${themeCls.card}`}
             >
               <Block10Logo
                 paletteIndex={logoPaletteIndex}
@@ -2458,14 +2623,14 @@ const App: React.FC = () => {
                 hintText={t('logoRandomHint', lang)}
               />
 
-              <p className="text-sm text-slate-600 dark:text-slate-300/90 text-center sm:text-left leading-relaxed">
+              <p className="text-sm text-slate-600 dark:text-slate-300/90 text-left leading-relaxed">
                 {lang === 'zh'
                   ? '10×10 幾何策略消除 · 10 大創意主線章節 · 可解鎖全域主題與全服競技'
                   : '10×10 tactical block puzzle · 10 creative chapters · Unlockable themes & global ranks'}
               </p>
 
               {/* Refined Telemetry Ribbon */}
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs sm:text-sm">
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] text-slate-700 dark:text-slate-200 font-bold">
                   <Trophy size={15} className="text-sky-500" />
                   {isDeveloper
@@ -2476,15 +2641,8 @@ const App: React.FC = () => {
                   <Crown size={15} className="text-amber-500 fill-amber-500" />
                   {totalCrowns} / 300
                 </span>
-                <button
-                  onClick={() => setShowInventory(true)}
-                  className="md:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/10 border border-indigo-400/30 text-indigo-700 dark:text-indigo-300 font-bold active:scale-95"
-                >
-                  <Backpack size={15} />
-                  {isDeveloper ? '∞' : totalToolsCount}
-                </button>
                 {playerProfile && (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
                     {playerProfile.playerCode}
                     {isDeveloper && (
                       <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[10px] font-black">
@@ -2500,22 +2658,22 @@ const App: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <button
                 onClick={() => setView('world-select')}
-                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[124px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.adventureCard}`}
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[116px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.adventureCard}`}
               >
                 {/* Decorative translucent polyomino accent */}
                 <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
                   <MapIcon size={104} />
                 </div>
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
-                    <MapIcon size={24} />
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <MapIcon size={23} />
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-amber-200">
                     <Crown size={13} className="fill-amber-300 text-amber-300" />
                     {totalCrowns} / 300
                   </span>
                 </div>
-                <div className="relative z-10 mt-4">
+                <div className="relative z-10 mt-3.5 sm:mt-4">
                   <div className={`text-xl sm:text-2xl font-black leading-tight ${themeCls.displayFont}`}>
                     {t('adventureMode', lang)}
                   </div>
@@ -2527,14 +2685,14 @@ const App: React.FC = () => {
 
               <button
                 onClick={() => startNewGame('infinite')}
-                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[124px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[116px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
               >
                 <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
                   <InfinityIcon size={108} />
                 </div>
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
-                    <Play size={24} fill="currentColor" />
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <Play size={23} fill="currentColor" />
                   </div>
                   <span className="px-3 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-white/95">
                     {isDeveloper
@@ -2542,7 +2700,7 @@ const App: React.FC = () => {
                       : `${t('best', lang)} ${bestScoreDisplay.toLocaleString()}`}
                   </span>
                 </div>
-                <div className="relative z-10 mt-4">
+                <div className="relative z-10 mt-3.5 sm:mt-4">
                   <div className={`text-xl sm:text-2xl font-black leading-tight ${themeCls.displayFont}`}>
                     {t('infiniteMode', lang)}
                   </div>
@@ -2554,6 +2712,51 @@ const App: React.FC = () => {
                 </div>
               </button>
             </div>
+
+            {/* Mobile Clean 1-Row Online Rewards Capsule (Tap to open spacious 6-reward sheet — zero mobile clutter!) */}
+            <button
+              type="button"
+              onClick={() => setShowOnlineRewardsModal(true)}
+              className={`md:hidden w-full text-left p-3.5 rounded-2xl flex flex-col gap-2.5 active:scale-[0.99] transition-all ${themeCls.card}`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
+                    <Timer size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                      {t('onlineReward', lang)}
+                    </div>
+                    <div className="text-xs font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <span>{formattedOnlineTimer} / 120:00</span>
+                      <span className={isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'}>
+                        · {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {readyOnlineCount > 0 ? (
+                  <span className="gold-btn px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center gap-1">
+                    <span>{t('claimableCount', lang)} ({readyOnlineCount})</span>
+                    <ChevronRight size={14} />
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-900/5 dark:bg-white/[0.06] whitespace-nowrap shrink-0">
+                    <span>{t('viewAllRewards', lang)}</span>
+                    <ChevronRight size={14} />
+                  </span>
+                )}
+              </div>
+
+              <div className="h-2 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
+                  style={{ width: `${onlineProgressPercent}%` }}
+                />
+              </div>
+            </button>
 
             {/* Mobile Inline Luxury Wooden Fish Card (Zero Floating Overlap!) */}
             <div className="md:hidden">
@@ -2586,15 +2789,15 @@ const App: React.FC = () => {
               />
             </div>
 
-            {/* 120-Minute Active Online Item Rewards Track */}
-            <div className={`p-4 sm:p-5 rounded-3xl flex flex-col gap-3.5 ${themeCls.card}`}>
+            {/* Desktop & Tablet Full 120-Minute Active Online Item Rewards Track */}
+            <div className={`hidden md:flex p-5 rounded-3xl flex-col gap-3.5 ${themeCls.card}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
                     <Timer size={20} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-base sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                       {t('onlineReward', lang)}
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -2624,79 +2827,7 @@ const App: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-                {ONLINE_REWARD_MILESTONES.map((m) => {
-                  const isClaimed = onlineClaimedMilestones.includes(m.minutes);
-                  const isReady = (isDeveloper || activeMinutes >= m.minutes) && !isClaimed;
-                  const PrimaryIcon = getItemIcon(m.rewards[0].item);
-                  const primaryColor = getItemColorClass(m.rewards[0].item);
-                  const isLegendary = m.rarity === 'legendary';
-
-                  return (
-                    <button
-                      key={m.minutes}
-                      onClick={() => handleClaimOnlineMilestone(m)}
-                      disabled={!isReady}
-                      className={`relative flex flex-col items-center justify-between gap-1.5 p-2.5 rounded-xl border text-center transition-all min-h-[92px] ${
-                        isClaimed
-                          ? 'bg-slate-100/60 dark:bg-white/[0.03] border-slate-200/60 dark:border-white/[0.05] opacity-55 cursor-default'
-                          : isReady
-                          ? 'bg-gradient-to-b from-amber-400/20 to-amber-500/10 border-amber-400 ring-1 ring-amber-400/50 hover:brightness-110 active:scale-95 cursor-pointer shadow-[0_6px_16px_rgba(245,158,11,0.22)]'
-                          : isLegendary
-                          ? 'bg-amber-500/[0.05] border-amber-400/40 opacity-85 cursor-not-allowed'
-                          : `${themeCls.subSurface} opacity-75 cursor-not-allowed`
-                      }`}
-                    >
-                      <span className="text-xs font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400">
-                        {m.minutes}
-                        {t('minUnit', lang)}
-                      </span>
-
-                      <div className="flex items-center justify-center gap-1">
-                        {m.rewards.length > 1 ? (
-                          m.rewards.map((rw, idx) => {
-                            const Icon = getItemIcon(rw.item);
-                            return (
-                              <Icon key={idx} size={16} className={getItemColorClass(rw.item)} />
-                            );
-                          })
-                        ) : (
-                          <PrimaryIcon size={20} className={primaryColor} />
-                        )}
-                      </div>
-
-                      <div className="text-xs font-bold leading-tight text-slate-800 dark:text-slate-100 line-clamp-1">
-                        {m.rewards.length > 1
-                          ? `${t(getItemLabelKey(m.rewards[0].item), lang)}+${t(
-                              getItemLabelKey(m.rewards[1].item),
-                              lang
-                            )}`
-                          : `${t(getItemLabelKey(m.rewards[0].item), lang)} ×${m.rewards[0].amount}`}
-                      </div>
-
-                      <span
-                        className={`text-xs font-extrabold flex items-center gap-0.5 ${
-                          isClaimed
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : isReady
-                            ? 'text-amber-600 dark:text-amber-300'
-                            : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      >
-                        {isClaimed ? (
-                          <>
-                            <Check size={12} /> {t('claimedLabel', lang)}
-                          </>
-                        ) : isReady ? (
-                          t('claimLabel', lang)
-                        ) : (
-                          `${m.minutes - activeMinutes}${t('minUnit', lang)}`
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              {renderOnlineMilestoneGrid()}
             </div>
           </section>
 
@@ -2868,7 +2999,24 @@ const App: React.FC = () => {
         </main>
 
         <footer className="hidden md:flex pt-5 text-xs text-slate-500 dark:text-slate-500 items-center justify-between">
-          <span className="font-semibold">Block10 · XiaoMin</span>
+          <div className="flex items-center gap-4">
+            <span className="font-semibold">Block10 · XiaoMin</span>
+            <button
+              type="button"
+              onClick={handleOpenChangelogManually}
+              className="inline-flex items-center gap-1 hover:text-amber-500 dark:hover:text-amber-400 font-semibold transition-colors"
+            >
+              <ScrollText size={13} />
+              <span>{t('changelogBtn', lang)} {LATEST_CHANGELOG_VERSION}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('landing')}
+              className="hover:text-sky-500 dark:hover:text-sky-400 font-semibold transition-colors"
+            >
+              {t('backToLanding', lang)}
+            </button>
+          </div>
           <span className="font-mono">10 Chapters · 100 Levels</span>
         </footer>
 
@@ -2925,6 +3073,57 @@ const App: React.FC = () => {
             <span className="text-xs font-bold truncate">{t('dailyCheckIn', lang)}</span>
           </button>
         </nav>
+
+        {/* Mobile Spacious Online Rewards Sheet Modal */}
+        {showOnlineRewardsModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-3.5"
+            onClick={() => setShowOnlineRewardsModal(false)}
+          >
+            <div
+              className={`animate-modal-enter relative w-full max-w-md rounded-3xl p-5 flex flex-col gap-4 ${themeCls.modal}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setShowOnlineRewardsModal(false)}
+                className={`absolute top-3.5 right-3.5 z-20 w-12 h-12 rounded-2xl flex items-center justify-center shadow-md active:scale-95 transition-all ${themeCls.iconBtn}`}
+                aria-label={t('close', lang)}
+              >
+                <X size={24} strokeWidth={2.5} />
+              </button>
+
+              <div className="pr-14 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
+                  <Timer size={22} />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                    {t('onlineReward', lang)}
+                  </h2>
+                  <p className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+                    {formattedOnlineTimer} / 120:00 ·{' '}
+                    <span className={isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : ''}>
+                      {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="h-2.5 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
+                  style={{ width: `${onlineProgressPercent}%` }}
+                />
+              </div>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t('onlineHint', lang)}
+              </p>
+
+              {renderOnlineMilestoneGrid()}
+            </div>
+          </div>
+        )}
 
         {/* Inventory Modal */}
         {showInventory && (
@@ -4397,6 +4596,30 @@ const App: React.FC = () => {
 
   return (
     <div className="app-canvas text-slate-900 dark:text-slate-100">
+      {view === 'landing' && (
+        <LandingView
+          lang={lang}
+          styleTheme={styleTheme}
+          logoPaletteIndex={logoPaletteIndex}
+          onCycleLogoPalette={handleCycleLogoPalette}
+          isSignedIn={Boolean(firebaseUser)}
+          isDeveloper={isDeveloper}
+          profile={playerProfile}
+          myAvatarUrl={myAvatarUrl}
+          totalCrowns={totalCrowns}
+          authBusy={authBusy}
+          authError={authError}
+          onGoogleSignIn={() => handleGoogleSignIn(true)}
+          onEnterAsGuest={() => setView('home')}
+          onEnterLobby={() => setView('home')}
+          onOpenOnboarding={() => {
+            pendingEnterAfterSignInRef.current = true;
+            setShowAccountModal(true);
+          }}
+          onSignOut={handleSignOut}
+          onOpenChangelog={handleOpenChangelogManually}
+        />
+      )}
       {view === 'home' && renderHome()}
       {view === 'leaderboard' && (
         <LeaderboardView
@@ -4455,7 +4678,7 @@ const App: React.FC = () => {
         lang={lang}
         styleTheme={styleTheme}
         elevateOnMobile={false}
-        compactCorner={view !== 'game' && view !== 'home'}
+        compactCorner={view !== 'landing' && view !== 'game' && view !== 'home'}
       />
 
       {/* Global Theme Wardrobe & Premium Shop Modal */}
@@ -4498,20 +4721,19 @@ const App: React.FC = () => {
           setShowAccountModal(false);
           setAuthError(null);
         }}
-        onGoogleSignIn={handleGoogleSignIn}
+        onGoogleSignIn={() => handleGoogleSignIn(false)}
         onCreateProfile={handleCreateProfile}
         onUpdateProfile={handleUpdateProfile}
         onSignOut={handleSignOut}
       />
 
-      {/* Audio Volume & Placement Settings Modal */}
+      {/* Audio Volume & Placement Settings Modal (Zero Duplicate Theme Shortcut) */}
       <SettingsModal
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
         lang={lang}
         theme={theme}
         styleTheme={styleTheme}
-        onOpenThemeWardrobe={() => openShopOrWardrobe('themes')}
         onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         volume={sfxVolume}
@@ -4523,6 +4745,15 @@ const App: React.FC = () => {
         placementSettings={placementSettings}
         onUpdatePlacementSettings={handleUpdatePlacementSettings}
         onResetPlacementSettings={handleResetPlacementSettings}
+      />
+
+      {/* Auto-Popup & Corner-Accessible Update Changelog Modal */}
+      <ChangelogModal
+        isOpen={showChangelog}
+        onClose={handleCloseChangelog}
+        lang={lang}
+        styleTheme={styleTheme}
+        showDontShowOption={changelogAutoMode}
       />
     </div>
   );

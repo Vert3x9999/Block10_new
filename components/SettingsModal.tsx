@@ -14,8 +14,6 @@ import {
   Languages,
   Check,
   ShieldCheck,
-  Palette,
-  ChevronRight,
 } from 'lucide-react';
 import { PlacementSettings, PlacementMode, MagneticSnapLevel, StyleThemeId } from '../types';
 import { playVolumeTestSound } from '../utils/soundEffects';
@@ -28,7 +26,6 @@ interface SettingsModalProps {
   lang: 'zh' | 'en';
   theme: 'dark' | 'light';
   styleTheme?: StyleThemeId;
-  onOpenThemeWardrobe?: () => void;
   onToggleLang: () => void;
   onToggleTheme: () => void;
   volume: number;
@@ -48,7 +45,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   lang,
   theme,
   styleTheme = 'toybox',
-  onOpenThemeWardrobe,
   onToggleLang,
   onToggleTheme,
   volume,
@@ -118,10 +114,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all active:scale-95 ${themeCls.iconBtn}`}
             aria-label={t('close', lang)}
           >
-            <X size={18} />
+            <X size={21} strokeWidth={2.5} />
           </button>
         </div>
 
@@ -391,46 +387,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </section>
 
-        {/* Section 3: Theme Wardrobe Shortcut & Appearance */}
+        {/* Section 3: Language & Light/Dark Appearance */}
         <section className="flex flex-col gap-2.5">
-          {onOpenThemeWardrobe && (
-            <button
-              onClick={() => {
-                onClose();
-                onOpenThemeWardrobe();
-              }}
-              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-500/15 via-indigo-500/15 to-amber-500/15 border border-sky-400/35 hover:border-sky-400/70 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                  <Palette size={17} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                    {t('openThemeWardrobe', lang)}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {t('openThemeWardrobeDesc', lang)}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-slate-400 shrink-0" />
-            </button>
-          )}
-
           <div className="grid grid-cols-2 gap-2.5">
             <button
               onClick={onToggleLang}
-              className={`h-10 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${themeCls.iconBtn}`}
+              className={`h-11 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${themeCls.iconBtn}`}
             >
-              <Languages size={15} />
+              <Languages size={16} />
               {lang === 'zh' ? '切換 English' : '切換繁體中文'}
             </button>
             <button
               onClick={onToggleTheme}
-              className={`h-10 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${themeCls.iconBtn}`}
+              className={`h-11 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${themeCls.iconBtn}`}
             >
-              {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-500" />}
+              {theme === 'dark' ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-indigo-500" />}
               {theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
             </button>
           </div>
@@ -438,7 +409,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <button
           onClick={onClose}
-          className={`w-full min-h-[44px] py-2.5 rounded-xl font-extrabold text-sm transition-all ${themeCls.primaryBtn}`}
+          className={`w-full min-h-[48px] py-2.5 rounded-xl font-extrabold text-sm sm:text-base transition-all ${themeCls.primaryBtn}`}
         >
           {t('done', lang)}
         </button>

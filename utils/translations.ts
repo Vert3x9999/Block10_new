@@ -365,6 +365,26 @@ const translations: Record<Lang, Record<string, string>> = {
     themeNewBadge: 'Themes',
     openThemeWardrobe: 'Open Theme Wardrobe',
     openThemeWardrobeDesc: 'Switch owned visual themes or unlock new block styles in the shop.',
+
+    // Ceremonial Landing & Changelog
+    changelogBtn: 'Updates',
+    changelogBadge: 'NEW RELEASE',
+    changelogTitle: 'What’s New in Block10',
+    changelogSubtitle: 'Latest balance, visual craft & mobile ergonomics upgrades',
+    changelogDontShowAgain: 'Don’t auto-show again for this version',
+    changelogEnterBtn: 'Got it · Continue',
+    landingEditionTag: 'TACTILE ARCADE EDITION',
+    landingTagline: '10×10 Geometric Strategy · 100 Crafted Stages',
+    landingGoogleBenefit: 'Cloud save, sequential Player ID & global leaderboard',
+    continueAsGuest: 'Play as Guest',
+    welcomeBack: 'Welcome Back',
+    enterLobbyBtn: 'Enter Game Hub',
+    switchOrSignOut: 'Switch Account / Sign Out',
+    landingFinishProfileHint: 'Set your nickname & badge to claim your sequential Player ID.',
+    landingFinishProfileBtn: 'Complete Player Profile',
+    backToLanding: 'Title Screen',
+    viewAllRewards: 'View All',
+    claimableCount: 'Ready',
   },
   zh: {
     // UI General
@@ -730,6 +750,26 @@ const translations: Record<Lang, Record<string, string>> = {
     themeNewBadge: '新主題',
     openThemeWardrobe: '開啟主題外觀衣櫃',
     openThemeWardrobeDesc: '隨時一鍵切換已擁有主題，或前往商店以金幣解鎖全新方塊材質。',
+
+    // Ceremonial Landing & Changelog
+    changelogBtn: '更新日誌',
+    changelogBadge: '版本更新',
+    changelogTitle: 'Block10 最新更新日誌',
+    changelogSubtitle: '最新手感平衡、視覺質感與手機體驗升級',
+    changelogDontShowAgain: '本次版本不再自動彈出',
+    changelogEnterBtn: '我知道了，進入登入畫面',
+    landingEditionTag: '典藏街機版',
+    landingTagline: '10×10 幾何策略消除 · 100 關奇幻試煉',
+    landingGoogleBenefit: '雲端同步進度・專屬玩家編號・全服排行榜',
+    continueAsGuest: '訪客模式直接開始',
+    welcomeBack: '歡迎回來',
+    enterLobbyBtn: '進入遊戲大廳',
+    switchOrSignOut: '切換帳號 / 登出',
+    landingFinishProfileHint: '設定暱稱與頭像即可領取專屬編號並啟用雲端同步。',
+    landingFinishProfileBtn: '完成建立玩家檔案',
+    backToLanding: '返回登入頁',
+    viewAllRewards: '查看全部',
+    claimableCount: '可領取',
   },
 };
 
