@@ -29,6 +29,8 @@ import firebaseConfig from '../firebase-applet-config.json';
 import {
   PlayerProfile,
   GlobalScoreEntry,
+  RunTelemetry,
+  StyleThemeId,
   CloudSavePayload,
   FriendRequest,
   Friendship,
@@ -501,20 +503,42 @@ export async function submitGlobalScore(
   profile: PlayerProfile,
   score: number,
   mode: 'infinite' | 'level',
-  linesCleared: number
+  telemetry: number | RunTelemetry
 ): Promise<GlobalScoreEntry | null> {
   // Developer account plays are never recorded to the global leaderboard
   if (isDeveloperProfileOrUser(profile)) {
     return null;
   }
 
+  const stats: RunTelemetry =
+    typeof telemetry === 'number'
+      ? {
+          linesCleared: telemetry,
+          maxCombo: 0,
+          maxSingleClear: 0,
+          movesPlayed: 0,
+          blocksPlaced: 0,
+          durationSec: 0,
+        }
+      : telemetry;
+
   const safeScore = clampInt(score, 0, 100000000);
-  const safeLines = clampInt(linesCleared, 0, 100000);
+  const safeLines = clampInt(stats.linesCleared, 0, 100000);
+  const safeMaxCombo = clampInt(stats.maxCombo, 0, 9999);
+  const safeMaxSingle = clampInt(stats.maxSingleClear, 0, 20);
+  const safeMoves = clampInt(stats.movesPlayed, 0, 100000);
+  const safeBlocks = clampInt(stats.blocksPlaced, 0, 500000);
+  const safeDuration = clampInt(stats.durationSec, 0, 86400);
+  const safeTheme: StyleThemeId | undefined =
+    stats.styleTheme === 'toybox' || stats.styleTheme === 'matte' || stats.styleTheme === 'prism'
+      ? stats.styleTheme
+      : undefined;
+
   const timestampMs = Date.now();
   const scoreId = `${profile.uid.slice(0, 12)}_${timestampMs}_${Math.random().toString(36).slice(2, 6)}`;
   const path = `scores/${scoreId}`;
 
-  const payload = {
+  const basePayload = {
     uid: profile.uid,
     playerCode: profile.playerCode,
     nickname: sanitizeNickname(profile.nickname) || 'BlockPlayer',
@@ -526,20 +550,56 @@ export async function submitGlobalScore(
     createdAt: serverTimestamp(),
   };
 
+  const richPayload = {
+    ...basePayload,
+    maxCombo: safeMaxCombo,
+    maxSingleClear: safeMaxSingle,
+    movesPlayed: safeMoves,
+    blocksPlaced: safeBlocks,
+    durationSec: safeDuration,
+    ...(safeTheme ? { styleTheme: safeTheme } : {}),
+  };
+
   try {
-    await setDoc(doc(db, 'scores', scoreId), payload);
+    await setDoc(doc(db, 'scores', scoreId), richPayload);
     return {
       id: scoreId,
-      uid: payload.uid,
-      playerCode: payload.playerCode,
-      nickname: payload.nickname,
-      avatarColor: payload.avatarColor,
-      score: payload.score,
-      mode: payload.mode,
-      linesCleared: payload.linesCleared,
-      timestampMs: payload.timestampMs,
+      uid: basePayload.uid,
+      playerCode: basePayload.playerCode,
+      nickname: basePayload.nickname,
+      avatarColor: basePayload.avatarColor,
+      score: basePayload.score,
+      mode: basePayload.mode,
+      linesCleared: basePayload.linesCleared,
+      maxCombo: safeMaxCombo,
+      maxSingleClear: safeMaxSingle,
+      movesPlayed: safeMoves,
+      blocksPlaced: safeBlocks,
+      durationSec: safeDuration,
+      styleTheme: safeTheme,
+      timestampMs: basePayload.timestampMs,
     };
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error || '');
+    // Graceful production fallback if live Firebase Console rules haven't been redeployed with the new optional fields yet
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      try {
+        await setDoc(doc(db, 'scores', scoreId), basePayload);
+        return {
+          id: scoreId,
+          uid: basePayload.uid,
+          playerCode: basePayload.playerCode,
+          nickname: basePayload.nickname,
+          avatarColor: basePayload.avatarColor,
+          score: basePayload.score,
+          mode: basePayload.mode,
+          linesCleared: basePayload.linesCleared,
+          timestampMs: basePayload.timestampMs,
+        };
+      } catch (fallbackErr) {
+        handleFirestoreError(fallbackErr, OperationType.CREATE, path);
+      }
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }

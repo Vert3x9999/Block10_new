@@ -40,6 +40,10 @@ export interface GameState {
   comboCount: number;
   comboGrace?: number;
   streak: number;
+  maxCombo?: number;
+  maxSingleClear?: number;
+  movesPlayed?: number;
+  blocksPlaced?: number;
   movesLeft: number;
   linesClearedTotal: number;
 }
@@ -127,6 +131,16 @@ export interface PlayerProfile {
   updatedAt?: unknown;
 }
 
+export interface RunTelemetry {
+  linesCleared: number;
+  maxCombo: number;
+  maxSingleClear: number;
+  movesPlayed: number;
+  blocksPlaced: number;
+  durationSec: number;
+  styleTheme?: StyleThemeId;
+}
+
 export interface GlobalScoreEntry {
   id: string;
   uid: string;
@@ -136,12 +150,24 @@ export interface GlobalScoreEntry {
   score: number;
   mode: 'infinite' | 'level';
   linesCleared: number;
+  maxCombo?: number;
+  maxSingleClear?: number;
+  movesPlayed?: number;
+  blocksPlaced?: number;
+  durationSec?: number;
+  styleTheme?: StyleThemeId;
   timestampMs: number;
 }
 
 export interface LocalScoreRecord {
   score: number;
   linesCleared?: number;
+  maxCombo?: number;
+  maxSingleClear?: number;
+  movesPlayed?: number;
+  blocksPlaced?: number;
+  durationSec?: number;
+  styleTheme?: StyleThemeId;
   timestamp: number;
 }
 

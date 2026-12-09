@@ -385,6 +385,22 @@ const translations: Record<Lang, Record<string, string>> = {
     backToLanding: 'Title Screen',
     viewAllRewards: 'View All',
     claimableCount: 'Ready',
+
+    // Auto-Resume & Comprehensive Leaderboard Stats
+    resumedMatchToast: 'Resumed your previous match',
+    statMaxCombo: 'Max Combo',
+    statMaxSingleClear: 'Best Multi-Clear',
+    statMovesPlayed: 'Moves',
+    statBlocksPlaced: 'Blocks',
+    statDuration: 'Duration',
+    statAvgPerMove: 'Pts / Move',
+    statThemeUsed: 'Theme',
+    sortScore: 'Top Score',
+    sortCombo: 'Max Combo',
+    sortLines: 'Most Lines',
+    serverRecordsTitle: 'Server Hall of Fame',
+    tapForDetails: 'Tap row for details',
+    linesShort: 'L',
   },
   zh: {
     // UI General
@@ -770,6 +786,22 @@ const translations: Record<Lang, Record<string, string>> = {
     backToLanding: '返回登入頁',
     viewAllRewards: '查看全部',
     claimableCount: '可領取',
+
+    // Auto-Resume & Comprehensive Leaderboard Stats
+    resumedMatchToast: '已自動恢復上次對局進度',
+    statMaxCombo: '最高連擊',
+    statMaxSingleClear: '單手最高消',
+    statMovesPlayed: '總步數',
+    statBlocksPlaced: '放置格數',
+    statDuration: '對局時長',
+    statAvgPerMove: '每步均分',
+    statThemeUsed: '使用主題',
+    sortScore: '最高分排行',
+    sortCombo: '最高連擊榜',
+    sortLines: '消除行數榜',
+    serverRecordsTitle: '全服紀錄殿堂',
+    tapForDetails: '點擊紀錄展開詳細數據',
+    linesShort: '行',
   },
 };
 

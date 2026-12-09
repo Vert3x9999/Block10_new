@@ -9,6 +9,17 @@ import {
   History,
   Check,
   Clock,
+  Flame,
+  Zap,
+  Layers,
+  Footprints,
+  Box,
+  Timer,
+  ChevronDown,
+  ChevronUp,
+  Trophy,
+  Sparkles,
+  Palette,
 } from 'lucide-react';
 import {
   GlobalScoreEntry,
@@ -16,6 +27,7 @@ import {
   PlayerProfile,
   FriendRequest,
   Friendship,
+  StyleThemeId,
 } from '../types';
 import {
   subscribeGlobalTopScores,
@@ -44,6 +56,22 @@ interface LeaderboardViewProps {
 }
 
 type LeaderboardTab = 'top' | 'recent' | 'mine';
+type TopSortKey = 'score' | 'maxCombo' | 'linesCleared';
+
+const formatDuration = (sec?: number): string => {
+  if (typeof sec !== 'number' || !Number.isFinite(sec) || sec <= 0) return '--:--';
+  const total = Math.floor(sec);
+  const mins = Math.floor(total / 60);
+  const rem = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+};
+
+const getThemeDisplayLabel = (themeId: StyleThemeId | undefined, lang: 'zh' | 'en'): string => {
+  if (themeId === 'matte') return t('theme_matte_name', lang);
+  if (themeId === 'prism') return t('theme_prism_name', lang);
+  if (themeId === 'toybox') return t('theme_toybox_name', lang);
+  return '--';
+};
 
 const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   lang,
@@ -58,6 +86,8 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   onClearLocalScores,
 }) => {
   const [tab, setTab] = useState<LeaderboardTab>('top');
+  const [topSort, setTopSort] = useState<TopSortKey>('score');
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [topScores, setTopScores] = useState<GlobalScoreEntry[]>([]);
   const [recentScores, setRecentScores] = useState<GlobalScoreEntry[]>([]);
   const [myCloudScores, setMyCloudScores] = useState<GlobalScoreEntry[]>([]);
@@ -217,7 +247,10 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         <button
           type="button"
           disabled={addingUid === target.uid}
-          onClick={() => handleQuickAddFriend(target)}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleQuickAddFriend(target);
+          }}
           className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 whitespace-nowrap"
         >
           <Check size={12} />
@@ -242,7 +275,10 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       <button
         type="button"
         disabled={addingUid === target.uid}
-        onClick={() => handleQuickAddFriend(target)}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleQuickAddFriend(target);
+        }}
         className={`${
           compact ? 'w-8 h-8 justify-center' : 'px-3 py-1.5 gap-1.5'
         } rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-600 text-indigo-600 dark:text-indigo-300 hover:text-white text-xs font-semibold flex items-center transition-colors disabled:opacity-50 whitespace-nowrap shrink-0`}
@@ -258,6 +294,34 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   const isDevAccount = isDeveloper || profile?.playerCode === DEVELOPER_PLAYER_CODE;
   const visibleLocalScores = isDevAccount ? [] : localScores;
 
+  // Server Hall of Fame summary stats across Global Top 100
+  const serverHallOfFame = useMemo(() => {
+    if (topScores.length === 0) return null;
+    let bestScoreEntry = topScores[0];
+    let bestComboEntry: GlobalScoreEntry | null = null;
+    let bestMultiEntry: GlobalScoreEntry | null = null;
+    let bestLinesEntry = topScores[0];
+
+    for (const s of topScores) {
+      if (s.score > bestScoreEntry.score) bestScoreEntry = s;
+      if (s.linesCleared > bestLinesEntry.linesCleared) bestLinesEntry = s;
+      if ((s.maxCombo || 0) > (bestComboEntry?.maxCombo || 0)) bestComboEntry = s;
+      if ((s.maxSingleClear || 0) > (bestMultiEntry?.maxSingleClear || 0)) bestMultiEntry = s;
+    }
+
+    return { bestScoreEntry, bestComboEntry, bestMultiEntry, bestLinesEntry };
+  }, [topScores]);
+
+  const sortedTopScores = useMemo(() => {
+    const copy = [...topScores];
+    if (topSort === 'maxCombo') {
+      copy.sort((a, b) => (b.maxCombo || 0) - (a.maxCombo || 0) || b.score - a.score);
+    } else if (topSort === 'linesCleared') {
+      copy.sort((a, b) => b.linesCleared - a.linesCleared || b.score - a.score);
+    }
+    return copy;
+  }, [topScores, topSort]);
+
   const myBestRankIdx =
     profile && !isDevAccount ? topScores.findIndex((s) => s.uid === profile.uid) : -1;
 
@@ -265,7 +329,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   const activeCloudList =
     tab === 'top'
-      ? topScores
+      ? sortedTopScores
       : tab === 'recent'
       ? recentScores
       : isDevAccount
@@ -289,10 +353,121 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     ).padStart(2, '0')}`;
   };
 
+  const renderExpandedTelemetry = (stats: {
+    score: number;
+    linesCleared?: number;
+    maxCombo?: number;
+    maxSingleClear?: number;
+    movesPlayed?: number;
+    blocksPlaced?: number;
+    durationSec?: number;
+    styleTheme?: StyleThemeId;
+  }) => {
+    const avgPerMove =
+      stats.movesPlayed && stats.movesPlayed > 0
+        ? Math.round(stats.score / stats.movesPlayed)
+        : null;
+
+    return (
+      <div className="px-4 pb-3.5 pt-1 bg-slate-50/90 dark:bg-white/[0.025] border-t border-slate-100 dark:border-white/5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2">
+          <div className="p-2.5 rounded-xl bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+            <Flame size={15} className="text-amber-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                {t('statMaxCombo', lang)}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-extrabold text-slate-900 dark:text-white">
+                {stats.maxCombo && stats.maxCombo > 0 ? `×${stats.maxCombo}` : '--'}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+            <Zap size={15} className="text-sky-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                {t('statMaxSingleClear', lang)}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-extrabold text-slate-900 dark:text-white">
+                {stats.maxSingleClear && stats.maxSingleClear > 0
+                  ? `${stats.maxSingleClear} ${t('linesShort', lang)}`
+                  : '--'}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+            <Layers size={15} className="text-emerald-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                {t('linesCleared', lang)}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-extrabold text-slate-900 dark:text-white">
+                {typeof stats.linesCleared === 'number'
+                  ? `${stats.linesCleared} ${t('linesShort', lang)}`
+                  : '--'}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+            <Footprints size={15} className="text-indigo-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                {t('statMovesPlayed', lang)} / {t('statAvgPerMove', lang)}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-extrabold text-slate-900 dark:text-white truncate">
+                {stats.movesPlayed && stats.movesPlayed > 0
+                  ? `${stats.movesPlayed} · ${avgPerMove?.toLocaleString()}`
+                  : '--'}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+            <Box size={15} className="text-violet-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                {t('statBlocksPlaced', lang)}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-extrabold text-slate-900 dark:text-white">
+                {stats.blocksPlaced && stats.blocksPlaced > 0
+                  ? stats.blocksPlaced.toLocaleString()
+                  : '--'}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 flex items-center gap-2">
+            <Timer size={15} className="text-rose-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                {t('statDuration', lang)}
+              </div>
+              <div className="text-xs sm:text-sm font-mono font-extrabold text-slate-900 dark:text-white">
+                {formatDuration(stats.durationSec)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {stats.styleTheme && (
+          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-white/10 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <Palette size={12} className="text-sky-500" />
+            <span>
+              {t('statThemeUsed', lang)}: {getThemeDisplayLabel(stats.styleTheme, lang)}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col min-h-screen w-full max-w-3xl mx-auto px-4 py-5 pb-24">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-6">
+      <div className="flex items-center justify-between gap-4 mb-5">
         <button
           onClick={onBack}
           className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0"
@@ -320,7 +495,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       </div>
 
       {/* Player Rank Summary Strip */}
-      <div className="mb-5 p-4 rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 p-4 rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
         {profile ? (
           <>
             <div className="flex items-center gap-3 min-w-0">
@@ -375,8 +550,53 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         )}
       </div>
 
+      {/* Server Hall of Fame Highlights (Global Top Tab) */}
+      {tab === 'top' && serverHallOfFame && (
+        <div className="mb-4 grid grid-cols-3 gap-2.5">
+          <div className="p-3 rounded-2xl bg-white dark:bg-[#131722] border border-amber-400/35 flex flex-col gap-1">
+            <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <Trophy size={13} /> {t('best', lang)}
+            </span>
+            <span className="text-sm sm:text-base font-mono font-black tabular-nums text-slate-900 dark:text-white truncate">
+              {serverHallOfFame.bestScoreEntry.score.toLocaleString()}
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {serverHallOfFame.bestScoreEntry.nickname}
+            </span>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-white dark:bg-[#131722] border border-orange-400/35 flex flex-col gap-1">
+            <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1">
+              <Flame size={13} /> {t('statMaxCombo', lang)}
+            </span>
+            <span className="text-sm sm:text-base font-mono font-black tabular-nums text-slate-900 dark:text-white truncate">
+              {serverHallOfFame.bestComboEntry && (serverHallOfFame.bestComboEntry.maxCombo || 0) > 0
+                ? `×${serverHallOfFame.bestComboEntry.maxCombo}`
+                : '--'}
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {serverHallOfFame.bestComboEntry && (serverHallOfFame.bestComboEntry.maxCombo || 0) > 0
+                ? serverHallOfFame.bestComboEntry.nickname
+                : t('notRankedYet', lang)}
+            </span>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-white dark:bg-[#131722] border border-sky-400/35 flex flex-col gap-1">
+            <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1">
+              <Sparkles size={13} /> {t('linesCleared', lang)}
+            </span>
+            <span className="text-sm sm:text-base font-mono font-black tabular-nums text-slate-900 dark:text-white truncate">
+              {serverHallOfFame.bestLinesEntry.linesCleared} {t('linesShort', lang)}
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {serverHallOfFame.bestLinesEntry.nickname}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Segmented Tabs + Search */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl">
           {(
             [
@@ -387,7 +607,10 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           ).map((item) => (
             <button
               key={item.id}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                setTab(item.id);
+                setExpandedRowId(null);
+              }}
               className={`flex-1 sm:flex-none px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
                 tab === item.id
                   ? 'bg-white dark:bg-[#1E2433] text-slate-900 dark:text-white shadow-sm'
@@ -425,6 +648,37 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           </button>
         </form>
       </div>
+
+      {/* Quick Sort Pills on Global Top */}
+      {tab === 'top' && (
+        <div className="flex items-center gap-2 mb-3.5 overflow-x-auto pb-0.5">
+          {(
+            [
+              { id: 'score', label: t('sortScore', lang), icon: Trophy },
+              { id: 'maxCombo', label: t('sortCombo', lang), icon: Flame },
+              { id: 'linesCleared', label: t('sortLines', lang), icon: Layers },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const active = topSort === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTopSort(opt.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all border ${
+                  active
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    : 'bg-white dark:bg-[#131722] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-indigo-400/50'
+                }`}
+              >
+                <Icon size={13} />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Exact Player ID Lookup Card */}
       {exactMatch && (
@@ -467,13 +721,18 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       {/* Records List */}
       <div className="flex-1 bg-white dark:bg-[#131722] rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/5">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            {tab === 'top'
-              ? t('globalTop', lang)
-              : tab === 'recent'
-              ? t('globalRecent', lang)
-              : t('myRecords', lang)}
-          </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {tab === 'top'
+                ? t('globalTop', lang)
+                : tab === 'recent'
+                ? t('globalRecent', lang)
+                : t('myRecords', lang)}
+            </span>
+            <span className="hidden sm:inline text-[11px] text-slate-400 dark:text-slate-500">
+              · {t('tapForDetails', lang)}
+            </span>
+          </div>
           <div className="flex items-center gap-3">
             {tab !== 'top' && (
               <button
@@ -512,27 +771,52 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 {t('noGamesYet', lang)}
               </div>
             ) : (
-              visibleLocalScores.map((rec, idx) => (
-                <div
-                  key={`${rec.timestamp}-${idx}`}
-                  className="flex items-center justify-between px-4 py-3.5"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-7 text-center font-mono text-xs font-bold text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <div className="font-mono font-bold text-base tabular-nums text-slate-900 dark:text-white">
-                        {rec.score.toLocaleString()}
+              visibleLocalScores.map((rec, idx) => {
+                const rowId = `local-${rec.timestamp}-${idx}`;
+                const isExpanded = expandedRowId === rowId;
+                return (
+                  <div key={rowId}>
+                    <div
+                      onClick={() => setExpandedRowId(isExpanded ? null : rowId)}
+                      className="flex items-center justify-between px-4 py-3.5 gap-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-7 text-center font-mono text-xs font-bold text-slate-400 tabular-nums shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-mono font-bold text-base tabular-nums text-slate-900 dark:text-white flex items-center gap-2">
+                            <span>{rec.score.toLocaleString()}</span>
+                            {idx === 0 && <Crown size={15} className="text-amber-500 fill-amber-500" />}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            {typeof rec.linesCleared === 'number' && (
+                              <span>
+                                {rec.linesCleared} {t('linesShort', lang)}
+                              </span>
+                            )}
+                            {rec.maxCombo && rec.maxCombo > 0 ? (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
+                                <Flame size={10} /> ×{rec.maxCombo}
+                              </span>
+                            ) : null}
+                            {rec.maxSingleClear && rec.maxSingleClear >= 2 ? (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold">
+                                <Zap size={10} /> {rec.maxSingleClear}{t('linesShort', lang)}
+                              </span>
+                            ) : null}
+                            <span>{formatTime(rec.timestamp)}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {formatTime(rec.timestamp)}
-                      </div>
+                      <span className="text-slate-400 shrink-0">
+                        {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      </span>
                     </div>
+                    {isExpanded && renderExpandedTelemetry(rec)}
                   </div>
-                  {idx === 0 && <Crown size={16} className="text-amber-500" />}
-                </div>
-              ))
+                );
+              })
             )
           ) : loading && tab === 'top' ? (
             <div className="py-16 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -546,53 +830,73 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           ) : (
             filteredList.map((entry, idx) => {
               const isMe = profile?.uid === entry.uid;
+              const isExpanded = expandedRowId === entry.id;
               return (
-                <div
-                  key={entry.id}
-                  className={`flex items-center justify-between px-4 py-3.5 gap-3 transition-colors ${
-                    isMe ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-7 text-center font-mono text-xs font-bold tabular-nums shrink-0 ${
-                        tab === 'top' && idx === 0
-                          ? 'text-amber-500'
-                          : tab === 'top' && idx === 1
-                          ? 'text-slate-400'
-                          : tab === 'top' && idx === 2
-                          ? 'text-orange-500'
-                          : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                    <PlayerAvatar
-                      uid={entry.uid}
-                      nickname={entry.nickname}
-                      avatarColor={entry.avatarColor}
-                      sizeClass="w-9 h-9"
-                      textClass="text-xs"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                        {entry.nickname}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">
-                        {entry.playerCode} · {entry.linesCleared} {t('linesCleared', lang)} ·{' '}
-                        {formatTime(entry.timestampMs)}
+                <div key={entry.id}>
+                  <div
+                    onClick={() => setExpandedRowId(isExpanded ? null : entry.id)}
+                    className={`flex items-center justify-between px-4 py-3.5 gap-2.5 cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03] ${
+                      isMe ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span
+                        className={`w-7 text-center font-mono text-xs font-bold tabular-nums shrink-0 ${
+                          tab === 'top' && idx === 0
+                            ? 'text-amber-500'
+                            : tab === 'top' && idx === 1
+                            ? 'text-slate-400'
+                            : tab === 'top' && idx === 2
+                            ? 'text-orange-500'
+                            : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <PlayerAvatar
+                        uid={entry.uid}
+                        nickname={entry.nickname}
+                        avatarColor={entry.avatarColor}
+                        sizeClass="w-9 h-9"
+                        textClass="text-xs"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          {entry.nickname}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                          <span>{entry.playerCode}</span>
+                          <span>· {entry.linesCleared}{t('linesShort', lang)}</span>
+                          {entry.maxCombo && entry.maxCombo > 0 ? (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
+                              <Flame size={10} /> ×{entry.maxCombo}
+                            </span>
+                          ) : null}
+                          {entry.maxSingleClear && entry.maxSingleClear >= 2 ? (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold">
+                              <Zap size={10} /> {entry.maxSingleClear}{t('linesShort', lang)}
+                            </span>
+                          ) : null}
+                          {entry.durationSec && entry.durationSec > 0 ? (
+                            <span className="hidden sm:inline">· {formatDuration(entry.durationSec)}</span>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono font-extrabold text-base tabular-nums text-slate-900 dark:text-white">
+                        {entry.score.toLocaleString()}
+                      </span>
+                      {tab === 'top' && idx === 0 && (
+                        <Crown size={15} className="text-amber-500 fill-amber-500" />
+                      )}
+                      {tab !== 'mine' && renderFriendStatusButton(entry, true)}
+                      <span className="text-slate-400">
+                        {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="font-mono font-bold text-base tabular-nums text-slate-900 dark:text-white">
-                      {entry.score.toLocaleString()}
-                    </span>
-                    {tab === 'top' && idx === 0 && (
-                      <Crown size={15} className="text-amber-500 fill-amber-500" />
-                    )}
-                    {tab !== 'mine' && renderFriendStatusButton(entry, true)}
-                  </div>
+                  {isExpanded && renderExpandedTelemetry(entry)}
                 </div>
               );
             })

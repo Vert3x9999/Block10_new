@@ -110,7 +110,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'playerCode', 'nickname', 'avatarColor',
-          'score', 'mode', 'linesCleared', 'timestampMs', 'createdAt'
+          'score', 'mode', 'linesCleared', 'timestampMs', 'createdAt',
+          'maxCombo', 'maxSingleClear', 'movesPlayed', 'blocksPlaced',
+          'durationSec', 'styleTheme'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
@@ -121,6 +123,12 @@ service cloud.firestore {
         && data.mode is string && (data.mode == 'infinite' || data.mode == 'level')
         && data.linesCleared is int && data.linesCleared >= 0 && data.linesCleared <= 100000
         && data.timestampMs is int && data.timestampMs >= 0 && data.timestampMs <= 4102444800000
+        && (!('maxCombo' in data) || (data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 9999))
+        && (!('maxSingleClear' in data) || (data.maxSingleClear is int && data.maxSingleClear >= 0 && data.maxSingleClear <= 20))
+        && (!('movesPlayed' in data) || (data.movesPlayed is int && data.movesPlayed >= 0 && data.movesPlayed <= 100000))
+        && (!('blocksPlaced' in data) || (data.blocksPlaced is int && data.blocksPlaced >= 0 && data.blocksPlaced <= 500000))
+        && (!('durationSec' in data) || (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400))
+        && (!('styleTheme' in data) || (data.styleTheme is string && (data.styleTheme == 'toybox' || data.styleTheme == 'matte' || data.styleTheme == 'prism')))
         && data.createdAt is timestamp;
     }
 

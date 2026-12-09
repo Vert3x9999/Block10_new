@@ -18,6 +18,7 @@ import {
   Friendship,
   StyleThemeId,
   SpecialCellType,
+  RunTelemetry,
 } from './types';
 import {
   BOARD_SIZE,
@@ -84,6 +85,13 @@ import {
 } from './utils/firebase';
 import { t } from './utils/translations';
 import { STYLE_THEMES, DEFAULT_OWNED_THEMES, getThemeClasses } from './utils/themes';
+import {
+  loadActiveGameSession,
+  saveActiveGameSession,
+  clearActiveGameSession,
+  SavedActiveSession,
+  RestoredActiveSession,
+} from './utils/sessionStorage';
 import GridCell from './components/GridCell';
 import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
@@ -307,13 +315,21 @@ const getItemColorClass = (item: 'hints' | 'undos' | 'refreshes' | 'rotators' | 
 };
 
 const App: React.FC = () => {
+  // Synchronously load any unfinished match so swiping away / closing the browser resumes straight back into gameplay
+  const restoredSessionRef = useRef<RestoredActiveSession | null | undefined>(undefined);
+  if (restoredSessionRef.current === undefined) {
+    restoredSessionRef.current = loadActiveGameSession();
+  }
+  const initialSession = restoredSessionRef.current;
+
   // --- View & Settings ---
-  const [view, setView] = useState<ViewState>('landing');
-  const [gameMode, setGameMode] = useState<GameMode>('infinite');
+  const [view, setView] = useState<ViewState>(() => (initialSession ? 'game' : 'landing'));
+  const [gameMode, setGameMode] = useState<GameMode>(() => initialSession?.gameMode ?? 'infinite');
   const [showOnlineRewardsModal, setShowOnlineRewardsModal] = useState(false);
 
-  // Auto-popup Changelog before entering the Login Screen (always reopenable from corner button!)
+  // Auto-popup Changelog before entering the Login Screen (suppressed when immediately resuming an active match)
   const [changelogAutoMode, setChangelogAutoMode] = useState<boolean>(() => {
+    if (initialSession) return false;
     try {
       const skipped = localStorage.getItem(CHANGELOG_SKIP_KEY) === 'true';
       const seenSession = sessionStorage.getItem(CHANGELOG_SESSION_KEY) === 'true';
@@ -323,6 +339,7 @@ const App: React.FC = () => {
     }
   });
   const [showChangelog, setShowChangelog] = useState<boolean>(() => {
+    if (initialSession) return false;
     try {
       const skipped = localStorage.getItem(CHANGELOG_SKIP_KEY) === 'true';
       const seenSession = sessionStorage.getItem(CHANGELOG_SESSION_KEY) === 'true';
@@ -493,18 +510,35 @@ const App: React.FC = () => {
   // Strictly scoped to the verified developer account (Henry80717630@gmail.com) only
   const isDeveloper = useMemo(() => isDeveloperUser(firebaseUser), [firebaseUser]);
 
-  // --- Game Board State ---
-  const [grid, setGrid] = useState<GridType>(createEmptyGrid());
-  const [score, setScore] = useState<number>(0);
-  const [linesClearedTotal, setLinesClearedTotal] = useState<number>(0);
+  // --- Game Board State (Restored seamlessly if browser was closed mid-match) ---
+  const [grid, setGrid] = useState<GridType>(() => initialSession?.grid ?? createEmptyGrid());
+  const [score, setScore] = useState<number>(() => initialSession?.score ?? 0);
+  const [linesClearedTotal, setLinesClearedTotal] = useState<number>(
+    () => initialSession?.linesClearedTotal ?? 0
+  );
+  const [maxCombo, setMaxCombo] = useState<number>(() => initialSession?.maxCombo ?? 0);
+  const [maxSingleClear, setMaxSingleClear] = useState<number>(
+    () => initialSession?.maxSingleClear ?? 0
+  );
+  const [movesPlayed, setMovesPlayed] = useState<number>(() => initialSession?.movesPlayed ?? 0);
+  const [blocksPlaced, setBlocksPlaced] = useState<number>(() => initialSession?.blocksPlaced ?? 0);
+  const [runElapsedSeconds, setRunElapsedSeconds] = useState<number>(
+    () => initialSession?.elapsedSeconds ?? 0
+  );
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
-  const [movesLeft, setMovesLeft] = useState<number>(0);
+  const [movesLeft, setMovesLeft] = useState<number>(() => initialSession?.movesLeft ?? 0);
   const [specialToast, setSpecialToast] = useState<string | null>(null);
 
   // --- Campaign Level State ---
-  const [currentWorldId, setCurrentWorldId] = useState<string>('world1');
-  const [currentChapterId, setCurrentChapterId] = useState<string>('ch1');
-  const [currentLevel, setCurrentLevel] = useState<LevelConfig | null>(null);
+  const [currentWorldId, setCurrentWorldId] = useState<string>(
+    () => initialSession?.worldId ?? 'world1'
+  );
+  const [currentChapterId, setCurrentChapterId] = useState<string>(
+    () => initialSession?.chapterId ?? 'ch1'
+  );
+  const [currentLevel, setCurrentLevel] = useState<LevelConfig | null>(
+    () => initialSession?.levelConfig ?? null
+  );
   const [briefingLevel, setBriefingLevel] = useState<LevelConfig | null>(null);
   const [showBriefingModal, setShowBriefingModal] = useState<boolean>(false);
   const [seenChapterBriefings, setSeenChapterBriefings] = useState<string[]>(() => {
@@ -531,14 +565,17 @@ const App: React.FC = () => {
     ...DEFAULT_NEW_ACCOUNT_INVENTORY,
   }));
 
-  const [infiniteInventory, setInfiniteInventory] = useState<Inventory>({
-    hints: 3,
-    undos: 3,
-    refreshes: 3,
-    rotators: 3,
-    coins: 0,
-    revives: 0,
-  });
+  const [infiniteInventory, setInfiniteInventory] = useState<Inventory>(
+    () =>
+      initialSession?.infiniteInventory ?? {
+        hints: 3,
+        undos: 3,
+        refreshes: 3,
+        rotators: 3,
+        coins: 0,
+        revives: 0,
+      }
+  );
 
   const [unlockedSouvenirs, setUnlockedSouvenirs] = useState<string[]>([]);
 
@@ -784,7 +821,9 @@ const App: React.FC = () => {
   });
 
   // --- Active Board Interaction State (Native Precision Placement) ---
-  const [availableShapes, setAvailableShapes] = useState<ShapeObj[]>([]);
+  const [availableShapes, setAvailableShapes] = useState<ShapeObj[]>(
+    () => initialSession?.availableShapes ?? []
+  );
   const [selectedShapeIdx, setSelectedShapeIdx] = useState<number | null>(null);
   const [hoverPos, setHoverPos] = useState<Position | null>(null);
   const [tapPreviewPos, setTapPreviewPos] = useState<Position | null>(null);
@@ -796,10 +835,11 @@ const App: React.FC = () => {
   const [placedAnimationCells, setPlacedAnimationCells] = useState<{ r: number; c: number }[]>([]);
   const [hint, setHint] = useState<{ shapeIdx: number; r: number; c: number } | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
-  const [comboCount, setComboCount] = useState<number>(0);
-  const [comboGrace, setComboGrace] = useState<number>(0);
-  const [streak, setStreak] = useState<number>(0);
-  const [history, setHistory] = useState<GameState[]>([]);
+  const [comboCount, setComboCount] = useState<number>(() => initialSession?.comboCount ?? 0);
+  const [comboGrace, setComboGrace] = useState<number>(() => initialSession?.comboGrace ?? 0);
+  const [streak, setStreak] = useState<number>(() => initialSession?.streak ?? 0);
+  const [history, setHistory] = useState<GameState[]>(() => initialSession?.history ?? []);
+  const activeSessionRef = useRef<SavedActiveSession | null>(null);
 
   const dragInfoRef = useRef<DragInfo | null>(null);
   const lockedCellRef = useRef<{ r: number; c: number; enteredAt: number } | null>(null);
@@ -1229,6 +1269,7 @@ const App: React.FC = () => {
       localStorage.setItem('blockfit-wf-autotap', 'false');
       localStorage.setItem('blockfit-online-active-seconds', '0');
       localStorage.setItem('blockfit-online-claimed-milestones', '[]');
+      clearActiveGameSession();
       setShowAccountModal(false);
       setView('landing');
     } finally {
@@ -1427,7 +1468,7 @@ const App: React.FC = () => {
 
   // --- Score Persistence (Local + Cross-Device Firestore; Developer Account Strictly Excluded) ---
   const saveScoreToLeaderboard = useCallback(
-    (finalScore: number, totalLines: number) => {
+    (finalScore: number, telemetry: RunTelemetry) => {
       if (finalScore <= 0) return;
       if (isDeveloper || isDeveloperUser(firebaseUser)) return;
 
@@ -1439,7 +1480,13 @@ const App: React.FC = () => {
 
       const newRecord: LocalScoreRecord = {
         score: finalScore,
-        linesCleared: totalLines,
+        linesCleared: telemetry.linesCleared,
+        maxCombo: telemetry.maxCombo,
+        maxSingleClear: telemetry.maxSingleClear,
+        movesPlayed: telemetry.movesPlayed,
+        blocksPlaced: telemetry.blocksPlaced,
+        durationSec: telemetry.durationSec,
+        styleTheme: telemetry.styleTheme,
         timestamp: Date.now(),
       };
       const updatedLocal = [...localLeaderboard, newRecord]
@@ -1449,7 +1496,7 @@ const App: React.FC = () => {
       localStorage.setItem('blockfit-leaderboard', JSON.stringify(updatedLocal));
 
       if (playerProfile && firebaseUser) {
-        submitGlobalScore(playerProfile, finalScore, 'infinite', totalLines).catch(() => {});
+        submitGlobalScore(playerProfile, finalScore, 'infinite', telemetry).catch(() => {});
         if (finalScore > playerProfile.bestScore) {
           syncPlayerStats(playerProfile, {
             bestScore: finalScore,
@@ -1489,6 +1536,8 @@ const App: React.FC = () => {
 
   // --- Start New Game (with Automatic First-Time Chapter Mechanic Briefing) ---
   const startNewGame = (mode: GameMode, level?: LevelConfig | null) => {
+    clearActiveGameSession();
+    activeSessionRef.current = null;
     setGameMode(mode);
     setCurrentLevel(level || null);
     if (mode === 'level' && level) {
@@ -1506,6 +1555,11 @@ const App: React.FC = () => {
     setGrid(initialGrid);
     setScore(0);
     setLinesClearedTotal(0);
+    setMaxCombo(0);
+    setMaxSingleClear(0);
+    setMovesPlayed(0);
+    setBlocksPlaced(0);
+    setRunElapsedSeconds(0);
     setIsGameOver(false);
     setLevelResult(null);
     setIsNewHighScore(false);
@@ -1621,6 +1675,104 @@ const App: React.FC = () => {
     [currentLevel, claimedLevelRewards, lang, levelProgress, updateGlobalInventory]
   );
 
+  // --- Auto-Resume Feedback, Active Match Clock & Mobile Swipe-Away Persistence ---
+  useEffect(() => {
+    if (restoredSessionRef.current) {
+      triggerSpecialToast(t('resumedMatchToast', lang));
+    }
+    // Only on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'game' || isGameOver || levelResult || showResetConfirm || showBriefingModal) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setRunElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [view, isGameOver, levelResult, showResetConfirm, showBriefingModal]);
+
+  useEffect(() => {
+    if (view !== 'game' || isGameOver || levelResult) {
+      activeSessionRef.current = null;
+      if (isGameOver || levelResult) {
+        clearActiveGameSession();
+      }
+      return;
+    }
+    // Wait until initial deal exists and avoid overwriting mid-clear animation
+    if (clearingLines || availableShapes.length === 0) return;
+
+    const snapshot: SavedActiveSession = {
+      version: 1,
+      savedAt: Date.now(),
+      gameMode,
+      levelId: gameMode === 'level' ? currentLevel?.id ?? null : null,
+      grid,
+      score,
+      availableShapes,
+      comboCount,
+      comboGrace,
+      streak,
+      maxCombo,
+      maxSingleClear,
+      movesPlayed,
+      blocksPlaced,
+      elapsedSeconds: runElapsedSeconds,
+      movesLeft,
+      linesClearedTotal,
+      infiniteInventory,
+      history: history.slice(-10),
+    };
+    activeSessionRef.current = snapshot;
+    saveActiveGameSession(snapshot);
+  }, [
+    view,
+    isGameOver,
+    levelResult,
+    clearingLines,
+    gameMode,
+    currentLevel?.id,
+    grid,
+    score,
+    availableShapes,
+    comboCount,
+    comboGrace,
+    streak,
+    maxCombo,
+    maxSingleClear,
+    movesPlayed,
+    blocksPlaced,
+    runElapsedSeconds,
+    movesLeft,
+    linesClearedTotal,
+    infiniteInventory,
+    history,
+  ]);
+
+  // Flush active match immediately when user swipes away or closes mobile browser tab
+  useEffect(() => {
+    const flushNow = () => {
+      if (activeSessionRef.current) {
+        saveActiveGameSession(activeSessionRef.current);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushNow);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('beforeunload', flushNow);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
   // --- Game Loop Effects ---
   useEffect(() => {
     if (
@@ -1651,8 +1803,18 @@ const App: React.FC = () => {
       const over = checkGameOver(grid, matrices);
       if (over) {
         if (gameMode === 'infinite') {
+          clearActiveGameSession();
+          activeSessionRef.current = null;
           setIsGameOver(true);
-          saveScoreToLeaderboard(score, linesClearedTotal);
+          saveScoreToLeaderboard(score, {
+            linesCleared: linesClearedTotal,
+            maxCombo,
+            maxSingleClear,
+            movesPlayed,
+            blocksPlaced,
+            durationSec: runElapsedSeconds,
+            styleTheme,
+          });
           playGameOverSound();
         } else if (gameMode === 'level' && currentLevel) {
           const crowns = calculateCrowns(score, currentLevel.targetScore);
@@ -1669,6 +1831,12 @@ const App: React.FC = () => {
     isGameOver,
     score,
     linesClearedTotal,
+    maxCombo,
+    maxSingleClear,
+    movesPlayed,
+    blocksPlaced,
+    runElapsedSeconds,
+    styleTheme,
     gameMode,
     currentLevel,
     levelResult,
@@ -1698,10 +1866,15 @@ const App: React.FC = () => {
         comboCount,
         comboGrace,
         streak,
+        maxCombo,
+        maxSingleClear,
+        movesPlayed,
+        blocksPlaced,
         movesLeft,
         linesClearedTotal,
       };
-      setHistory((prev) => [...prev.slice(-15), currentState]);
+      const nextHistory = [...history.slice(-15), currentState];
+      setHistory(nextHistory);
       setHint(null);
       setTapPreviewPos(null);
       setSelectedShapeIdx(null);
@@ -1723,6 +1896,10 @@ const App: React.FC = () => {
       });
       const placementPoints = justPlaced.length * 30;
       const scoreAfterPlacement = score + placementPoints;
+      const nextMovesPlayed = movesPlayed + 1;
+      const nextBlocksPlaced = blocksPlaced + justPlaced.length;
+      setMovesPlayed(nextMovesPlayed);
+      setBlocksPlaced(nextBlocksPlaced);
 
       setPlacedAnimationCells(justPlaced);
       setTimeout(() => setPlacedAnimationCells([]), 320);
@@ -1735,23 +1912,71 @@ const App: React.FC = () => {
         const newStreak = streak + 1;
         const totalLines = rowIndices.length + colIndices.length;
 
+        // Compute clear resolution immediately so mid-animation browser close still restores exact post-clear state!
+        const resolution = resolveClearedLines(
+          newGrid,
+          rowIndices,
+          colIndices,
+          gameMode === 'level' ? currentLevel?.gimmick : undefined
+        );
+        const totalClearedThisTurn = totalLines + resolution.gravityCascades;
+        const nextLinesTotal = linesClearedTotal + totalClearedThisTurn;
+        const nextMaxCombo = Math.max(maxCombo, newCombo);
+        const nextMaxSingle = Math.max(maxSingleClear, totalClearedThisTurn);
+        const finalRemainingMoves = nextMovesAfterPlace + resolution.bonusMoves;
+
+        const baseLineBonus =
+          totalLines * 2000 + (totalLines > 1 ? (totalLines - 1) * 1000 : 0);
+        const comboMultiplier = 1 + (newCombo - 1) * 0.35;
+        const earned = Math.floor(
+          baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore
+        );
+        const finalNewScore = scoreAfterPlacement + earned;
+
         setComboCount(newCombo);
         setComboGrace(2); // 2-move rhythm window: up to 2 setup placements preserve Combo!
         setStreak(newStreak);
-        setLinesClearedTotal((prev) => prev + totalLines);
+        setMaxCombo(nextMaxCombo);
+        setMaxSingleClear(nextMaxSingle);
+        setLinesClearedTotal(nextLinesTotal);
         playClearSound(totalLines);
 
         setGrid(newGrid);
         setClearingLines({ rows: rowIndices, cols: colIndices });
         setAvailableShapes(nextShapes);
 
+        // Eagerly persist resolved post-clear state in case user swipes away during the 360ms clear animation
+        const willHitThreeCrowns =
+          gameMode === 'level' &&
+          currentLevel &&
+          calculateCrowns(finalNewScore, currentLevel.targetScore) === 3;
+        if (!willHitThreeCrowns) {
+          const resolvedSnapshot: SavedActiveSession = {
+            version: 1,
+            savedAt: Date.now(),
+            gameMode,
+            levelId: gameMode === 'level' ? currentLevel?.id ?? null : null,
+            grid: resolution.grid,
+            score: finalNewScore,
+            availableShapes: nextShapes,
+            comboCount: newCombo,
+            comboGrace: 2,
+            streak: newStreak,
+            maxCombo: nextMaxCombo,
+            maxSingleClear: nextMaxSingle,
+            movesPlayed: nextMovesPlayed,
+            blocksPlaced: nextBlocksPlaced,
+            elapsedSeconds: runElapsedSeconds,
+            movesLeft: finalRemainingMoves,
+            linesClearedTotal: nextLinesTotal,
+            infiniteInventory,
+            history: nextHistory.slice(-10),
+          };
+          activeSessionRef.current = resolvedSnapshot;
+          saveActiveGameSession(resolvedSnapshot);
+        }
+
         setTimeout(() => {
-          const resolution = resolveClearedLines(
-            newGrid,
-            rowIndices,
-            colIndices,
-            gameMode === 'level' ? currentLevel?.gimmick : undefined
-          );
           setGrid(resolution.grid);
 
           if (resolution.bombsTriggered > 0) {
@@ -1777,18 +2002,10 @@ const App: React.FC = () => {
             triggerSpecialToast(lang === 'zh' ? '重力下墜' : 'Gravity Shift');
           }
 
-          const finalRemainingMoves = nextMovesAfterPlace + resolution.bonusMoves;
           if (gameMode === 'level' && resolution.bonusMoves > 0) {
             setMovesLeft(finalRemainingMoves);
           }
 
-          const baseLineBonus =
-            totalLines * 2000 + (totalLines > 1 ? (totalLines - 1) * 1000 : 0);
-          const comboMultiplier = 1 + (newCombo - 1) * 0.35;
-          const earned = Math.floor(
-            baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore
-          );
-          const finalNewScore = scoreAfterPlacement + earned;
           setScore(finalNewScore);
           setClearingLines(null);
 
@@ -1827,6 +2044,13 @@ const App: React.FC = () => {
       comboCount,
       comboGrace,
       streak,
+      maxCombo,
+      maxSingleClear,
+      movesPlayed,
+      blocksPlaced,
+      runElapsedSeconds,
+      infiniteInventory,
+      history,
       isGameOver,
       gameMode,
       currentLevel,
@@ -2306,6 +2530,12 @@ const App: React.FC = () => {
     setComboCount(previousState.comboCount);
     setComboGrace(previousState.comboGrace ?? 0);
     setStreak(previousState.streak);
+    if (typeof previousState.maxCombo === 'number') setMaxCombo(previousState.maxCombo);
+    if (typeof previousState.maxSingleClear === 'number') {
+      setMaxSingleClear(previousState.maxSingleClear);
+    }
+    if (typeof previousState.movesPlayed === 'number') setMovesPlayed(previousState.movesPlayed);
+    if (typeof previousState.blocksPlaced === 'number') setBlocksPlaced(previousState.blocksPlaced);
     setMovesLeft(previousState.movesLeft);
     setLinesClearedTotal(previousState.linesClearedTotal);
     setHistory(history.slice(0, -1));
@@ -4335,12 +4565,38 @@ const App: React.FC = () => {
                     {isLevelMode ? t('levelFailed', lang) : t('gameOver', lang)}
                   </h2>
 
-                  <div className={`px-6 py-3 rounded-2xl mb-5 ${themeCls.subSurface}`}>
+                  <div className={`px-5 py-3 rounded-2xl mb-4 w-full max-w-xs ${themeCls.subSurface}`}>
                     <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {t('finalScore', lang)}
                     </div>
                     <div className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white">
                       {score.toLocaleString()}
+                    </div>
+                    <div className="mt-2.5 pt-2.5 border-t border-slate-200/70 dark:border-white/10 grid grid-cols-3 gap-2 text-center font-mono">
+                      <div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {t('statMaxCombo', lang)}
+                        </div>
+                        <div className="text-xs font-extrabold text-amber-600 dark:text-amber-300">
+                          {maxCombo > 0 ? `×${maxCombo}` : '--'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {t('linesCleared', lang)}
+                        </div>
+                        <div className="text-xs font-extrabold text-sky-600 dark:text-sky-300">
+                          {linesClearedTotal}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {t('statMovesPlayed', lang)}
+                        </div>
+                        <div className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                          {movesPlayed}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -4387,7 +4643,11 @@ const App: React.FC = () => {
                       {t('restart', lang)}
                     </button>
                     <button
-                      onClick={() => setView('home')}
+                      onClick={() => {
+                        clearActiveGameSession();
+                        activeSessionRef.current = null;
+                        setView('home');
+                      }}
                       className={`min-h-[44px] rounded-xl font-bold text-sm ${themeCls.iconBtn}`}
                     >
                       {t('exitToHome', lang)}
