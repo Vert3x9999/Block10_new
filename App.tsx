@@ -766,6 +766,7 @@ const App: React.FC = () => {
   const [hint, setHint] = useState<{ shapeIdx: number; r: number; c: number } | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
   const [comboCount, setComboCount] = useState<number>(0);
+  const [comboGrace, setComboGrace] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
   const [history, setHistory] = useState<GameState[]>([]);
 
@@ -1456,6 +1457,7 @@ const App: React.FC = () => {
     setAvailableShapes([]);
     setHistory([]);
     setComboCount(0);
+    setComboGrace(0);
     setStreak(0);
     setShowRevivePrompt(false);
     dragInfoRef.current = null;
@@ -1632,6 +1634,7 @@ const App: React.FC = () => {
         availableShapes,
         isGameOver,
         comboCount,
+        comboGrace,
         streak,
         movesLeft,
         linesClearedTotal,
@@ -1656,6 +1659,9 @@ const App: React.FC = () => {
           if (val === 1) justPlaced.push({ r: r + dr, c: c + dc });
         });
       });
+      const placementPoints = justPlaced.length * 30;
+      const scoreAfterPlacement = score + placementPoints;
+
       setPlacedAnimationCells(justPlaced);
       setTimeout(() => setPlacedAnimationCells([]), 320);
 
@@ -1668,6 +1674,7 @@ const App: React.FC = () => {
         const totalLines = rowIndices.length + colIndices.length;
 
         setComboCount(newCombo);
+        setComboGrace(2); // 2-move rhythm window: up to 2 setup placements preserve Combo!
         setStreak(newStreak);
         setLinesClearedTotal((prev) => prev + totalLines);
         playClearSound(totalLines);
@@ -1688,6 +1695,13 @@ const App: React.FC = () => {
           if (resolution.bombsTriggered > 0) {
             playBombSound();
             triggerSpecialToast(lang === 'zh' ? '3×3 能量爆破！+1,500' : '3×3 Blast! +1,500');
+          } else if (resolution.gravityCascades > 0) {
+            playClearSound(resolution.gravityCascades + 1);
+            triggerSpecialToast(
+              lang === 'zh'
+                ? `重力連鎖消除 ×${resolution.gravityCascades}！`
+                : `Gravity Cascade ×${resolution.gravityCascades}!`
+            );
           } else if (resolution.bonusMoves > 0) {
             playBonusMoveSound();
             triggerSpecialToast(
@@ -1708,12 +1722,11 @@ const App: React.FC = () => {
 
           const baseLineBonus =
             totalLines * 2000 + (totalLines > 1 ? (totalLines - 1) * 1000 : 0);
-          const streakMultiplier = 1 + newStreak * 0.1;
+          const comboMultiplier = 1 + (newCombo - 1) * 0.35;
           const earned = Math.floor(
-            baseLineBonus * newCombo * streakMultiplier * resolution.prismMultiplier +
-              resolution.bonusScore
+            baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore
           );
-          const finalNewScore = score + earned;
+          const finalNewScore = scoreAfterPlacement + earned;
           setScore(finalNewScore);
           setClearingLines(null);
 
@@ -1725,11 +1738,23 @@ const App: React.FC = () => {
           }
         }, 360);
       } else {
-        setComboCount(0);
-        setStreak(0);
+        if (comboGrace > 0) {
+          setComboGrace(comboGrace - 1);
+        } else {
+          setComboCount(0);
+          setStreak(0);
+        }
         playPlaceSound();
+        setScore(scoreAfterPlacement);
         setGrid(newGrid);
         setAvailableShapes(nextShapes);
+
+        if (gameMode === 'level' && currentLevel) {
+          const crowns = calculateCrowns(scoreAfterPlacement, currentLevel.targetScore);
+          if (crowns === 3) {
+            processLevelWin(3, scoreAfterPlacement, nextMovesAfterPlace);
+          }
+        }
       }
     },
     [
@@ -1738,6 +1763,7 @@ const App: React.FC = () => {
       clearingLines,
       score,
       comboCount,
+      comboGrace,
       streak,
       isGameOver,
       gameMode,
@@ -2216,6 +2242,7 @@ const App: React.FC = () => {
     setIsGameOver(previousState.isGameOver);
     setIsNewHighScore(false);
     setComboCount(previousState.comboCount);
+    setComboGrace(previousState.comboGrace ?? 0);
     setStreak(previousState.streak);
     setMovesLeft(previousState.movesLeft);
     setLinesClearedTotal(previousState.linesClearedTotal);
@@ -3682,13 +3709,25 @@ const App: React.FC = () => {
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border ${
-                    comboCount > 1
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border inline-flex items-center gap-1.5 ${
+                    comboCount >= 1
                       ? 'bg-amber-400/20 border-amber-400/60 text-amber-600 dark:text-amber-300'
                       : 'bg-slate-500/10 border-slate-400/20 text-slate-500 dark:text-slate-400'
                   }`}
                 >
-                  Combo ×{Math.max(1, comboCount)}
+                  <span>Combo ×{Math.max(1, comboCount)}</span>
+                  {comboCount >= 1 && (
+                    <span className="inline-flex items-center gap-0.5" title={lang === 'zh' ? '連擊保持步數' : 'Combo grace turns'}>
+                      {[0, 1].map((dot) => (
+                        <span
+                          key={dot}
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            dot < comboGrace ? 'bg-amber-400' : 'bg-slate-400/35'
+                          }`}
+                        />
+                      ))}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border ${

@@ -38,6 +38,7 @@ export interface GameState {
   availableShapes: ShapeObj[];
   isGameOver: boolean;
   comboCount: number;
+  comboGrace?: number;
   streak: number;
   movesLeft: number;
   linesClearedTotal: number;

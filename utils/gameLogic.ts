@@ -111,6 +111,7 @@ export interface ClearResolution {
   frostCracked: number;
   voidBroken: number;
   hourglassClaimed: number;
+  gravityCascades: number;
 }
 
 const spawnRandomEmptyModifier = (grid: GridType, special: 'hourglass' | 'prism'): void => {
@@ -126,6 +127,35 @@ const spawnRandomEmptyModifier = (grid: GridType, special: 'hourglass' | 'prism'
     const pick = emptyCoords[Math.floor(Math.random() * emptyCoords.length)];
     grid[pick.r][pick.c] = { color: null, special };
   }
+};
+
+const spawnRandomInteriorSpecial = (
+  grid: GridType,
+  special: 'bomb' | 'void',
+  color: string
+): void => {
+  const emptyCoords: Position[] = [];
+  for (let r = 1; r < BOARD_SIZE - 1; r++) {
+    for (let c = 1; c < BOARD_SIZE - 1; c++) {
+      if (!isCellFilled(grid[r][c]) && !grid[r][c].special) {
+        emptyCoords.push({ r, c });
+      }
+    }
+  }
+  if (emptyCoords.length > 0) {
+    const pick = emptyCoords[Math.floor(Math.random() * emptyCoords.length)];
+    grid[pick.r][pick.c] = { color, special };
+  }
+};
+
+const countSpecialTiles = (grid: GridType, special: BoardCell['special']): number => {
+  let count = 0;
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (grid[r][c].special === special) count++;
+    }
+  }
+  return count;
 };
 
 // Apply gravity downward per column (Chapter 9), keeping stone pillars anchored in place
@@ -246,17 +276,45 @@ export const resolveClearedLines = (
     }
   });
 
-  // Gravity gimmick (Chapter 9)
+  // Gravity gimmick (Chapter 9) with thrilling automatic Gravity Cascade clears!
+  let gravityCascades = 0;
   if (gimmick === 'gravity') {
     nextGrid = applyGravity(nextGrid);
+    const cascade = findClearedLines(nextGrid);
+    const cascadeLines = cascade.rowIndices.length + cascade.colIndices.length;
+    if (cascadeLines > 0) {
+      gravityCascades = cascadeLines;
+      bonusScore += cascadeLines * 1800;
+      cascade.rowIndices.forEach((r) => {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (nextGrid[r][c].special !== 'stone') nextGrid[r][c] = createEmptyCell();
+        }
+      });
+      cascade.colIndices.forEach((c) => {
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          if (nextGrid[r][c].special !== 'stone') nextGrid[r][c] = createEmptyCell();
+        }
+      });
+      nextGrid = applyGravity(nextGrid);
+    }
   }
 
-  // Respawn dynamic hourglass / prism in relevant chapters to keep momentum exciting
+  // Respawn dynamic chapter tiles to reward skillful chaining without requiring items
   if (hourglassClaimed > 0 && (gimmick === 'hourglass' || gimmick === 'master')) {
     spawnRandomEmptyModifier(nextGrid, 'hourglass');
   }
   if (prismCount > 0 && (gimmick === 'prism' || gimmick === 'master')) {
     spawnRandomEmptyModifier(nextGrid, 'prism');
+  }
+  if (voidBroken > 0 && gimmick === 'void' && countSpecialTiles(nextGrid, 'void') < 3) {
+    spawnRandomInteriorSpecial(nextGrid, 'void', '#7c3aed');
+  }
+  if (
+    bombsTriggered > 0 &&
+    (gimmick === 'bomb' || gimmick === 'master') &&
+    countSpecialTiles(nextGrid, 'bomb') < 2
+  ) {
+    spawnRandomInteriorSpecial(nextGrid, 'bomb', '#ef4444');
   }
 
   const prismMultiplier = prismCount > 0 ? Math.min(3, 1 + prismCount * 0.5) : 1;
@@ -270,6 +328,7 @@ export const resolveClearedLines = (
     frostCracked,
     voidBroken,
     hourglassClaimed,
+    gravityCascades,
   };
 };
 
@@ -370,14 +429,14 @@ export const createLevelGrid = (level: LevelConfig): GridType => {
     }
 
     case 'hourglass': {
-      // Chapter 7: Hourglass time-extension tiles + light pre-placed blocks
+      // Chapter 7: Four symmetrical Hourglass time-extension tiles + light pre-placed blocks
       const hgSpots: Position[] = [
         { r: 3, c: 3 }, { r: 6, c: 6 }, { r: 3, c: 6 }, { r: 6, c: 3 },
       ];
-      hgSpots.slice(0, 3).forEach(({ r, c }) => {
+      hgSpots.forEach(({ r, c }) => {
         grid[r][c] = { color: null, special: 'hourglass' };
       });
-      if (idx >= 4) {
+      if (idx >= 5) {
         grid[4][4] = { color: '#f97316' };
         grid[5][5] = { color: '#f97316' };
       }

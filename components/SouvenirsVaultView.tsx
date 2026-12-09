@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Palette, Sparkles, Star, X } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { ArrowLeft, CheckCircle2, Lock, Palette, Sparkles, Star, X, Hand } from 'lucide-react';
 import { CHAPTERS, SOUVENIRS } from '../constants';
 import { Souvenir, StyleThemeId } from '../types';
 import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
+import { playSouvenirSound, playLockedRelicSound } from '../utils/soundEffects';
 import SouvenirArt from './SouvenirArt';
 import GoldCoinIcon from './GoldCoinIcon';
 
@@ -15,6 +16,38 @@ interface SouvenirsVaultViewProps {
   onBack: () => void;
   onOpenThemes: () => void;
 }
+
+const getRelicWhisper = (
+  souvenirId: string,
+  lang: 'zh' | 'en',
+  compassBearing: number
+): string => {
+  switch (souvenirId) {
+    case 's_genesis_cube':
+      return lang === 'zh' ? '創世核心共鳴！' : 'Genesis Core Resonates!';
+    case 's_golden_compass':
+      return lang === 'zh'
+        ? `磁針校正 · ${compassBearing}°`
+        : `Magnetic Bearing · ${compassBearing}°`;
+    case 's_crystal_prism':
+      return lang === 'zh' ? '七彩稜鏡折射！' : 'Rainbow Spectrum Refracted!';
+    case 's_placeholder_4':
+      return lang === 'zh' ? '遠古符文甦醒！' : 'Ancient Runes Awakened!';
+    case 's_placeholder_5':
+      return lang === 'zh' ? '星辰冰晶旋光！' : 'Starlight Crystal Shimmer!';
+    case 's_placeholder_6':
+      return lang === 'zh' ? '開啟虛空裂隙！' : 'Void Rift Unlocked!';
+    case 's_placeholder_7':
+      return lang === 'zh' ? '時光沙漏翻轉！' : 'Hourglass Flipped!';
+    case 's_placeholder_8':
+      return lang === 'zh' ? '榮耀烈焰高燃！' : 'Victory Flame Ignited!';
+    case 's_placeholder_9':
+      return lang === 'zh' ? '無限能量流轉！' : 'Infinity Energy Surge!';
+    case 's_placeholder_10':
+    default:
+      return lang === 'zh' ? '大師皇冠閃耀！' : 'Master Crown Radiance!';
+  }
+};
 
 const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
   lang,
@@ -34,19 +67,81 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
   const [selectedSouvenir, setSelectedSouvenir] = useState<Souvenir>(defaultSelected);
   const [mobileInspectOpen, setMobileInspectOpen] = useState(false);
 
+  // Interactive per-relic kinetic animation states
+  const [interactKey, setInteractKey] = useState(0);
+  const [lockedRattleKey, setLockedRattleKey] = useState(0);
+  const [compassAngle, setCompassAngle] = useState(0);
+  const [hourglassAngle, setHourglassAngle] = useState(0);
+  const [starSpinAngle, setStarSpinAngle] = useState(0);
+  const [whisperText, setWhisperText] = useState<string | null>(null);
+  const whisperTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (whisperTimerRef.current) window.clearTimeout(whisperTimerRef.current);
+    };
+  }, []);
+
   const selectedIndex = SOUVENIRS.findIndex((s) => s.id === selectedSouvenir.id);
   const selectedChapter = CHAPTERS.find((c) => c.souvenirId === selectedSouvenir.id);
   const isSelectedUnlocked = unlockedSouvenirs.includes(selectedSouvenir.id);
 
   const handleSelect = (souvenir: Souvenir) => {
     setSelectedSouvenir(souvenir);
+    setInteractKey(0);
+    setLockedRattleKey(0);
+    setWhisperText(null);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileInspectOpen(true);
     }
   };
 
+  const handleInteractRelic = (souvenir: Souvenir, isUnlocked: boolean) => {
+    if (!isUnlocked) {
+      setLockedRattleKey((k) => k + 1);
+      playLockedRelicSound();
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(15);
+        } catch {
+          // Ignore unsupported vibrate
+        }
+      }
+      setWhisperText(t('lockedRelicHint', lang));
+      if (whisperTimerRef.current) window.clearTimeout(whisperTimerRef.current);
+      whisperTimerRef.current = window.setTimeout(() => setWhisperText(null), 1300);
+      return;
+    }
+
+    let nextBearing = 0;
+    if (souvenir.id === 's_golden_compass') {
+      const delta = 360 + Math.floor(85 + Math.random() * 215);
+      const nextAngle = compassAngle + delta;
+      setCompassAngle(nextAngle);
+      nextBearing = ((nextAngle % 360) + 360) % 360;
+    } else if (souvenir.id === 's_placeholder_7') {
+      setHourglassAngle((a) => a + 180);
+    } else if (souvenir.id === 's_placeholder_5') {
+      setStarSpinAngle((a) => a + 180);
+    }
+
+    setInteractKey((k) => k + 1);
+    playSouvenirSound(souvenir.id);
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(12);
+      } catch {
+        // Ignore unsupported vibrate
+      }
+    }
+
+    setWhisperText(getRelicWhisper(souvenir.id, lang, nextBearing));
+    if (whisperTimerRef.current) window.clearTimeout(whisperTimerRef.current);
+    whisperTimerRef.current = window.setTimeout(() => setWhisperText(null), 1500);
+  };
+
   const renderPedestalContent = (souvenir: Souvenir, isUnlocked: boolean, chapterId?: string, idx = 0) => (
-    <div className="relative flex flex-col items-center text-center h-full justify-between gap-5">
+    <div className="relative flex flex-col items-center text-center h-full justify-between gap-4">
       {/* Overhead Volumetric Museum Spotlight Cone */}
       <div
         className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-35 transition-colors duration-500"
@@ -54,23 +149,62 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
       />
 
       {/* Chapter Source Engraved Gold Ribbon */}
-      <div className="relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-bold tracking-wide bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-200">
-        <Sparkles size={12} className="text-amber-500 dark:text-amber-300" />
+      <div className="relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wide bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-200">
+        <Sparkles size={13} className="text-amber-500 dark:text-amber-300" />
         <span>
           NO.{String(idx + 1).padStart(2, '0')}
           {chapterId ? ` · ${t(chapterId, lang)}` : ''}
         </span>
       </div>
 
-      {/* Floating Sculptural 3D Relic on Luxury Plinth */}
-      <div className="relative z-10 flex flex-col items-center justify-center py-4">
-        <div
-          className={`relative flex items-center justify-center w-44 h-44 rounded-3xl ${
-            isUnlocked ? 'animate-relic-float' : ''
+      {/* Interactive Sculptural 3D Relic on Luxury Plinth */}
+      <div className="relative z-10 flex flex-col items-center justify-center py-2">
+        {/* Live Floating Interactive Feedback Pill */}
+        <div className="h-7 flex items-center justify-center mb-1">
+          {whisperText ? (
+            <span
+              key={`${interactKey}-${lockedRattleKey}`}
+              className="animate-modal-enter inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold shadow-md bg-slate-900/90 dark:bg-white text-amber-300 dark:text-slate-900 whitespace-nowrap"
+            >
+              <Sparkles size={12} className="text-amber-400 dark:text-amber-500" />
+              {whisperText}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-900/5 dark:bg-white/[0.05]">
+              <Hand size={12} className="text-amber-500" />
+              {isUnlocked ? t('tapRelicHint', lang) : t('lockedRelicHint', lang)}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleInteractRelic(souvenir, isUnlocked)}
+          aria-label={isUnlocked ? t('tapRelicHint', lang) : t('lockedRelicHint', lang)}
+          className={`group relative flex items-center justify-center w-44 h-44 rounded-3xl cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 active:scale-95 transition-transform ${
+            isUnlocked ? 'animate-relic-float hover:scale-105' : ''
           }`}
         >
-          <SouvenirArt souvenirId={souvenir.id} unlocked={isUnlocked} size={144} />
-        </div>
+          {/* Radiant Shockwave Ring on Tap */}
+          {isUnlocked && interactKey > 0 && (
+            <span
+              key={`wave-${interactKey}`}
+              className="pointer-events-none absolute inset-4 rounded-full border-2 animate-relic-shockwave"
+              style={{ borderColor: souvenir.color }}
+            />
+          )}
+          <SouvenirArt
+            souvenirId={souvenir.id}
+            unlocked={isUnlocked}
+            size={148}
+            interactKey={interactKey}
+            compassAngle={compassAngle}
+            hourglassAngle={hourglassAngle}
+            starSpinAngle={starSpinAngle}
+            lockedRattleKey={lockedRattleKey}
+          />
+        </button>
+
         {/* Sculpted Brushed-Gold Marble Plinth */}
         <div className="relative w-44 h-4 rounded-full bg-gradient-to-b from-slate-700 to-slate-950 dark:from-[#263046] dark:to-[#070B14] border border-amber-400/40 shadow-[0_12px_28px_rgba(0,0,0,0.45)] mt-1">
           <div className="absolute inset-x-4 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
@@ -78,7 +212,7 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
       </div>
 
       {/* Museum Title & Lore */}
-      <div className="relative z-10 space-y-2.5 px-2">
+      <div className="relative z-10 space-y-2 px-2">
         <h2 className={`text-2xl font-black text-slate-900 dark:text-white ${themeCls.displayFont}`}>
           {isUnlocked ? t(souvenir.id, lang) : t('unknownArtifact', lang)}
         </h2>
@@ -98,7 +232,7 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
             <Lock size={14} /> {t('locked', lang)}
           </span>
         )}
-        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+        <span className="text-xs text-slate-500 dark:text-slate-400">
           {t('selectArtifactHint', lang)}
         </span>
       </div>
@@ -258,10 +392,10 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
           >
             <button
               onClick={() => setMobileInspectOpen(false)}
-              className={`absolute top-4 right-4 z-20 w-9 h-9 rounded-xl flex items-center justify-center ${themeCls.iconBtn}`}
+              className={`absolute top-3.5 right-3.5 z-20 w-11 h-11 rounded-2xl flex items-center justify-center shadow-md active:scale-95 transition-all ${themeCls.iconBtn}`}
               aria-label={t('close', lang)}
             >
-              <X size={18} />
+              <X size={22} strokeWidth={2.5} />
             </button>
             {renderPedestalContent(
               selectedSouvenir,

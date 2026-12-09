@@ -199,7 +199,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'classic',
     accentColor: '#3b82f6',
     souvenirId: 's_genesis_cube',
-    levels: generateChapterLevels('ch1', 1, 'classic', [34, 30], [2000, 4200], 15),
+    levels: generateChapterLevels('ch1', 1, 'classic', [34, 30], [2200, 6200], 15),
   },
   {
     id: 'ch2',
@@ -210,18 +210,18 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'preset',
     accentColor: '#eab308',
     souvenirId: 's_golden_compass',
-    levels: generateChapterLevels('ch2', 2, 'preset', [32, 28], [4000, 6800], 25),
+    levels: generateChapterLevels('ch2', 2, 'preset', [33, 29], [4200, 7400], 25),
   },
   {
     id: 'ch3',
     index: 3,
     worldId: 'world1',
     title: 'Chapter 3: Crystal Prism',
-    description: 'Clear lines across Prism tiles for 1.5x–2x score amplification.',
+    description: 'Clear lines across Prism tiles for 1.5x–3x score amplification.',
     gimmick: 'prism',
     accentColor: '#a855f7',
     souvenirId: 's_crystal_prism',
-    levels: generateChapterLevels('ch3', 3, 'prism', [30, 26], [6000, 9600], 35),
+    levels: generateChapterLevels('ch3', 3, 'prism', [32, 28], [5400, 9400], 35),
   },
   {
     id: 'ch4',
@@ -232,7 +232,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'stone',
     accentColor: '#64748b',
     souvenirId: 's_placeholder_4',
-    levels: generateChapterLevels('ch4', 4, 'stone', [28, 25], [6500, 10200], 45),
+    levels: generateChapterLevels('ch4', 4, 'stone', [32, 28], [5800, 8600], 45),
   },
   {
     id: 'ch5',
@@ -243,7 +243,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'frost',
     accentColor: '#06b6d4',
     souvenirId: 's_placeholder_5',
-    levels: generateChapterLevels('ch5', 5, 'frost', [30, 26], [7500, 11800], 55),
+    levels: generateChapterLevels('ch5', 5, 'frost', [33, 29], [6800, 11400], 55),
   },
   {
     id: 'ch6',
@@ -254,7 +254,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'void',
     accentColor: '#7c3aed',
     souvenirId: 's_placeholder_6',
-    levels: generateChapterLevels('ch6', 6, 'void', [24, 21], [8500, 13000], 65),
+    levels: generateChapterLevels('ch6', 6, 'void', [28, 24], [6600, 9000], 65),
   },
   {
     id: 'ch7',
@@ -265,7 +265,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'hourglass',
     accentColor: '#f97316',
     souvenirId: 's_placeholder_7',
-    levels: generateChapterLevels('ch7', 7, 'hourglass', [20, 17], [9000, 14200], 75),
+    levels: generateChapterLevels('ch7', 7, 'hourglass', [25, 22], [6600, 8600], 75),
   },
   {
     id: 'ch8',
@@ -276,7 +276,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'bomb',
     accentColor: '#ef4444',
     souvenirId: 's_placeholder_8',
-    levels: generateChapterLevels('ch8', 8, 'bomb', [26, 22], [11000, 16800], 90),
+    levels: generateChapterLevels('ch8', 8, 'bomb', [29, 25], [8000, 11400], 90),
   },
   {
     id: 'ch9',
@@ -287,7 +287,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'gravity',
     accentColor: '#10b981',
     souvenirId: 's_placeholder_9',
-    levels: generateChapterLevels('ch9', 9, 'gravity', [26, 22], [11500, 17800], 105),
+    levels: generateChapterLevels('ch9', 9, 'gravity', [30, 26], [7800, 10400], 105),
   },
   {
     id: 'ch10',
@@ -298,7 +298,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'master',
     accentColor: '#f59e0b',
     souvenirId: 's_placeholder_10',
-    levels: generateChapterLevels('ch10', 10, 'master', [24, 20], [13500, 21000], 130),
+    levels: generateChapterLevels('ch10', 10, 'master', [28, 25], [9400, 12400], 130),
   },
 ];
 

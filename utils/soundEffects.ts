@@ -280,3 +280,82 @@ export const playWoodenFishSound = () => {
   noiseSrc.start(now);
   noiseSrc.stop(now + 0.03);
 };
+
+// Bespoke tactile audio feedback for each of the 10 interactive museum souvenirs
+export const playSouvenirSound = (souvenirId: string) => {
+  switch (souvenirId) {
+    case 's_genesis_cube':
+      // Crystalline harmonic triad
+      playTone(523.25, 'sine', 0.22, 0, 0.11);
+      playTone(783.99, 'triangle', 0.24, 0.05, 0.1);
+      playTone(1046.5, 'sine', 0.34, 0.1, 0.12);
+      break;
+    case 's_golden_compass':
+      // Brass click + delicate clockwork needle ticks
+      playTone(1180, 'triangle', 0.05, 0, 0.11);
+      playTone(1480, 'sine', 0.04, 0.07, 0.07);
+      playTone(1320, 'sine', 0.04, 0.15, 0.06);
+      playTone(1640, 'triangle', 0.14, 0.26, 0.08);
+      break;
+    case 's_crystal_prism':
+      // Rainbow glass harp arpeggio
+      playTone(659.25, 'sine', 0.2, 0, 0.09);
+      playTone(830.61, 'sine', 0.2, 0.045, 0.09);
+      playTone(987.77, 'sine', 0.22, 0.09, 0.09);
+      playTone(1318.51, 'triangle', 0.32, 0.135, 0.11);
+      break;
+    case 's_placeholder_4':
+      // Deep ancient stone rumble + mystic resonance
+      playTone(125, 'triangle', 0.28, 0, 0.16);
+      playTone(185, 'sine', 0.32, 0.04, 0.11);
+      playTone(370, 'sine', 0.38, 0.09, 0.08);
+      break;
+    case 's_placeholder_5':
+      // Glacial frost bell glisten
+      playTone(880, 'sine', 0.18, 0, 0.09);
+      playTone(1108.73, 'sine', 0.22, 0.05, 0.09);
+      playTone(1318.51, 'sine', 0.25, 0.1, 0.09);
+      playTone(1760, 'sine', 0.35, 0.15, 0.09);
+      break;
+    case 's_placeholder_6':
+      // Mechanical lock tumbler + violet warp shimmer
+      playTone(420, 'square', 0.045, 0, 0.06);
+      playTone(620, 'triangle', 0.06, 0.06, 0.08);
+      playTone(311.13, 'sine', 0.28, 0.11, 0.1);
+      playTone(622.25, 'sine', 0.34, 0.15, 0.1);
+      break;
+    case 's_placeholder_7':
+      // Glass turn + golden sand cascade
+      playTone(587.33, 'sine', 0.15, 0, 0.09);
+      playTone(493.88, 'sine', 0.15, 0.08, 0.08);
+      playTone(740, 'triangle', 0.24, 0.16, 0.09);
+      break;
+    case 's_placeholder_8':
+      // Victorious warm brass fanfare triad
+      playTone(587.33, 'triangle', 0.14, 0, 0.11);
+      playTone(783.99, 'triangle', 0.18, 0.08, 0.11);
+      playTone(987.77, 'triangle', 0.32, 0.16, 0.13);
+      break;
+    case 's_placeholder_9':
+      // Smooth orbital emerald chime loop
+      playTone(440, 'sine', 0.22, 0, 0.09);
+      playTone(554.37, 'sine', 0.24, 0.07, 0.09);
+      playTone(659.25, 'sine', 0.26, 0.14, 0.09);
+      playTone(554.37, 'sine', 0.28, 0.21, 0.08);
+      break;
+    case 's_placeholder_10':
+    default:
+      // Royal imperial 5-note chord shimmer
+      playTone(523.25, 'triangle', 0.32, 0, 0.1);
+      playTone(659.25, 'triangle', 0.34, 0.05, 0.1);
+      playTone(783.99, 'triangle', 0.36, 0.1, 0.1);
+      playTone(987.77, 'sine', 0.38, 0.15, 0.09);
+      playTone(1046.5, 'triangle', 0.45, 0.2, 0.12);
+      break;
+  }
+};
+
+export const playLockedRelicSound = () => {
+  playTone(190, 'triangle', 0.07, 0, 0.08);
+  playTone(155, 'triangle', 0.09, 0.06, 0.07);
+};

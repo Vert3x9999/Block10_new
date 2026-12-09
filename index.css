@@ -290,6 +290,90 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
 .animate-zen-ripple { animation: zen-ripple 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 .animate-modal-enter { animation: modal-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
 
+/* Interactive Museum Souvenir Kinetic Animations (10 Bespoke Artifacts) */
+@keyframes relic-cube-pop {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-10px) scale(1.09); filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.85)); }
+  65% { transform: translateY(2px) scale(0.97); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes relic-core-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  40% { transform: scale(1.32); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.9; }
+}
+@keyframes relic-prism-sweep {
+  0% { filter: brightness(1) saturate(1); transform: scale(1); }
+  35% { filter: brightness(1.55) saturate(1.7) drop-shadow(0 0 16px rgba(192, 132, 252, 0.9)); transform: scale(1.07); }
+  100% { filter: brightness(1) saturate(1); transform: scale(1); }
+}
+@keyframes relic-stone-rumble {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-3px, 1px) rotate(-1.6deg); }
+  30% { transform: translate(3px, -1px) rotate(1.6deg); }
+  45% { transform: translate(-2.5px, 1px) rotate(-1.2deg); }
+  60% { transform: translate(2px, -1px) rotate(1deg); }
+  75% { transform: translate(-1px, 0) rotate(-0.5deg); }
+}
+@keyframes relic-rune-ignite {
+  0% { filter: drop-shadow(0 0 0px rgba(34, 211, 238, 0)); opacity: 0.9; }
+  35% { filter: drop-shadow(0 0 10px rgba(103, 232, 249, 1)); opacity: 1; }
+  100% { filter: drop-shadow(0 0 0px rgba(34, 211, 238, 0)); opacity: 0.9; }
+}
+@keyframes relic-key-turn {
+  0% { transform: rotate(0deg) scale(1); }
+  28% { transform: rotate(-34deg) scale(1.07); }
+  62% { transform: rotate(14deg) scale(1.03); }
+  82% { transform: rotate(-4deg) scale(1); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes relic-cup-cheer {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-9px) rotate(-8deg) scale(1.08); }
+  52% { transform: translateY(-6px) rotate(7deg) scale(1.06); }
+  78% { transform: translateY(1px) rotate(-2deg) scale(0.99); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+@keyframes relic-flame-flare {
+  0%, 100% { transform: scaleY(1) scaleX(1); filter: brightness(1); }
+  35% { transform: scaleY(1.28) scaleX(1.12); filter: brightness(1.45) drop-shadow(0 0 12px rgba(251, 146, 60, 0.95)); }
+  65% { transform: scaleY(1.14) scaleX(1.05); filter: brightness(1.2); }
+}
+@keyframes relic-infinity-surge {
+  0% { stroke-dashoffset: 240; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.65; }
+}
+@keyframes relic-crown-rise {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-10px) scale(1.1); filter: drop-shadow(0 0 20px rgba(251, 191, 36, 0.95)); }
+  70% { transform: translateY(-3px) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes relic-locked-rattle {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-3deg); }
+  45% { transform: translateX(5px) rotate(3deg); }
+  70% { transform: translateX(-3px) rotate(-1.5deg); }
+  88% { transform: translateX(2px) rotate(1deg); }
+}
+@keyframes relic-shockwave {
+  0% { transform: scale(0.55); opacity: 0.85; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+.animate-relic-cube-pop { animation: relic-cube-pop 0.72s cubic-bezier(0.22, 1.4, 0.36, 1); }
+.animate-relic-core-pulse { transform-box: fill-box; transform-origin: center; animation: relic-core-pulse 0.72s ease-out; }
+.animate-relic-prism-sweep { animation: relic-prism-sweep 0.78s ease-out; }
+.animate-relic-stone-rumble { animation: relic-stone-rumble 0.55s ease-out; }
+.animate-relic-rune-ignite { animation: relic-rune-ignite 0.85s ease-out; }
+.animate-relic-key-turn { transform-origin: 50% 50%; animation: relic-key-turn 0.78s cubic-bezier(0.22, 1.3, 0.36, 1); }
+.animate-relic-cup-cheer { transform-origin: 50% 75%; animation: relic-cup-cheer 0.76s cubic-bezier(0.22, 1.35, 0.36, 1); }
+.animate-relic-flame-flare { transform-box: fill-box; transform-origin: bottom center; animation: relic-flame-flare 0.72s ease-out; }
+.animate-relic-infinity-surge { stroke-dasharray: 44 196; animation: relic-infinity-surge 0.85s cubic-bezier(0.25, 0.8, 0.25, 1); }
+.animate-relic-crown-rise { animation: relic-crown-rise 0.82s cubic-bezier(0.22, 1.35, 0.36, 1); }
+.animate-relic-locked-rattle { animation: relic-locked-rattle 0.42s ease-out; }
+.animate-relic-shockwave { animation: relic-shockwave 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-place,
   .animate-clear,
@@ -308,7 +392,19 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
   .animate-gold-glint,
   .animate-relic-float,
   .animate-zen-ripple,
-  .animate-modal-enter {
+  .animate-modal-enter,
+  .animate-relic-cube-pop,
+  .animate-relic-core-pulse,
+  .animate-relic-prism-sweep,
+  .animate-relic-stone-rumble,
+  .animate-relic-rune-ignite,
+  .animate-relic-key-turn,
+  .animate-relic-cup-cheer,
+  .animate-relic-flame-flare,
+  .animate-relic-infinity-surge,
+  .animate-relic-crown-rise,
+  .animate-relic-locked-rattle,
+  .animate-relic-shockwave {
     animation: none !important;
   }
 }
