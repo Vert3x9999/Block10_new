@@ -1,0 +1,393 @@
+{
+  "entities": {
+    "PlayerCounter": {
+      "title": "PlayerCounter",
+      "description": "Global monotonic counter allocating sequential Player IDs starting from 0 (B10-000000, B10-000001, ...).",
+      "type": "object",
+      "properties": {
+        "nextNumber": {
+          "type": "integer",
+          "description": "Next sequential player number to assign."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nextNumber", "updatedAt"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public non-PII profile for a Block10 player with chosen nickname, sequential Player ID, and aggregate game statistics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^B10-[A-Z0-9]{6}$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "avatarColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "bestScore": {
+          "type": "integer"
+        },
+        "totalMerit": {
+          "type": "integer"
+        },
+        "totalCrowns": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerCode",
+        "nickname",
+        "avatarColor",
+        "bestScore",
+        "totalMerit",
+        "totalCrowns",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerCodeIndex": {
+      "title": "PlayerCodeIndex",
+      "description": "Uniqueness reservation and direct lookup mapping from playerCode to uid.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^B10-[A-Z0-9]{6}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "playerCode", "createdAt"]
+    },
+    "ScoreEntry": {
+      "title": "ScoreEntry",
+      "description": "Cross-device global leaderboard and match history entry (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^B10-[A-Z0-9]{6}$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "avatarColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["infinite", "level"]
+        },
+        "linesCleared": {
+          "type": "integer"
+        },
+        "timestampMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerCode",
+        "nickname",
+        "avatarColor",
+        "score",
+        "mode",
+        "linesCleared",
+        "timestampMs",
+        "createdAt"
+      ]
+    },
+    "UserGameSave": {
+      "title": "UserGameSave",
+      "description": "Private owner-only cloud save for inventory, campaign crowns, souvenirs, check-ins, and active online milestone rewards.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "coins": {
+          "type": "integer"
+        },
+        "hints": {
+          "type": "integer"
+        },
+        "undos": {
+          "type": "integer"
+        },
+        "refreshes": {
+          "type": "integer"
+        },
+        "rotators": {
+          "type": "integer"
+        },
+        "revives": {
+          "type": "integer"
+        },
+        "onlineActiveSeconds": {
+          "type": "integer"
+        },
+        "onlineClaimedMilestones": {
+          "type": "array"
+        },
+        "onlineRewardDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "totalMerit": {
+          "type": "integer"
+        },
+        "levelProgress": {
+          "type": "object"
+        },
+        "unlockedSouvenirs": {
+          "type": "array"
+        },
+        "claimedLevelRewards": {
+          "type": "array"
+        },
+        "checkInHistory": {
+          "type": "array"
+        },
+        "lastCheckIn": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "coins",
+        "hints",
+        "undos",
+        "refreshes",
+        "rotators",
+        "revives",
+        "onlineActiveSeconds",
+        "onlineClaimedMilestones",
+        "onlineRewardDate",
+        "totalMerit",
+        "levelProgress",
+        "unlockedSouvenirs",
+        "claimedLevelRewards",
+        "checkInHistory",
+        "lastCheckIn",
+        "updatedAt"
+      ]
+    },
+    "PlayerAvatar": {
+      "title": "PlayerAvatar",
+      "description": "Compact square custom avatar image (WebP/JPEG data URL, <= 24 KB) stored separately from frequently updated player stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "avatarDataUrl": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 24000,
+          "pattern": "^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "avatarDataUrl", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Pending friend invitation keyed deterministically by {fromUid}_{toUid}, private to sender and recipient.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^B10-[A-Z0-9]{6}$"
+        },
+        "toCode": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^B10-[A-Z0-9]{6}$"
+        },
+        "fromNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "fromAvatarColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "toNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "toAvatarColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromUid",
+        "toUid",
+        "fromCode",
+        "toCode",
+        "fromNickname",
+        "fromAvatarColor",
+        "toNickname",
+        "toAvatarColor",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Mutual friendship record keyed deterministically by sorted {uidA}_{uidB}, created atomically upon accepting a FriendRequest.",
+      "type": "object",
+      "properties": {
+        "uidA": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidB": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "members": {
+          "type": "array",
+          "description": "Strictly 2-element ordered list [uidA, uidB] for array-contains queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uidA", "uidB", "members", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/PlayerCounter" },
+      "description": "Global sequential player ID counter at /meta/playerCounter."
+    },
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Public player profile indexed by auth UID."
+    },
+    "/playerCodes/{playerCode}": {
+      "schema": { "$ref": "#/entities/PlayerCodeIndex" },
+      "description": "Unique Player ID reservation and lookup index."
+    },
+    "/scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/ScoreEntry" },
+      "description": "Global cross-device leaderboard and match history entries."
+    },
+    "/userSaves/{uid}": {
+      "schema": { "$ref": "#/entities/UserGameSave" },
+      "description": "Private owner-only cloud save state."
+    },
+    "/playerAvatars/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerAvatar" },
+      "description": "Compact custom uploaded avatar image indexed by auth UID."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Private pending friend requests keyed by {fromUid}_{toUid}."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Private mutual friendships keyed by sorted {uidA}_{uidB}."
+    }
+  }
+}

@@ -1,0 +1,953 @@
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  getDocs,
+  getDocFromServer,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  query,
+  where,
+  orderBy,
+  limit,
+  onSnapshot,
+  serverTimestamp,
+  runTransaction,
+  Unsubscribe,
+} from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+import {
+  PlayerProfile,
+  GlobalScoreEntry,
+  CloudSavePayload,
+  FriendRequest,
+  Friendship,
+  FriendProfileEntry,
+} from '../types';
+import { isValidAvatarDataUrl } from './avatarUtils';
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+// Startup connectivity check
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+testConnection();
+
+// --- Developer Identity (Strictly Scoped to Verified Developer Email) ---
+export const DEVELOPER_EMAIL = 'henry80717630@gmail.com';
+export const DEVELOPER_PLAYER_CODE = 'B10-000000';
+
+export function isDeveloperUser(user: User | null | undefined): boolean {
+  return Boolean(
+    user && user.emailVerified && user.email?.toLowerCase() === DEVELOPER_EMAIL
+  );
+}
+
+// --- Blueprint-Synchronized Sanitization Helpers ---
+const NICKNAME_MAX = 20;
+const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+const PLAYER_CODE_REGEX = /^B10-[A-Z0-9]{6}$/;
+
+export function sanitizeNickname(raw: string): string {
+  const cleaned = raw.trim().replace(/\s+/g, ' ');
+  return cleaned.slice(0, NICKNAME_MAX);
+}
+
+export function sanitizeHexColor(raw: string): string {
+  return HEX_COLOR_REGEX.test(raw) ? raw : '#4f46e5';
+}
+
+export function clampInt(val: number, min: number, max: number): number {
+  if (!Number.isFinite(val)) return min;
+  return Math.max(min, Math.min(max, Math.floor(val)));
+}
+
+export function formatSequentialPlayerCode(num: number): string {
+  const safe = clampInt(num, 0, 999999);
+  return `B10-${String(safe).padStart(6, '0')}`;
+}
+
+export function isValidPlayerCodeFormat(code: string): boolean {
+  return PLAYER_CODE_REGEX.test(code.trim().toUpperCase());
+}
+
+// --- Authentication ---
+export async function signInWithGoogle(): Promise<User> {
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+}
+
+export async function signOutPlayer(): Promise<void> {
+  await signOut(auth);
+}
+
+// --- Player Profile & Unique Player ID ---
+export async function fetchPlayerProfile(uid: string): Promise<PlayerProfile | null> {
+  const path = `players/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'players', uid));
+    if (!snap.exists()) return null;
+    return snap.data() as PlayerProfile;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function createPlayerProfile(
+  uid: string,
+  rawNickname: string,
+  rawAvatarColor: string,
+  initialStats: { bestScore: number; totalMerit: number; totalCrowns: number }
+): Promise<PlayerProfile> {
+  const nickname = sanitizeNickname(rawNickname) || 'BlockPlayer';
+  const avatarColor = sanitizeHexColor(rawAvatarColor);
+  const isDev = isDeveloperUser(auth.currentUser) && auth.currentUser?.uid === uid;
+  const safeBest = clampInt(initialStats.bestScore, 0, 100000000);
+  const safeMerit = clampInt(initialStats.totalMerit, 0, 100000000);
+  const safeCrowns = isDev ? 300 : clampInt(initialStats.totalCrowns, 0, 450);
+
+  let assignedCode = '';
+
+  try {
+    assignedCode = await runTransaction(db, async (tx) => {
+      const counterRef = doc(db, 'meta', 'playerCounter');
+      const playerRef = doc(db, 'players', uid);
+
+      const [counterSnap, existingPlayerSnap] = await Promise.all([
+        tx.get(counterRef),
+        tx.get(playerRef),
+      ]);
+
+      if (existingPlayerSnap.exists()) {
+        const existingData = existingPlayerSnap.data() as PlayerProfile;
+        return existingData.playerCode;
+      }
+
+      let playerCode: string;
+
+      if (isDev) {
+        playerCode = DEVELOPER_PLAYER_CODE;
+        if (!counterSnap.exists()) {
+          tx.set(counterRef, {
+            nextNumber: 1,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const curNext = clampInt(
+            (counterSnap.data() as { nextNumber?: number }).nextNumber ?? 1,
+            1,
+            999999
+          );
+          if (curNext < 1) {
+            tx.update(counterRef, {
+              nextNumber: 1,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+      } else {
+        const assignedNumber = counterSnap.exists()
+          ? clampInt((counterSnap.data() as { nextNumber?: number }).nextNumber ?? 1, 1, 999998)
+          : 1;
+        const nextNumber = assignedNumber + 1;
+        playerCode = formatSequentialPlayerCode(assignedNumber);
+
+        if (counterSnap.exists()) {
+          tx.update(counterRef, {
+            nextNumber,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          tx.set(counterRef, {
+            nextNumber: 2,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      const codeRef = doc(db, 'playerCodes', playerCode);
+
+      tx.set(playerRef, {
+        uid,
+        playerCode,
+        nickname,
+        avatarColor,
+        bestScore: safeBest,
+        totalMerit: safeMerit,
+        totalCrowns: safeCrowns,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.set(codeRef, {
+        uid,
+        playerCode,
+        createdAt: serverTimestamp(),
+      });
+
+      return playerCode;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `players/${uid}`);
+  }
+
+  return {
+    uid,
+    playerCode: assignedCode,
+    nickname,
+    avatarColor,
+    bestScore: safeBest,
+    totalMerit: safeMerit,
+    totalCrowns: safeCrowns,
+  };
+}
+
+// Migrate the verified developer's existing first account cleanly to B10-000000 and 300 crowns
+export async function migrateDeveloperAccountToZero(uid: string): Promise<PlayerProfile | null> {
+  if (!isDeveloperUser(auth.currentUser) || auth.currentUser?.uid !== uid) {
+    return null;
+  }
+
+  const path = `players/${uid}`;
+  let updatedProfile: PlayerProfile | null = null;
+
+  try {
+    updatedProfile = await runTransaction(db, async (tx) => {
+      const playerRef = doc(db, 'players', uid);
+      const counterRef = doc(db, 'meta', 'playerCounter');
+      const zeroCodeRef = doc(db, 'playerCodes', DEVELOPER_PLAYER_CODE);
+
+      const [playerSnap, counterSnap, zeroCodeSnap] = await Promise.all([
+        tx.get(playerRef),
+        tx.get(counterRef),
+        tx.get(zeroCodeRef),
+      ]);
+
+      if (!playerSnap.exists()) return null;
+
+      const existingProfile = playerSnap.data() as PlayerProfile;
+      const oldCode = existingProfile.playerCode;
+      const needsCodeMigration = oldCode !== DEVELOPER_PLAYER_CODE;
+      const needsCrownsSync = (existingProfile.totalCrowns || 0) < 300;
+      const needsZeroIndex =
+        !zeroCodeSnap.exists() || (zeroCodeSnap.data() as { uid?: string }).uid !== uid;
+
+      // Read old code reservation BEFORE any writes inside the transaction
+      const oldCodeRef =
+        needsCodeMigration && oldCode ? doc(db, 'playerCodes', oldCode) : null;
+      const oldCodeSnap = oldCodeRef ? await tx.get(oldCodeRef) : null;
+
+      if (!counterSnap.exists()) {
+        tx.set(counterRef, {
+          nextNumber: 1,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (needsZeroIndex) {
+        tx.set(zeroCodeRef, {
+          uid,
+          playerCode: DEVELOPER_PLAYER_CODE,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      if (needsCodeMigration || needsCrownsSync) {
+        tx.update(playerRef, {
+          playerCode: DEVELOPER_PLAYER_CODE,
+          totalCrowns: Math.max(existingProfile.totalCrowns || 0, 300),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (
+        oldCodeRef &&
+        oldCodeSnap &&
+        oldCodeSnap.exists() &&
+        (oldCodeSnap.data() as { uid?: string }).uid === uid
+      ) {
+        tx.delete(oldCodeRef);
+      }
+
+      return {
+        ...existingProfile,
+        playerCode: DEVELOPER_PLAYER_CODE,
+        totalCrowns: Math.max(existingProfile.totalCrowns || 0, 300),
+      };
+    });
+
+    // Also update any historical score entries owned by the developer so leaderboard shows B10-000000
+    const myScoresSnap = await getDocs(
+      query(collection(db, 'scores'), where('uid', '==', uid), limit(100))
+    );
+    const updates = myScoresSnap.docs
+      .filter((d) => (d.data() as { playerCode?: string }).playerCode !== DEVELOPER_PLAYER_CODE)
+      .map((d) => updateDoc(doc(db, 'scores', d.id), { playerCode: DEVELOPER_PLAYER_CODE }));
+    if (updates.length > 0) {
+      await Promise.all(updates);
+    }
+
+    return updatedProfile;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updatePlayerDisplay(
+  uid: string,
+  rawNickname: string,
+  rawAvatarColor: string
+): Promise<{ nickname: string; avatarColor: string }> {
+  const nickname = sanitizeNickname(rawNickname);
+  if (!nickname) throw new Error('Nickname cannot be empty');
+  const avatarColor = sanitizeHexColor(rawAvatarColor);
+
+  const path = `players/${uid}`;
+  try {
+    await updateDoc(doc(db, 'players', uid), {
+      nickname,
+      avatarColor,
+      updatedAt: serverTimestamp(),
+    });
+    return { nickname, avatarColor };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function syncPlayerStats(
+  profile: PlayerProfile,
+  nextStats: { bestScore: number; totalMerit: number; totalCrowns: number }
+): Promise<PlayerProfile> {
+  const bestScore = Math.max(profile.bestScore, clampInt(nextStats.bestScore, 0, 100000000));
+  const totalMerit = Math.max(profile.totalMerit, clampInt(nextStats.totalMerit, 0, 100000000));
+  const totalCrowns = Math.max(profile.totalCrowns, clampInt(nextStats.totalCrowns, 0, 450));
+
+  if (
+    bestScore === profile.bestScore &&
+    totalMerit === profile.totalMerit &&
+    totalCrowns === profile.totalCrowns
+  ) {
+    return profile;
+  }
+
+  const path = `players/${profile.uid}`;
+  try {
+    await updateDoc(doc(db, 'players', profile.uid), {
+      bestScore,
+      totalMerit,
+      totalCrowns,
+      updatedAt: serverTimestamp(),
+    });
+    return { ...profile, bestScore, totalMerit, totalCrowns };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// --- Global Cross-Device Scores & Leaderboard ---
+export async function submitGlobalScore(
+  profile: PlayerProfile,
+  score: number,
+  mode: 'infinite' | 'level',
+  linesCleared: number
+): Promise<GlobalScoreEntry> {
+  const safeScore = clampInt(score, 0, 100000000);
+  const safeLines = clampInt(linesCleared, 0, 100000);
+  const timestampMs = Date.now();
+  const scoreId = `${profile.uid.slice(0, 12)}_${timestampMs}_${Math.random().toString(36).slice(2, 6)}`;
+  const path = `scores/${scoreId}`;
+
+  const payload = {
+    uid: profile.uid,
+    playerCode: profile.playerCode,
+    nickname: sanitizeNickname(profile.nickname) || 'BlockPlayer',
+    avatarColor: sanitizeHexColor(profile.avatarColor),
+    score: safeScore,
+    mode,
+    linesCleared: safeLines,
+    timestampMs,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'scores', scoreId), payload);
+    return {
+      id: scoreId,
+      uid: payload.uid,
+      playerCode: payload.playerCode,
+      nickname: payload.nickname,
+      avatarColor: payload.avatarColor,
+      score: payload.score,
+      mode: payload.mode,
+      linesCleared: payload.linesCleared,
+      timestampMs: payload.timestampMs,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export function subscribeGlobalTopScores(
+  onData: (entries: GlobalScoreEntry[]) => void,
+  onError?: (err: Error) => void,
+  maxCount = 50
+): Unsubscribe {
+  const path = 'scores';
+  const q = query(
+    collection(db, path),
+    where('score', '>=', 0),
+    orderBy('score', 'desc'),
+    limit(maxCount)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: GlobalScoreEntry[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+      }));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (e) {
+        if (onError && e instanceof Error) onError(e);
+      }
+    }
+  );
+}
+
+export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScoreEntry[]> {
+  const path = 'scores';
+  try {
+    const q = query(
+      collection(db, path),
+      where('timestampMs', '>=', 0),
+      orderBy('timestampMs', 'desc'),
+      limit(maxCount)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchMyCloudScores(uid: string): Promise<GlobalScoreEntry[]> {
+  const path = 'scores';
+  try {
+    const q = query(collection(db, path), where('uid', '==', uid), limit(100));
+    const snap = await getDocs(q);
+    const list: GlobalScoreEntry[] = snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+    }));
+    return list.sort((a, b) => b.timestampMs - a.timestampMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteMyCloudScore(scoreId: string): Promise<void> {
+  const path = `scores/${scoreId}`;
+  try {
+    await deleteDoc(doc(db, 'scores', scoreId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function lookupPlayerByCode(
+  rawCode: string
+): Promise<{ profile: PlayerProfile; scores: GlobalScoreEntry[] } | null> {
+  const code = rawCode.trim().toUpperCase();
+  if (!isValidPlayerCodeFormat(code)) return null;
+
+  try {
+    const codeSnap = await getDoc(doc(db, 'playerCodes', code));
+    if (!codeSnap.exists()) return null;
+    const { uid } = codeSnap.data() as { uid: string };
+    const profileSnap = await getDoc(doc(db, 'players', uid));
+    if (!profileSnap.exists()) return null;
+    const profile = profileSnap.data() as PlayerProfile;
+
+    // Fetch top recent global scores and filter for this player (works even for unauthenticated viewers without composite index)
+    const topSnap = await getDocs(
+      query(collection(db, 'scores'), where('score', '>=', 0), orderBy('score', 'desc'), limit(100))
+    );
+    const scores = topSnap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<GlobalScoreEntry, 'id'>) }))
+      .filter((s) => s.uid === uid);
+
+    return { profile, scores };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `playerCodes/${code}`);
+  }
+}
+
+// --- Private Owner-Only Cloud Save ---
+export async function loadUserCloudSave(uid: string): Promise<CloudSavePayload | null> {
+  const path = `userSaves/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'userSaves', uid));
+    if (!snap.exists()) return null;
+    return snap.data() as CloudSavePayload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveUserCloudSave(uid: string, data: Omit<CloudSavePayload, 'uid'>): Promise<void> {
+  const path = `userSaves/${uid}`;
+  const cleanLevelProgress: Record<string, number> = {};
+  const entries = Object.entries(data.levelProgress).slice(0, 150);
+  for (const [k, v] of entries) {
+    cleanLevelProgress[k.slice(0, 20)] = clampInt(v, 0, 3);
+  }
+
+  const payload = {
+    uid,
+    coins: clampInt(data.coins, 0, 100000000),
+    hints: clampInt(data.hints, 0, 9999),
+    undos: clampInt(data.undos, 0, 9999),
+    refreshes: clampInt(data.refreshes, 0, 9999),
+    rotators: clampInt(data.rotators, 0, 9999),
+    revives: clampInt(data.revives, 0, 9999),
+    onlineActiveSeconds: clampInt(data.onlineActiveSeconds, 0, 7200),
+    onlineClaimedMilestones: (data.onlineClaimedMilestones || [])
+      .slice(0, 10)
+      .map((m) => clampInt(m, 0, 120)),
+    onlineRewardDate: (data.onlineRewardDate || '').slice(0, 40),
+    totalMerit: clampInt(data.totalMerit, 0, 100000000),
+    levelProgress: cleanLevelProgress,
+    unlockedSouvenirs: data.unlockedSouvenirs.slice(0, 20).map((s) => String(s).slice(0, 40)),
+    claimedLevelRewards: data.claimedLevelRewards.slice(0, 150).map((s) => String(s).slice(0, 40)),
+    checkInHistory: data.checkInHistory.slice(-60).map((s) => String(s).slice(0, 40)),
+    lastCheckIn: (data.lastCheckIn || '').slice(0, 40),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'userSaves', uid), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// --- Custom Player Avatars (Compact, Cached, Reactive) ---
+const avatarCache = new Map<string, string | null>();
+const inflightAvatarFetches = new Map<string, Promise<string | null>>();
+const avatarListeners = new Map<string, Set<(url: string | null) => void>>();
+
+function notifyAvatarListeners(uid: string, url: string | null) {
+  const listeners = avatarListeners.get(uid);
+  if (!listeners) return;
+  listeners.forEach((cb) => {
+    try {
+      cb(url);
+    } catch {
+      // Ignore individual subscriber errors
+    }
+  });
+}
+
+export function getCachedPlayerAvatar(uid: string): string | null | undefined {
+  return avatarCache.get(uid);
+}
+
+export function subscribeAvatarUpdate(
+  uid: string,
+  listener: (url: string | null) => void
+): () => void {
+  let set = avatarListeners.get(uid);
+  if (!set) {
+    set = new Set();
+    avatarListeners.set(uid, set);
+  }
+  set.add(listener);
+  return () => {
+    set?.delete(listener);
+    if (set && set.size === 0) {
+      avatarListeners.delete(uid);
+    }
+  };
+}
+
+export async function fetchPlayerAvatar(uid: string, forceRefresh = false): Promise<string | null> {
+  if (!uid) return null;
+  if (!forceRefresh && avatarCache.has(uid)) {
+    return avatarCache.get(uid) ?? null;
+  }
+  const existingPromise = inflightAvatarFetches.get(uid);
+  if (existingPromise) return existingPromise;
+
+  const promise = (async () => {
+    const path = `playerAvatars/${uid}`;
+    try {
+      const snap = await getDoc(doc(db, 'playerAvatars', uid));
+      const dataUrl = snap.exists()
+        ? (snap.data() as { avatarDataUrl?: string }).avatarDataUrl ?? null
+        : null;
+      const safeUrl = isValidAvatarDataUrl(dataUrl) ? dataUrl : null;
+      avatarCache.set(uid, safeUrl);
+      notifyAvatarListeners(uid, safeUrl);
+      return safeUrl;
+    } catch (error) {
+      // Treat missing/unreadable avatar gracefully without crashing UI
+      console.warn(`Avatar load skipped for ${path}:`, error);
+      avatarCache.set(uid, null);
+      return null;
+    } finally {
+      inflightAvatarFetches.delete(uid);
+    }
+  })();
+
+  inflightAvatarFetches.set(uid, promise);
+  return promise;
+}
+
+export async function savePlayerAvatar(uid: string, avatarDataUrl: string): Promise<string> {
+  if (!isValidAvatarDataUrl(avatarDataUrl)) {
+    throw new Error('INVALID_AVATAR_DATA');
+  }
+  const path = `playerAvatars/${uid}`;
+  try {
+    await setDoc(doc(db, 'playerAvatars', uid), {
+      uid,
+      avatarDataUrl,
+      updatedAt: serverTimestamp(),
+    });
+    avatarCache.set(uid, avatarDataUrl);
+    notifyAvatarListeners(uid, avatarDataUrl);
+    return avatarDataUrl;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deletePlayerAvatar(uid: string): Promise<void> {
+  const path = `playerAvatars/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'playerAvatars', uid));
+    avatarCache.set(uid, null);
+    notifyAvatarListeners(uid, null);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- Friend System (Deterministic IDs + Atomic Request Acceptance) ---
+
+export function buildFriendshipId(uid1: string, uid2: string): string {
+  return uid1 < uid2 ? `${uid1}_${uid2}` : `${uid2}_${uid1}`;
+}
+
+export function buildFriendRequestId(fromUid: string, toUid: string): string {
+  return `${fromUid}_${toUid}`;
+}
+
+export async function sendFriendRequest(
+  myProfile: PlayerProfile,
+  targetProfile: PlayerProfile
+): Promise<'sent' | 'accepted' | 'already_friends' | 'already_sent'> {
+  if (myProfile.uid === targetProfile.uid) {
+    throw new Error('SELF_ADD');
+  }
+
+  const friendshipId = buildFriendshipId(myProfile.uid, targetProfile.uid);
+  const outgoingId = buildFriendRequestId(myProfile.uid, targetProfile.uid);
+  const incomingId = buildFriendRequestId(targetProfile.uid, myProfile.uid);
+
+  const [existingFriendSnap, existingOutgoingSnap, existingIncomingSnap] = await Promise.all([
+    getDoc(doc(db, 'friendships', friendshipId)),
+    getDoc(doc(db, 'friendRequests', outgoingId)),
+    getDoc(doc(db, 'friendRequests', incomingId)),
+  ]);
+
+  if (existingFriendSnap.exists()) {
+    return 'already_friends';
+  }
+  if (existingOutgoingSnap.exists()) {
+    return 'already_sent';
+  }
+
+  // If the other player already invited us, accept their request atomically!
+  if (existingIncomingSnap.exists()) {
+    const incomingData = existingIncomingSnap.data() as Omit<FriendRequest, 'id'>;
+    await acceptFriendRequest({ id: incomingId, ...incomingData });
+    return 'accepted';
+  }
+
+  const path = `friendRequests/${outgoingId}`;
+  try {
+    await setDoc(doc(db, 'friendRequests', outgoingId), {
+      fromUid: myProfile.uid,
+      toUid: targetProfile.uid,
+      fromCode: myProfile.playerCode,
+      toCode: targetProfile.playerCode,
+      fromNickname: sanitizeNickname(myProfile.nickname) || 'BlockPlayer',
+      fromAvatarColor: sanitizeHexColor(myProfile.avatarColor),
+      toNickname: sanitizeNickname(targetProfile.nickname) || 'BlockPlayer',
+      toAvatarColor: sanitizeHexColor(targetProfile.avatarColor),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+    });
+    return 'sent';
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function acceptFriendRequest(request: FriendRequest): Promise<void> {
+  const [uidA, uidB] =
+    request.fromUid < request.toUid
+      ? [request.fromUid, request.toUid]
+      : [request.toUid, request.fromUid];
+  const friendshipId = `${uidA}_${uidB}`;
+  const incomingReqId = buildFriendRequestId(request.fromUid, request.toUid);
+  const reciprocalReqId = buildFriendRequestId(request.toUid, request.fromUid);
+  const path = `friendships/${friendshipId}`;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const incomingRef = doc(db, 'friendRequests', incomingReqId);
+      const reciprocalRef = doc(db, 'friendRequests', reciprocalReqId);
+      const friendshipRef = doc(db, 'friendships', friendshipId);
+
+      const [incomingSnap, reciprocalSnap, friendshipSnap] = await Promise.all([
+        tx.get(incomingRef),
+        tx.get(reciprocalRef),
+        tx.get(friendshipRef),
+      ]);
+
+      if (!incomingSnap.exists()) {
+        return;
+      }
+
+      if (!friendshipSnap.exists()) {
+        tx.set(friendshipRef, {
+          uidA,
+          uidB,
+          members: [uidA, uidB],
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      tx.delete(incomingRef);
+      if (reciprocalSnap.exists()) {
+        tx.delete(reciprocalRef);
+      }
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function declineOrCancelFriendRequest(requestId: string): Promise<void> {
+  const path = `friendRequests/${requestId}`;
+  try {
+    await deleteDoc(doc(db, 'friendRequests', requestId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function removeFriend(myUid: string, friendUid: string): Promise<void> {
+  const friendshipId = buildFriendshipId(myUid, friendUid);
+  const path = `friendships/${friendshipId}`;
+  try {
+    await deleteDoc(doc(db, 'friendships', friendshipId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeIncomingFriendRequests(
+  myUid: string,
+  onData: (requests: FriendRequest[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'friendRequests';
+  const q = query(collection(db, path), where('toUid', '==', myUid), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: FriendRequest[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<FriendRequest, 'id'>),
+      }));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (e) {
+        if (onError && e instanceof Error) onError(e);
+      }
+    }
+  );
+}
+
+export function subscribeOutgoingFriendRequests(
+  myUid: string,
+  onData: (requests: FriendRequest[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'friendRequests';
+  const q = query(collection(db, path), where('fromUid', '==', myUid), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: FriendRequest[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<FriendRequest, 'id'>),
+      }));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (e) {
+        if (onError && e instanceof Error) onError(e);
+      }
+    }
+  );
+}
+
+export function subscribeFriendships(
+  myUid: string,
+  onData: (friendships: Friendship[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'friendships';
+  const q = query(
+    collection(db, path),
+    where('members', 'array-contains', myUid),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: Friendship[] = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<Friendship, 'id'>),
+      }));
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (e) {
+        if (onError && e instanceof Error) onError(e);
+      }
+    }
+  );
+}
+
+export async function fetchFriendProfiles(
+  myUid: string,
+  friendships: Friendship[]
+): Promise<FriendProfileEntry[]> {
+  if (friendships.length === 0) return [];
+  const entries = await Promise.all(
+    friendships.map(async (f) => {
+      const otherUid = f.uidA === myUid ? f.uidB : f.uidA;
+      try {
+        const [profile, avatarUrl] = await Promise.all([
+          fetchPlayerProfile(otherUid),
+          fetchPlayerAvatar(otherUid),
+        ]);
+        if (!profile) return null;
+        return {
+          friendshipId: f.id,
+          profile,
+          avatarUrl,
+        } satisfies FriendProfileEntry;
+      } catch {
+        return null;
+      }
+    })
+  );
+  return entries
+    .filter((item): item is FriendProfileEntry => item !== null)
+    .sort((a, b) => b.profile.bestScore - a.profile.bestScore);
+}
+

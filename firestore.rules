@@ -1,0 +1,475 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    // Strictly scoped to the verified developer account only
+    function isDeveloper() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'henry80717630@gmail.com';
+    }
+
+    function isValidPlayerCode(code) {
+      return code is string && code.size() == 10 && code.matches('^B10-[A-Z0-9]{6}$');
+    }
+
+    function isValidHexColor(color) {
+      return color is string && color.size() == 7 && color.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidNickname(name) {
+      return name is string && name.size() >= 1 && name.size() <= 20;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 40));
+    }
+
+    function isValidIntList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is int && arr[0] >= 0 && arr[0] <= 120));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPlayerCounter(data) {
+      return data.keys().hasAll(['nextNumber', 'updatedAt'])
+        && data.keys().hasOnly(['nextNumber', 'updatedAt'])
+        && data.nextNumber is int
+        && data.nextNumber >= 1
+        && data.nextNumber <= 999999
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'playerCode', 'nickname', 'avatarColor',
+          'bestScore', 'totalMerit', 'totalCrowns', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'playerCode', 'nickname', 'avatarColor',
+          'bestScore', 'totalMerit', 'totalCrowns', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidPlayerCode(data.playerCode)
+        && isValidNickname(data.nickname)
+        && isValidHexColor(data.avatarColor)
+        && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100000000
+        && data.totalMerit is int && data.totalMerit >= 0 && data.totalMerit <= 100000000
+        && data.totalCrowns is int && data.totalCrowns >= 0 && data.totalCrowns <= 450
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerCodeIndex(data) {
+      return data.keys().hasAll(['uid', 'playerCode', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'playerCode', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidPlayerCode(data.playerCode)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidScoreEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'playerCode', 'nickname', 'avatarColor',
+          'score', 'mode', 'linesCleared', 'timestampMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'playerCode', 'nickname', 'avatarColor',
+          'score', 'mode', 'linesCleared', 'timestampMs', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidPlayerCode(data.playerCode)
+        && isValidNickname(data.nickname)
+        && isValidHexColor(data.avatarColor)
+        && data.score is int && data.score >= 0 && data.score <= 100000000
+        && data.mode is string && (data.mode == 'infinite' || data.mode == 'level')
+        && data.linesCleared is int && data.linesCleared >= 0 && data.linesCleared <= 100000
+        && data.timestampMs is int && data.timestampMs >= 0 && data.timestampMs <= 4102444800000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserGameSave(data) {
+      return data.keys().hasAll([
+          'uid', 'coins', 'hints', 'undos', 'refreshes', 'rotators', 'revives',
+          'onlineActiveSeconds', 'onlineClaimedMilestones', 'onlineRewardDate',
+          'totalMerit', 'levelProgress',
+          'unlockedSouvenirs', 'claimedLevelRewards', 'checkInHistory',
+          'lastCheckIn', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'coins', 'hints', 'undos', 'refreshes', 'rotators', 'revives',
+          'onlineActiveSeconds', 'onlineClaimedMilestones', 'onlineRewardDate',
+          'totalMerit', 'levelProgress',
+          'unlockedSouvenirs', 'claimedLevelRewards', 'checkInHistory',
+          'lastCheckIn', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.coins is int && data.coins >= 0 && data.coins <= 100000000
+        && data.hints is int && data.hints >= 0 && data.hints <= 9999
+        && data.undos is int && data.undos >= 0 && data.undos <= 9999
+        && data.refreshes is int && data.refreshes >= 0 && data.refreshes <= 9999
+        && data.rotators is int && data.rotators >= 0 && data.rotators <= 9999
+        && data.revives is int && data.revives >= 0 && data.revives <= 9999
+        && data.onlineActiveSeconds is int && data.onlineActiveSeconds >= 0 && data.onlineActiveSeconds <= 7200
+        && isValidIntList(data.onlineClaimedMilestones, 10)
+        && data.onlineRewardDate is string && data.onlineRewardDate.size() <= 40
+        && data.totalMerit is int && data.totalMerit >= 0 && data.totalMerit <= 100000000
+        && data.levelProgress is map && data.levelProgress.size() <= 150
+        && isValidStringList(data.unlockedSouvenirs, 20)
+        && isValidStringList(data.claimedLevelRewards, 150)
+        && isValidStringList(data.checkInHistory, 60)
+        && data.lastCheckIn is string && data.lastCheckIn.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function friendshipDocId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function idInvolvesSelf(docId) {
+      return docId.matches('^' + request.auth.uid + '_.+$')
+        || docId.matches('^.+_' + request.auth.uid + '$');
+    }
+
+    function isValidAvatarDataUrl(url) {
+      return url is string
+        && url.size() >= 30
+        && url.size() <= 24000
+        && url.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$');
+    }
+
+    function isValidPlayerAvatar(data) {
+      return data.keys().hasAll(['uid', 'avatarDataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'avatarDataUrl', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidAvatarDataUrl(data.avatarDataUrl)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll([
+          'fromUid', 'toUid', 'fromCode', 'toCode',
+          'fromNickname', 'fromAvatarColor', 'toNickname', 'toAvatarColor',
+          'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromCode', 'toCode',
+          'fromNickname', 'fromAvatarColor', 'toNickname', 'toAvatarColor',
+          'status', 'createdAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid == request.auth.uid
+        && data.fromUid != data.toUid
+        && isValidPlayerCode(data.fromCode)
+        && isValidPlayerCode(data.toCode)
+        && isValidNickname(data.fromNickname)
+        && isValidNickname(data.toNickname)
+        && isValidHexColor(data.fromAvatarColor)
+        && isValidHexColor(data.toAvatarColor)
+        && data.status is string && data.status == 'pending'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['uidA', 'uidB', 'members', 'createdAt'])
+        && data.keys().hasOnly(['uidA', 'uidB', 'members', 'createdAt'])
+        && isValidId(data.uidA)
+        && isValidId(data.uidB)
+        && data.uidA < data.uidB
+        && (data.uidA == request.auth.uid || data.uidB == request.auth.uid)
+        && data.members is list
+        && data.members.size() == 2
+        && data.members[0] == data.uidA
+        && data.members[1] == data.uidB
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Sequential Player ID Counter
+    match /meta/{docId} {
+      allow get: if isVerified() && docId == 'playerCounter';
+      allow list: if false;
+
+      allow create: if isVerified()
+        && docId == 'playerCounter'
+        && isValidPlayerCounter(incoming())
+        && (incoming().nextNumber == 1 || incoming().nextNumber == 2)
+        && incoming().updatedAt == request.time
+        && (
+          isDeveloper()
+          || (
+            !exists(/databases/$(database)/documents/players/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/players/$(request.auth.uid))
+          )
+        );
+
+      allow update: if isVerified()
+        && docId == 'playerCounter'
+        && isValidPlayerCounter(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nextNumber', 'updatedAt'])
+        && (
+          (isDeveloper() && incoming().nextNumber >= existing().nextNumber)
+          || (
+            incoming().nextNumber == existing().nextNumber + 1
+            && !exists(/databases/$(database)/documents/players/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/players/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Public player profiles (zero PII)
+    match /players/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if resource.data.bestScore >= 0;
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/playerCodes/$(incoming().playerCode))
+        && getAfter(/databases/$(database)/documents/playerCodes/$(incoming().playerCode)).data.uid == request.auth.uid;
+
+      allow update: if isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().playerCode == existing().playerCode
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarColor', 'updatedAt'])
+          )
+          ||
+          (
+            incoming().playerCode == existing().playerCode
+            && incoming().diff(existing()).affectedKeys().hasOnly(['bestScore', 'totalMerit', 'totalCrowns', 'updatedAt'])
+            && incoming().bestScore >= existing().bestScore
+            && incoming().totalMerit >= existing().totalMerit
+            && incoming().totalCrowns >= existing().totalCrowns
+          )
+          ||
+          (
+            isDeveloper()
+            && incoming().playerCode == 'B10-000000'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['playerCode', 'totalCrowns', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/playerCodes/B10-000000)
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Unique Player ID reservation index (zero PII)
+    match /playerCodes/{playerCode} {
+      allow get: if isValidId(playerCode) && isValidPlayerCode(playerCode);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(playerCode)
+        && isValidPlayerCode(playerCode)
+        && isValidPlayerCodeIndex(incoming())
+        && incoming().playerCode == playerCode
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/players/$(request.auth.uid));
+
+      allow update: if isDeveloper()
+        && isValidId(playerCode)
+        && playerCode == 'B10-000000'
+        && isValidPlayerCodeIndex(incoming())
+        && incoming().playerCode == 'B10-000000'
+        && incoming().createdAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'playerCode', 'createdAt']);
+
+      allow delete: if isDeveloper()
+        && isValidId(playerCode)
+        && existing().uid == request.auth.uid
+        && playerCode != 'B10-000000';
+    }
+
+    // Global cross-device scores & history (zero PII)
+    match /scores/{scoreId} {
+      allow get: if isValidId(scoreId);
+      allow list: if resource.data.score >= 0
+        || resource.data.timestampMs >= 0
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(scoreId)
+        && isValidScoreEntry(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/players/$(request.auth.uid))
+        && get(/databases/$(database)/documents/players/$(request.auth.uid)).data.playerCode == incoming().playerCode;
+
+      allow update: if isDeveloper()
+        && isValidId(scoreId)
+        && isValidScoreEntry(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().playerCode == 'B10-000000'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['playerCode']);
+
+      allow delete: if isVerified()
+        && isValidId(scoreId)
+        && existing().uid == request.auth.uid;
+    }
+
+    // Private owner-only cloud save
+    match /userSaves/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserGameSave(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserGameSave(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'coins', 'hints', 'undos', 'refreshes', 'rotators', 'revives',
+          'onlineActiveSeconds', 'onlineClaimedMilestones', 'onlineRewardDate',
+          'totalMerit', 'levelProgress',
+          'unlockedSouvenirs', 'claimedLevelRewards', 'checkInHistory',
+          'lastCheckIn', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Compact custom player avatars (zero PII, strict base64 image validation)
+    match /playerAvatars/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerAvatar(incoming())
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/players/$(uid));
+
+      allow update: if isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerAvatar(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['avatarDataUrl', 'updatedAt']);
+
+      allow delete: if isOwner(uid) && isValidId(uid);
+    }
+
+    // Private pending friend requests (deterministic ID: {fromUid}_{toUid})
+    match /friendRequests/{requestId} {
+      allow get: if isVerified()
+        && isValidId(requestId)
+        && (
+          (resource == null && idInvolvesSelf(requestId))
+          || (resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid))
+        );
+      allow list: if isVerified()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && isValidFriendRequest(incoming())
+        && requestId == incoming().fromUid + '_' + incoming().toUid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/players/$(incoming().fromUid))
+        && exists(/databases/$(database)/documents/players/$(incoming().toUid))
+        && get(/databases/$(database)/documents/players/$(incoming().fromUid)).data.playerCode == incoming().fromCode
+        && get(/databases/$(database)/documents/players/$(incoming().toUid)).data.playerCode == incoming().toCode
+        && !exists(/databases/$(database)/documents/friendships/$(friendshipDocId(incoming().fromUid, incoming().toUid)));
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // Private mutual friendships (deterministic sorted ID: {uidA}_{uidB})
+    // Created atomically ONLY when the recipient deletes an existing pending FriendRequest
+    match /friendships/{friendshipId} {
+      allow get: if isVerified()
+        && isValidId(friendshipId)
+        && (
+          (resource == null && idInvolvesSelf(friendshipId))
+          || (resource != null && (existing().uidA == request.auth.uid || existing().uidB == request.auth.uid))
+        );
+      allow list: if isVerified()
+        && (request.auth.uid in resource.data.members);
+
+      allow create: if isVerified()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming())
+        && friendshipId == incoming().uidA + '_' + incoming().uidB
+        && incoming().createdAt == request.time
+        && (
+          (
+            incoming().uidB == request.auth.uid
+            && exists(/databases/$(database)/documents/friendRequests/$(incoming().uidA + '_' + incoming().uidB))
+            && !existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidA + '_' + incoming().uidB))
+          )
+          ||
+          (
+            incoming().uidA == request.auth.uid
+            && exists(/databases/$(database)/documents/friendRequests/$(incoming().uidB + '_' + incoming().uidA))
+            && !existsAfter(/databases/$(database)/documents/friendRequests/$(incoming().uidB + '_' + incoming().uidA))
+          )
+        );
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(friendshipId)
+        && (existing().uidA == request.auth.uid || existing().uidB == request.auth.uid);
+    }
+  }
+}
