@@ -233,7 +233,10 @@ const translations: Record<Lang, Record<string, string>> = {
     meritNotEnough: '10 Merit = +1 Coin',
     pendingMeritLabel: 'Convertible',
     devBadge: 'Developer Account',
-    devActiveNote: 'All 100 levels cleared, all features & items unlocked (exclusive to this account).',
+    devActiveNote:
+      'All 100 levels, souvenirs & test items unlocked. Your plays are strictly excluded from all leaderboards & records.',
+    devExcludedRank: 'Excluded (Dev)',
+    devExcludedBanner: 'Developer account is excluded from all leaderboards and score records.',
     rank0: 'Novice Tapper',
     rank1: 'Calm Mind',
     rank2: 'Steady Hand',
@@ -593,7 +596,10 @@ const translations: Record<Lang, Record<string, string>> = {
     meritNotEnough: '每 10 功德 = +1 金幣',
     pendingMeritLabel: '可兌換功德',
     devBadge: '開發者帳號',
-    devActiveNote: '已專屬開啟全部功能、100 關三星通關、全收藏與無限測試道具（僅限此帳號）。',
+    devActiveNote:
+      '已專屬開啟全部功能、100 關三星通關、全收藏與無限測試道具；且開發者遊玩成績不計入任何排行榜與紀錄。',
+    devExcludedRank: '不計入排行',
+    devExcludedBanner: '開發者帳號遊玩成績不會計入任何全服排行榜或本機紀錄。',
     rank0: '初入佛門',
     rank1: '心如止水',
     rank2: '手穩心靜',

@@ -25,6 +25,7 @@ import {
   isValidPlayerCodeFormat,
   sendFriendRequest,
   acceptFriendRequest,
+  DEVELOPER_PLAYER_CODE,
 } from '../utils/firebase';
 import { t } from '../utils/translations';
 import PlayerAvatar from './PlayerAvatar';
@@ -32,6 +33,7 @@ import PlayerAvatar from './PlayerAvatar';
 interface LeaderboardViewProps {
   lang: 'zh' | 'en';
   profile: PlayerProfile | null;
+  isDeveloper?: boolean;
   localScores: LocalScoreRecord[];
   friendships: Friendship[];
   incomingRequests: FriendRequest[];
@@ -46,6 +48,7 @@ type LeaderboardTab = 'top' | 'recent' | 'mine';
 const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   lang,
   profile,
+  isDeveloper = false,
   localScores,
   friendships,
   incomingRequests,
@@ -110,6 +113,10 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         const list = await fetchRecentGlobalScores(50);
         setRecentScores(list);
       } else if (activeTab === 'mine' && profile?.uid) {
+        if (isDeveloper || profile.playerCode === DEVELOPER_PLAYER_CODE) {
+          setMyCloudScores([]);
+          return;
+        }
         const list = await fetchMyCloudScores(profile.uid);
         setMyCloudScores(list);
       }
@@ -122,7 +129,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     if (tab === 'recent' || tab === 'mine') {
       refreshTabData(tab);
     }
-  }, [tab, profile?.uid]);
+  }, [tab, profile?.uid, isDeveloper]);
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,10 +139,16 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       return;
     }
     if (isValidPlayerCodeFormat(trimmed)) {
+      if (trimmed.toUpperCase() === DEVELOPER_PLAYER_CODE) {
+        setExactMatch(null);
+        return;
+      }
       setSearchingExact(true);
       try {
         const found = await lookupPlayerByCode(trimmed);
-        setExactMatch(found);
+        setExactMatch(
+          found && found.profile.playerCode !== DEVELOPER_PLAYER_CODE ? found : null
+        );
       } catch {
         setExactMatch(null);
       } finally {
@@ -242,14 +255,22 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     );
   };
 
-  const myBestRankIdx = profile
-    ? topScores.findIndex((s) => s.uid === profile.uid)
-    : -1;
+  const isDevAccount = isDeveloper || profile?.playerCode === DEVELOPER_PLAYER_CODE;
+  const visibleLocalScores = isDevAccount ? [] : localScores;
+
+  const myBestRankIdx =
+    profile && !isDevAccount ? topScores.findIndex((s) => s.uid === profile.uid) : -1;
 
   const queryLower = searchInput.trim().toLowerCase();
 
   const activeCloudList =
-    tab === 'top' ? topScores : tab === 'recent' ? recentScores : myCloudScores;
+    tab === 'top'
+      ? topScores
+      : tab === 'recent'
+      ? recentScores
+      : isDevAccount
+      ? []
+      : myCloudScores;
 
   const filteredList = queryLower
     ? activeCloudList.filter(
@@ -311,31 +332,42 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 textClass="text-base"
               />
               <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {profile.nickname}
+                <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                  <span className="truncate">{profile.nickname}</span>
+                  {isDevAccount && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[10px] font-black shrink-0">
+                      DEV
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                  {profile.playerCode} · {t('best', lang)} {profile.bestScore.toLocaleString()}
+                  {isDevAccount
+                    ? `${profile.playerCode} · ${t('devExcludedRank', lang)}`
+                    : `${profile.playerCode} · ${t('best', lang)} ${profile.bestScore.toLocaleString()}`}
                 </div>
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {t('yourRank', lang)}
               </div>
-              <div className="text-lg font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                {myBestRankIdx >= 0 ? `#${myBestRankIdx + 1}` : t('notRankedYet', lang)}
+              <div className="text-base sm:text-lg font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                {isDevAccount
+                  ? t('devExcludedRank', lang)
+                  : myBestRankIdx >= 0
+                  ? `#${myBestRankIdx + 1}`
+                  : t('notRankedYet', lang)}
               </div>
             </div>
           </>
         ) : (
           <div className="w-full flex items-center justify-between gap-3 flex-wrap">
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
               {t('guestHint', lang)}
             </p>
             <button
               onClick={onOpenAccount}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold whitespace-nowrap"
+              className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs sm:text-sm font-semibold whitespace-nowrap"
             >
               {t('signIn', lang)}
             </button>
@@ -356,7 +388,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             <button
               key={item.id}
               onClick={() => setTab(item.id)}
-              className={`flex-1 sm:flex-none px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`flex-1 sm:flex-none px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
                 tab === item.id
                   ? 'bg-white dark:bg-[#1E2433] text-slate-900 dark:text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -370,8 +402,8 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               type="text"
@@ -381,13 +413,13 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 if (!e.target.value.trim()) setExactMatch(null);
               }}
               placeholder={t('searchPlaceholder', lang)}
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full h-11 pl-10 pr-3 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <button
             type="submit"
             disabled={searchingExact}
-            className="h-10 px-3.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+            className="h-11 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
           >
             {searchingExact ? '...' : t('searchBtn', lang)}
           </button>
@@ -451,7 +483,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 <RefreshCw size={12} />
               </button>
             )}
-            {tab === 'mine' && !profile && localScores.length > 0 && (
+            {tab === 'mine' && !profile && visibleLocalScores.length > 0 && (
               <button
                 onClick={onClearLocalScores}
                 className="text-xs text-rose-500 hover:text-rose-600 flex items-center gap-1 whitespace-nowrap"
@@ -463,14 +495,24 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         </div>
 
         <div className="divide-y divide-slate-100 dark:divide-white/5 overflow-y-auto max-h-[58vh] visible-scrollbar">
-          {tab === 'mine' && !profile ? (
-            localScores.length === 0 ? (
+          {tab === 'mine' && isDevAccount ? (
+            <div className="py-16 px-6 flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 text-sm gap-2">
+              <History size={36} className="opacity-35 text-amber-500" />
+              <span className="font-bold text-slate-800 dark:text-slate-200">
+                {t('devExcludedRank', lang)}
+              </span>
+              <p className="text-xs max-w-xs leading-relaxed">
+                {t('devExcludedBanner', lang)}
+              </p>
+            </div>
+          ) : tab === 'mine' && !profile ? (
+            visibleLocalScores.length === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 text-sm">
                 <History size={36} className="mb-2 opacity-30" />
                 {t('noGamesYet', lang)}
               </div>
             ) : (
-              localScores.map((rec, idx) => (
+              visibleLocalScores.map((rec, idx) => (
                 <div
                   key={`${rec.timestamp}-${idx}`}
                   className="flex items-center justify-between px-4 py-3.5"

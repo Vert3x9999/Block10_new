@@ -309,11 +309,11 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={knockFish}
           aria-label={t('woodenFishTitle', lang)}
-          className="relative flex items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-amber-100 to-amber-200/70 dark:from-amber-950/70 dark:to-amber-900/35 border border-amber-400/40 hover:brightness-105 active:scale-95 transition-all shrink-0"
+          className="relative flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-amber-100 to-amber-200/70 dark:from-amber-950/70 dark:to-amber-900/35 border border-amber-400/40 hover:brightness-105 active:scale-95 transition-all shrink-0"
         >
           {rippleKey > 0 && (
             <span
@@ -321,14 +321,14 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
               className="pointer-events-none absolute inset-0 rounded-xl border-2 border-amber-400/80 animate-zen-ripple"
             />
           )}
-          <WoodenFishSVG size={38} striking={striking} />
+          <WoodenFishSVG size={42} striking={striking} />
         </button>
 
         <button
           onClick={() => setIsOpen(true)}
-          className="flex flex-col items-start text-left pr-1 min-h-[42px] justify-center group min-w-0"
+          className="flex flex-col items-start text-left pr-1 min-h-[44px] justify-center group min-w-0"
         >
-          <span className="text-[11px] font-semibold text-amber-800/80 dark:text-amber-200/75 flex items-center gap-1 whitespace-nowrap">
+          <span className="text-xs font-semibold text-amber-800/85 dark:text-amber-200/80 flex items-center gap-1 whitespace-nowrap">
             {!isSignedIn
               ? t('guestMeritBadge', lang)
               : effectiveAutoTap
@@ -336,11 +336,11 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
                 ? t('bgAutoTapRunning', lang)
                 : t('bgAutoTapPaused', lang)
               : t('woodenFishTitle', lang)}
-            <Maximize2 size={10} className="opacity-65 group-hover:opacity-100" />
+            <Maximize2 size={11} className="opacity-65 group-hover:opacity-100" />
           </span>
-          <span className="text-sm font-mono font-extrabold tabular-nums text-amber-950 dark:text-amber-100 leading-tight flex items-center gap-1.5">
+          <span className="text-base font-mono font-extrabold tabular-nums text-amber-950 dark:text-amber-100 leading-tight flex items-center gap-1.5">
             <span>{merit.toLocaleString()}</span>
-            {autoConvert && <GoldCoinIcon size={13} />}
+            {autoConvert && <GoldCoinIcon size={15} />}
           </span>
         </button>
       </div>
@@ -348,7 +348,7 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
       {fullWidth && (
         <button
           onClick={knockFish}
-          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-400/30 active:scale-95 transition-all shrink-0"
+          className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-400/35 active:scale-95 transition-all shrink-0"
         >
           +1
         </button>
@@ -402,10 +402,10 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+                className={`w-11 h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
                 aria-label={t('close', lang)}
               >
-                <X size={18} />
+                <X size={20} strokeWidth={2.4} />
               </button>
             </div>
 

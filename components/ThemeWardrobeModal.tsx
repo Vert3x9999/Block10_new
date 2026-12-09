@@ -5,8 +5,6 @@ import {
   ShoppingBag,
   Check,
   Sparkles,
-  Sun,
-  Moon,
   Lightbulb,
   RotateCcw,
   Shuffle,
@@ -25,8 +23,6 @@ interface ThemeWardrobeModalProps {
   initialTab?: 'themes' | 'items';
   onClose: () => void;
   lang: 'zh' | 'en';
-  colorMode: 'dark' | 'light';
-  onToggleColorMode: () => void;
   activeStyleTheme: StyleThemeId;
   ownedThemes: StyleThemeId[];
   isDeveloper: boolean;
@@ -141,8 +137,6 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   initialTab = 'themes',
   onClose,
   lang,
-  colorMode,
-  onToggleColorMode,
   activeStyleTheme,
   ownedThemes,
   isDeveloper,
@@ -188,17 +182,27 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
         className={`animate-modal-enter relative w-full max-w-4xl max-h-[90dvh] rounded-3xl flex flex-col overflow-hidden ${themeCls.modal}`}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Pinned Large Top-Right Close Button (Never wraps on mobile!) */}
+        <button
+          onClick={onClose}
+          className={`absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 w-12 h-12 rounded-2xl flex items-center justify-center shadow-md active:scale-95 transition-all ${themeCls.iconBtn}`}
+          aria-label={t('close', lang)}
+          title={t('close', lang)}
+        >
+          <X size={24} strokeWidth={2.5} />
+        </button>
+
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-4 sm:px-6 pt-4 pb-4 pr-16 sm:pr-20 border-b border-slate-200/80 dark:border-white/10">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-amber-950 flex items-center justify-center shadow-md shrink-0">
-              {tab === 'themes' ? <Palette size={20} /> : <ShoppingBag size={20} />}
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-amber-950 flex items-center justify-center shadow-md shrink-0">
+              {tab === 'themes' ? <Palette size={22} /> : <ShoppingBag size={22} />}
             </div>
             <div className="min-w-0">
               <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
                 {t('themeWardrobe', lang)}
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
                 {t('themeSyncBanner', lang)}
               </p>
             </div>
@@ -206,62 +210,45 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {/* Pure 24K Metallic Gold Coin Balance */}
-            <div className="gold-pill h-10 px-3.5 rounded-xl flex items-center gap-2 font-mono text-sm font-extrabold tabular-nums">
-              <GoldCoinIcon size={18} />
+            <div className="gold-pill h-10 sm:h-11 px-3.5 rounded-xl flex items-center gap-2 font-mono text-sm sm:text-base font-extrabold tabular-nums">
+              <GoldCoinIcon size={19} />
               <span>{formatItemDisplay(inventory.coins)}</span>
             </div>
-
-            {/* Instant Light/Dark Mode Preview Toggle */}
-            <button
-              onClick={onToggleColorMode}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
-              title={colorMode === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
-            >
-              {colorMode === 'dark' ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-indigo-600" />}
-            </button>
-
-            <button
-              onClick={onClose}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
-              aria-label={t('close', lang)}
-            >
-              <X size={18} />
-            </button>
           </div>
         </div>
 
         {/* Category Tabs */}
-        <div className="px-5 sm:px-6 pt-4 pb-2 flex items-center gap-2.5">
+        <div className="px-4 sm:px-6 pt-3.5 pb-2 flex items-center gap-2.5">
           <button
             onClick={() => setTab('themes')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all ${
+            className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
               tab === 'themes'
                 ? themeCls.primaryBtn
                 : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
             }`}
           >
-            <Palette size={16} />
+            <Palette size={18} />
             {t('themesTab', lang)} ({STYLE_THEMES.length})
           </button>
           <button
             onClick={() => setTab('items')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all ${
+            className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
               tab === 'items'
                 ? themeCls.primaryBtn
                 : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
             }`}
           >
-            <ShoppingBag size={16} />
+            <ShoppingBag size={18} />
             {t('itemsTab', lang)} ({itemCards.length})
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto visible-scrollbar px-5 sm:px-6 pb-6 pt-2">
+        <div className="flex-1 overflow-y-auto visible-scrollbar px-4 sm:px-6 pb-6 pt-2">
           {tab === 'themes' ? (
             <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs font-medium text-sky-700 dark:text-sky-200">
-                <Sparkles size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs sm:text-sm font-medium text-sky-700 dark:text-sky-200">
+                <Sparkles size={16} className="text-amber-500 dark:text-amber-400 shrink-0" />
                 <span>{t('themeSyncBanner', lang)}</span>
               </div>
 
@@ -285,21 +272,21 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
 
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
                               {t(cfg.nameKey, lang)}
                             </h3>
                             <div className="flex gap-1">
                               {cfg.swatches.map((sw, i) => (
                                 <span
                                   key={i}
-                                  className="w-2.5 h-2.5 rounded-[3px] border border-black/15"
+                                  className="w-3 h-3 rounded-[3px] border border-black/15"
                                   style={{ backgroundColor: sw }}
                                 />
                               ))}
                             </div>
                           </div>
                           <span
-                            className={`inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                            className={`inline-block mt-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold ${
                               isEquipped
                                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                 : isOwned
@@ -313,7 +300,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                               ? t('themeOwnedTag', lang)
                               : t('themeLimitedTag', lang)}
                           </span>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
                             {t(cfg.descKey, lang)}
                           </p>
                         </div>
@@ -323,18 +310,18 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                         <button
                           type="button"
                           disabled
-                          className="w-full min-h-[44px] rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-[3px] border-emerald-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-default"
+                          className="w-full min-h-[48px] rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-[3px] border-emerald-800 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-default"
                         >
-                          <Check size={16} strokeWidth={3} />
+                          <Check size={18} strokeWidth={3} />
                           {t('themeEquipped', lang)}
                         </button>
                       ) : isOwned ? (
                         <button
                           type="button"
                           onClick={() => onSelectTheme(cfg.id)}
-                          className={`w-full min-h-[44px] rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all ${themeCls.primaryBtn}`}
+                          className={`w-full min-h-[48px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all ${themeCls.primaryBtn}`}
                         >
-                          <ArrowRightLeft size={15} />
+                          <ArrowRightLeft size={16} />
                           {t('themeEquipNow', lang)}
                         </button>
                       ) : (
@@ -342,9 +329,9 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           type="button"
                           onClick={() => onBuyTheme(cfg.id, cfg.price)}
                           disabled={!canAfford}
-                          className="gold-btn w-full min-h-[44px] rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-55 disabled:cursor-not-allowed"
+                          className="gold-btn w-full min-h-[48px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-55 disabled:cursor-not-allowed"
                         >
-                          <GoldCoinIcon size={17} />
+                          <GoldCoinIcon size={19} />
                           <span className="font-mono tabular-nums">{cfg.price.toLocaleString()}</span>
                           <span>{t('themeUnlockBtn', lang)}</span>
                         </button>
@@ -373,19 +360,19 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                         : `${themeCls.card} ${themeCls.cardHover}`
                     }`}
                   >
-                    <span className="absolute top-2.5 right-2.5 text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                    <span className="absolute top-2.5 right-2.5 text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
                       ×{formatItemDisplay(ownedQty)}
                     </span>
                     <div
-                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-transform group-hover:scale-110 ${item.bg}`}
+                      className={`w-14 h-14 rounded-2xl border flex items-center justify-center transition-transform group-hover:scale-110 ${item.bg}`}
                     >
-                      <Icon size={24} className={item.accent} />
+                      <Icon size={26} className={item.accent} />
                     </div>
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    <div className="text-base font-extrabold text-slate-900 dark:text-white">
                       {t(item.labelKey, lang)}
                     </div>
-                    <div className="gold-pill w-full py-1.5 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-mono font-extrabold tabular-nums">
-                      <GoldCoinIcon size={14} />
+                    <div className="gold-pill w-full py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-sm font-mono font-extrabold tabular-nums">
+                      <GoldCoinIcon size={16} />
                       <span>{price.toLocaleString()}</span>
                     </div>
                   </button>

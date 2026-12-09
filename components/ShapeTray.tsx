@@ -33,7 +33,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
     <div
       ref={trayRef}
       className={`relative flex justify-center items-center gap-2.5 sm:gap-3 w-full px-2.5 py-2.5 touch-none select-none rounded-2xl transition-colors duration-150 ${
-        compactDesktop ? 'min-h-[106px]' : 'h-[100px] sm:h-[108px]'
+        compactDesktop ? 'min-h-[108px]' : 'h-[108px] sm:h-[112px]'
       } ${
         isCancelHover
           ? 'bg-rose-500/15 ring-2 ring-rose-400/75'
@@ -54,15 +54,15 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
         const maxDim = Math.max(shape.matrix.length, shape.matrix[0].length);
         const trayCellSize = compactDesktop
           ? maxDim >= 5
-            ? 12
+            ? 13
             : maxDim === 4
-            ? 14
-            : 16
+            ? 15
+            : 17
           : maxDim >= 5
-          ? 13
+          ? 14
           : maxDim === 4
-          ? 15
-          : 17;
+          ? 16
+          : 19;
 
         return (
           <div
@@ -76,7 +76,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
               onSelectShape(idx);
             }}
             className={`
-              relative flex items-center justify-center flex-1 max-w-[96px] aspect-square
+              relative flex items-center justify-center flex-1 max-w-[104px] aspect-square
               rounded-xl transition-all duration-150 cursor-grab active:cursor-grabbing border
               ${isSelected ? themeCls.traySlotSelected : themeCls.traySlot}
               ${isDragging ? 'opacity-20 scale-95' : 'opacity-100'}

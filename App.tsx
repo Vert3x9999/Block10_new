@@ -64,6 +64,7 @@ import {
   auth,
   isDeveloperUser,
   migrateDeveloperAccountToZero,
+  purgeDeveloperScores,
   signInWithGoogle,
   signOutPlayer,
   formatFirebaseAuthError,
@@ -141,8 +142,6 @@ import {
   Settings,
   Users,
   Palette,
-  Sun,
-  Moon,
   ArrowDown,
 } from 'lucide-react';
 
@@ -863,6 +862,9 @@ const App: React.FC = () => {
         const cloudSave = await loadUserCloudSave(user.uid);
 
         if (isDevAccount) {
+          // Ensure any previously recorded developer scores are purged from the global leaderboard
+          purgeDeveloperScores(user.uid).catch(() => {});
+
           // Exclusive Developer Account Mode: All 100 levels 3-crowned, all souvenirs, all items maxed
           const fullProgress = buildDeveloperFullProgress();
           const allSouvenirs = SOUVENIRS.map((s) => s.id);
@@ -991,9 +993,9 @@ const App: React.FC = () => {
     };
   }, [firebaseUser?.uid, playerProfile?.uid]);
 
-  // --- Debounced Cloud Save (Quota-Safe) ---
+  // --- Debounced Cloud Save (Quota-Safe; Developer account strictly excluded from all records) ---
   useEffect(() => {
-    if (!authReady || !firebaseUser || !playerProfile || !cloudLoadedRef.current) return;
+    if (!authReady || !firebaseUser || !playerProfile || !cloudLoadedRef.current || isDeveloper) return;
     const timeout = setTimeout(() => {
       saveUserCloudSave(firebaseUser.uid, {
         coins: inventory.coins,
@@ -1035,6 +1037,7 @@ const App: React.FC = () => {
   }, [
     authReady,
     firebaseUser,
+    isDeveloper,
     playerProfile?.uid,
     inventory,
     levelProgress,
@@ -1072,11 +1075,16 @@ const App: React.FC = () => {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const localBest = localLeaderboard.length > 0 ? localLeaderboard[0].score : 0;
+      const isDevAccount = isDeveloperUser(firebaseUser);
+      const localBest = isDevAccount
+        ? 0
+        : localLeaderboard.length > 0
+        ? localLeaderboard[0].score
+        : 0;
       const created = await createPlayerProfile(firebaseUser.uid, nickname, avatarColor, {
         bestScore: localBest,
-        totalMerit: merit,
-        totalCrowns,
+        totalMerit: isDevAccount ? 0 : merit,
+        totalCrowns: isDevAccount ? 300 : totalCrowns,
       });
 
       if (typeof avatarChange === 'string') {
@@ -1087,7 +1095,6 @@ const App: React.FC = () => {
       }
 
       // Strictly fix every non-developer new account to exact starter defaults (500 coins, 3 of each item)
-      const isDevAccount = isDeveloperUser(firebaseUser);
       const initialInv: Inventory = isDevAccount
         ? { ...DEVELOPER_INVENTORY }
         : { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
@@ -1355,10 +1362,11 @@ const App: React.FC = () => {
     setTapPreviewPos(null);
   }, [gameMode, score, grid, currentLevel]);
 
-  // --- Score Persistence (Local + Cross-Device Firestore) ---
+  // --- Score Persistence (Local + Cross-Device Firestore; Developer Account Strictly Excluded) ---
   const saveScoreToLeaderboard = useCallback(
     (finalScore: number, totalLines: number) => {
       if (finalScore <= 0) return;
+      if (isDeveloper || isDeveloperUser(firebaseUser)) return;
 
       const currentBest = localLeaderboard.length > 0 ? localLeaderboard[0].score : 0;
       const profileBest = playerProfile?.bestScore || 0;
@@ -1390,10 +1398,11 @@ const App: React.FC = () => {
         }
       }
     },
-    [localLeaderboard, playerProfile, firebaseUser, merit, totalCrowns]
+    [localLeaderboard, playerProfile, firebaseUser, isDeveloper, merit, totalCrowns]
   );
 
   const saveLevelProgress = (levelId: string, crowns: number) => {
+    if (isDeveloper || isDeveloperUser(firebaseUser)) return;
     const existingCrowns = levelProgress[levelId] || 0;
     if (crowns > existingCrowns) {
       const newProgress = { ...levelProgress, [levelId]: crowns };
@@ -2273,13 +2282,13 @@ const App: React.FC = () => {
         e.stopPropagation();
         openShopOrWardrobe('themes');
       }}
-      className={`h-10 ${
-        compact ? 'w-10 px-0 justify-center' : 'px-3 gap-2'
-      } rounded-xl flex items-center text-xs font-bold transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
+      className={`h-11 ${
+        compact ? 'w-11 px-0 justify-center' : 'px-3.5 gap-2'
+      } rounded-xl flex items-center text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
       title={t('switchThemeBtn', lang)}
       aria-label={t('switchThemeBtn', lang)}
     >
-      <Palette size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+      <Palette size={19} className="text-sky-500 dark:text-sky-400 shrink-0" />
       {!compact && (
         <>
           <span className="hidden xl:inline">{t(activeStyleThemeConfig.nameKey, lang)}</span>
@@ -2301,19 +2310,17 @@ const App: React.FC = () => {
   const renderHome = () => {
     const today = new Date().toDateString();
     const isCheckedIn = lastCheckIn === today;
-    const bestScoreDisplay = Math.max(
-      playerProfile?.bestScore || 0,
-      localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
-    );
+    const bestScoreDisplay = isDeveloper
+      ? 0
+      : Math.max(
+          playerProfile?.bestScore || 0,
+          localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
+        );
     const totalToolsCount =
       inventory.hints + inventory.undos + inventory.refreshes + inventory.rotators;
 
-    const nextReadyMilestone = ONLINE_REWARD_MILESTONES.find(
-      (m) => (isDeveloper || activeMinutes >= m.minutes) && !onlineClaimedMilestones.includes(m.minutes)
-    );
-
     return (
-      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-24 md:pb-6 flex flex-col">
+      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-28 md:pb-6 flex flex-col">
         {/* Flagship Floating Top Bar */}
         <header
           className={`flex items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 rounded-2xl mb-4 sm:mb-5 ${themeCls.card}`}
@@ -2331,7 +2338,7 @@ const App: React.FC = () => {
             </div>
             <button
               onClick={() => setShowAccountModal(true)}
-              className="md:hidden h-10 px-2.5 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[140px]"
+              className="md:hidden h-11 px-3 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-sm font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[155px]"
             >
               {playerProfile ? (
                 <>
@@ -2340,29 +2347,29 @@ const App: React.FC = () => {
                     nickname={playerProfile.nickname}
                     avatarColor={playerProfile.avatarColor}
                     srcOverride={myAvatarUrl}
-                    sizeClass="w-6 h-6"
-                    textClass="text-[10px]"
+                    sizeClass="w-7 h-7"
+                    textClass="text-xs"
                     roundedClass="rounded-lg"
                   />
                   <span className="truncate">{playerProfile.nickname}</span>
                 </>
               ) : (
                 <>
-                  <UserCircle2 size={17} className="text-sky-500" />
+                  <UserCircle2 size={19} className="text-sky-500 shrink-0" />
                   <span className="truncate">{t('guestPlayer', lang)}</span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Right Utility Cluster: 24K Gold Coins + Dedicated Theme Switcher + Theme Mode + Settings + Account */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Right Utility Cluster: 24K Gold Coins + Dedicated Theme Switcher + Settings + Account */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => openShopOrWardrobe('items')}
-              className="gold-pill h-10 px-2.5 sm:px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
+              className="gold-pill h-11 px-3 sm:px-4 rounded-xl flex items-center gap-1.5 font-mono text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
               title={t('shop', lang)}
             >
-              <GoldCoinIcon size={17} />
+              <GoldCoinIcon size={19} />
               <span>{formatItemDisplay(inventory.coins)}</span>
             </button>
 
@@ -2370,30 +2377,17 @@ const App: React.FC = () => {
             <div className="sm:hidden">{renderThemeSwitcherPill(true)}</div>
 
             <button
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-              className={`hidden sm:flex w-10 h-10 rounded-xl items-center justify-center transition-all ${themeCls.iconBtn}`}
-              title={theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
-              aria-label={theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
-            >
-              {theme === 'dark' ? (
-                <Sun size={17} className="text-amber-400" />
-              ) : (
-                <Moon size={17} className="text-indigo-500" />
-              )}
-            </button>
-
-            <button
               onClick={() => setShowSettingsModal(true)}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
               title={t('settingsTitle', lang)}
               aria-label={t('settingsTitle', lang)}
             >
-              <Settings size={17} />
+              <Settings size={20} />
             </button>
 
             <button
               onClick={() => setShowAccountModal(true)}
-              className={`hidden md:flex h-10 px-3 rounded-xl text-xs font-bold items-center gap-2 transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
+              className={`hidden md:flex h-11 px-3.5 rounded-xl text-sm font-bold items-center gap-2 transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
             >
               {playerProfile ? (
                 <>
@@ -2402,18 +2396,18 @@ const App: React.FC = () => {
                     nickname={playerProfile.nickname}
                     avatarColor={playerProfile.avatarColor}
                     srcOverride={myAvatarUrl}
-                    sizeClass="w-6 h-6"
-                    textClass="text-[10px]"
+                    sizeClass="w-7 h-7"
+                    textClass="text-xs"
                     roundedClass="rounded-lg"
                   />
                   <span className="max-w-[96px] truncate">{playerProfile.nickname}</span>
-                  <span className="hidden xl:inline font-mono text-[10px] text-sky-600 dark:text-sky-400">
+                  <span className="hidden xl:inline font-mono text-xs text-sky-600 dark:text-sky-400">
                     {playerProfile.playerCode}
                   </span>
                 </>
               ) : (
                 <>
-                  <UserCircle2 size={16} className="text-sky-500" />
+                  <UserCircle2 size={18} className="text-sky-500" />
                   <span>{t('signIn', lang)}</span>
                 </>
               )}
@@ -2437,34 +2431,36 @@ const App: React.FC = () => {
                 hintText={t('logoRandomHint', lang)}
               />
 
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 text-center sm:text-left leading-relaxed">
+              <p className="text-sm text-slate-600 dark:text-slate-300/90 text-center sm:text-left leading-relaxed">
                 {lang === 'zh'
                   ? '10×10 幾何策略消除 · 10 大創意主線章節 · 可解鎖全域主題與全服競技'
                   : '10×10 tactical block puzzle · 10 creative chapters · Unlockable themes & global ranks'}
               </p>
 
               {/* Refined Telemetry Ribbon */}
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] text-slate-700 dark:text-slate-200 font-bold">
-                  <Trophy size={13} className="text-sky-500" />
-                  {t('best', lang)} {bestScoreDisplay.toLocaleString()}
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs sm:text-sm">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] text-slate-700 dark:text-slate-200 font-bold">
+                  <Trophy size={15} className="text-sky-500" />
+                  {isDeveloper
+                    ? t('devExcludedRank', lang)
+                    : `${t('best', lang)} ${bestScoreDisplay.toLocaleString()}`}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 font-bold">
-                  <Crown size={13} className="text-amber-500 fill-amber-500" />
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 font-bold">
+                  <Crown size={15} className="text-amber-500 fill-amber-500" />
                   {totalCrowns} / 300
                 </span>
                 <button
                   onClick={() => setShowInventory(true)}
-                  className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-400/30 text-indigo-700 dark:text-indigo-300 font-bold active:scale-95"
+                  className="md:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/10 border border-indigo-400/30 text-indigo-700 dark:text-indigo-300 font-bold active:scale-95"
                 >
-                  <Backpack size={13} />
+                  <Backpack size={15} />
                   {isDeveloper ? '∞' : totalToolsCount}
                 </button>
                 {playerProfile && (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
+                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
                     {playerProfile.playerCode}
                     {isDeveloper && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[9px] font-black">
+                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[10px] font-black">
                         DEV
                       </span>
                     )}
@@ -2477,26 +2473,26 @@ const App: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <button
                 onClick={() => setView('world-select')}
-                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[118px] sm:min-h-[132px] rounded-3xl transition-all ${themeCls.adventureCard}`}
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[124px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.adventureCard}`}
               >
                 {/* Decorative translucent polyomino accent */}
                 <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
                   <MapIcon size={104} />
                 </div>
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
-                    <MapIcon size={22} />
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <MapIcon size={24} />
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-amber-200">
-                    <Crown size={12} className="fill-amber-300 text-amber-300" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-amber-200">
+                    <Crown size={13} className="fill-amber-300 text-amber-300" />
                     {totalCrowns} / 300
                   </span>
                 </div>
                 <div className="relative z-10 mt-4">
-                  <div className={`text-xl font-black leading-tight ${themeCls.displayFont}`}>
+                  <div className={`text-xl sm:text-2xl font-black leading-tight ${themeCls.displayFont}`}>
                     {t('adventureMode', lang)}
                   </div>
-                  <div className="text-xs text-white/85 mt-1 font-medium">
+                  <div className="text-xs sm:text-sm text-white/90 mt-1 font-medium">
                     {lang === 'zh' ? '3 大世界 · 100 創意特殊機制關卡' : '3 Worlds · 100 creative special stages'}
                   </div>
                 </div>
@@ -2504,24 +2500,26 @@ const App: React.FC = () => {
 
               <button
                 onClick={() => startNewGame('infinite')}
-                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[118px] sm:min-h-[132px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[124px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
               >
                 <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
                   <InfinityIcon size={108} />
                 </div>
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
-                    <Play size={22} fill="currentColor" />
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <Play size={24} fill="currentColor" />
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-white/95">
-                    {t('best', lang)} {bestScoreDisplay.toLocaleString()}
+                  <span className="px-3 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-white/95">
+                    {isDeveloper
+                      ? t('devExcludedRank', lang)
+                      : `${t('best', lang)} ${bestScoreDisplay.toLocaleString()}`}
                   </span>
                 </div>
                 <div className="relative z-10 mt-4">
-                  <div className={`text-xl font-black leading-tight ${themeCls.displayFont}`}>
+                  <div className={`text-xl sm:text-2xl font-black leading-tight ${themeCls.displayFont}`}>
                     {t('infiniteMode', lang)}
                   </div>
-                  <div className="text-xs text-white/85 mt-1 font-medium">
+                  <div className="text-xs sm:text-sm text-white/90 mt-1 font-medium">
                     {lang === 'zh'
                       ? '智慧配塊 · 成績即時同步全服排行'
                       : 'Smart deals · Live global leaderboard sync'}
@@ -2562,54 +2560,44 @@ const App: React.FC = () => {
             </div>
 
             {/* 120-Minute Active Online Item Rewards Track */}
-            <div className={`p-4 sm:p-5 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+            <div className={`p-4 sm:p-5 rounded-3xl flex flex-col gap-3.5 ${themeCls.card}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
-                    <Timer size={18} />
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
+                    <Timer size={20} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                    <div className="text-base sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
                       {t('onlineReward', lang)}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {t('onlineHint', lang)}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {nextReadyMilestone && (
-                    <button
-                      onClick={() => handleClaimOnlineMilestone(nextReadyMilestone)}
-                      className="md:hidden gold-btn px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap"
-                    >
-                      {t('claimLabel', lang)} {t(getItemLabelKey(nextReadyMilestone.rewards[0].item), lang)}
-                    </button>
-                  )}
-                  <div className="text-right font-mono tabular-nums">
-                    <div className="text-xs font-extrabold text-slate-900 dark:text-white">
-                      {formattedOnlineTimer} / 120:00
-                    </div>
-                    <div
-                      className={`text-[10px] font-bold ${
-                        isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'
-                      }`}
-                    >
-                      {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
-                    </div>
+                <div className="text-right font-mono tabular-nums shrink-0">
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {formattedOnlineTimer} / 120:00
+                  </div>
+                  <div
+                    className={`text-xs font-bold ${
+                      isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'
+                    }`}
+                  >
+                    {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
                   </div>
                 </div>
               </div>
 
-              <div className="h-2 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
+              <div className="h-2.5 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
                   style={{ width: `${onlineProgressPercent}%` }}
                 />
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                 {ONLINE_REWARD_MILESTONES.map((m) => {
                   const isClaimed = onlineClaimedMilestones.includes(m.minutes);
                   const isReady = (isDeveloper || activeMinutes >= m.minutes) && !isClaimed;
@@ -2622,7 +2610,7 @@ const App: React.FC = () => {
                       key={m.minutes}
                       onClick={() => handleClaimOnlineMilestone(m)}
                       disabled={!isReady}
-                      className={`relative flex flex-col items-center justify-between gap-1 p-2 rounded-xl border text-center transition-all min-h-[78px] ${
+                      className={`relative flex flex-col items-center justify-between gap-1.5 p-2.5 rounded-xl border text-center transition-all min-h-[92px] ${
                         isClaimed
                           ? 'bg-slate-100/60 dark:bg-white/[0.03] border-slate-200/60 dark:border-white/[0.05] opacity-55 cursor-default'
                           : isReady
@@ -2632,7 +2620,7 @@ const App: React.FC = () => {
                           : `${themeCls.subSurface} opacity-75 cursor-not-allowed`
                       }`}
                     >
-                      <span className="text-[10px] font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400">
                         {m.minutes}
                         {t('minUnit', lang)}
                       </span>
@@ -2642,15 +2630,15 @@ const App: React.FC = () => {
                           m.rewards.map((rw, idx) => {
                             const Icon = getItemIcon(rw.item);
                             return (
-                              <Icon key={idx} size={14} className={getItemColorClass(rw.item)} />
+                              <Icon key={idx} size={16} className={getItemColorClass(rw.item)} />
                             );
                           })
                         ) : (
-                          <PrimaryIcon size={17} className={primaryColor} />
+                          <PrimaryIcon size={20} className={primaryColor} />
                         )}
                       </div>
 
-                      <div className="text-[10px] font-bold leading-tight text-slate-800 dark:text-slate-100 line-clamp-1">
+                      <div className="text-xs font-bold leading-tight text-slate-800 dark:text-slate-100 line-clamp-1">
                         {m.rewards.length > 1
                           ? `${t(getItemLabelKey(m.rewards[0].item), lang)}+${t(
                               getItemLabelKey(m.rewards[1].item),
@@ -2660,7 +2648,7 @@ const App: React.FC = () => {
                       </div>
 
                       <span
-                        className={`text-[10px] font-extrabold flex items-center gap-0.5 ${
+                        className={`text-xs font-extrabold flex items-center gap-0.5 ${
                           isClaimed
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : isReady
@@ -2670,7 +2658,7 @@ const App: React.FC = () => {
                       >
                         {isClaimed ? (
                           <>
-                            <Check size={10} /> {t('claimedLabel', lang)}
+                            <Check size={12} /> {t('claimedLabel', lang)}
                           </>
                         ) : isReady ? (
                           t('claimLabel', lang)
@@ -2859,55 +2847,55 @@ const App: React.FC = () => {
 
         {/* Mobile Exclusive Flagship Bottom 5-Icon Navigation Dock */}
         <nav
-          className={`md:hidden fixed bottom-0 inset-x-0 z-40 px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 ${themeCls.dockBar}`}
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 px-2 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 ${themeCls.dockBar}`}
         >
           <button
             onClick={() => openShopOrWardrobe('themes')}
-            className="relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
           >
-            <span className="absolute top-1 right-4 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
-            <ShoppingBag size={20} className="text-amber-500" />
-            <span className="text-[10px] font-bold truncate">{t('shop', lang)}</span>
+            <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+            <ShoppingBag size={22} className="text-amber-500" />
+            <span className="text-xs font-bold truncate">{t('shop', lang)}</span>
           </button>
 
           <button
             onClick={() => setView('souvenirs')}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
           >
-            <Gem size={20} className="text-violet-500 dark:text-violet-400" />
-            <span className="text-[10px] font-bold truncate">{t('souvenirs', lang)}</span>
+            <Gem size={22} className="text-violet-500 dark:text-violet-400" />
+            <span className="text-xs font-bold truncate">{t('souvenirs', lang)}</span>
           </button>
 
           <button
             onClick={() => setView('leaderboard')}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
           >
-            <Trophy size={20} className="text-sky-500" />
-            <span className="text-[10px] font-bold truncate">{t('records', lang)}</span>
+            <Trophy size={22} className="text-sky-500" />
+            <span className="text-xs font-bold truncate">{t('records', lang)}</span>
           </button>
 
           <button
             onClick={() => setView('friends')}
-            className="relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
           >
             {incomingFriendRequests.length > 0 && (
-              <span className="absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-sky-500 text-white text-[9px] font-mono font-black flex items-center justify-center">
+              <span className="absolute top-0.5 right-2.5 min-w-[18px] h-5 px-1 rounded-full bg-sky-500 text-white text-[10px] font-mono font-black flex items-center justify-center">
                 {incomingFriendRequests.length}
               </span>
             )}
-            <Users size={20} className="text-emerald-500" />
-            <span className="text-[10px] font-bold truncate">{t('friends', lang)}</span>
+            <Users size={22} className="text-emerald-500" />
+            <span className="text-xs font-bold truncate">{t('friends', lang)}</span>
           </button>
 
           <button
             onClick={() => setShowCalendar(true)}
-            className="relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
           >
             {!isCheckedIn && (
-              <span className="absolute top-1 right-4 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
             )}
-            <Calendar size={20} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
-            <span className="text-[10px] font-bold truncate">{t('dailyCheckIn', lang)}</span>
+            <Calendar size={22} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
+            <span className="text-xs font-bold truncate">{t('dailyCheckIn', lang)}</span>
           </button>
         </nav>
 
@@ -3366,11 +3354,11 @@ const App: React.FC = () => {
                     <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white">
                       {level.label}
                     </span>
-                    <div className="flex gap-1 mt-1.5">
+                    <div className="flex gap-1.5 mt-1.5">
                       {[1, 2, 3].map((c) => (
                         <Crown
                           key={c}
-                          size={13}
+                          size={16}
                           className={
                             c <= crowns
                               ? 'text-amber-400 fill-amber-400 drop-shadow-sm'
@@ -3379,8 +3367,8 @@ const App: React.FC = () => {
                         />
                       ))}
                     </div>
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-300">
-                      <GoldCoinIcon size={11} /> +{level.coinReward}
+                    <span className="mt-2 inline-flex items-center gap-1 text-xs font-mono font-bold tabular-nums text-amber-600 dark:text-amber-300">
+                      <GoldCoinIcon size={13} /> +{level.coinReward}
                     </span>
                   </>
                 )}
@@ -3441,10 +3429,12 @@ const App: React.FC = () => {
   };
 
   const renderGame = () => {
-    const historicalBest = Math.max(
-      playerProfile?.bestScore || 0,
-      localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
-    );
+    const historicalBest = isDeveloper
+      ? 0
+      : Math.max(
+          playerProfile?.bestScore || 0,
+          localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
+        );
     const currentBestScore = Math.max(score, historicalBest);
 
     const isLevelMode = gameMode === 'level' && currentLevel;
@@ -3534,18 +3524,18 @@ const App: React.FC = () => {
             </div>
             <button
               onClick={() => setShowResetConfirm(true)}
-              className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
               aria-label={t('quitGame', lang)}
             >
-              <Home size={17} />
+              <Home size={19} />
             </button>
             <button
               onClick={() => setShowSettingsModal(true)}
-              className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
               title={t('settingsTitle', lang)}
               aria-label={t('settingsTitle', lang)}
             >
-              <Settings size={17} />
+              <Settings size={19} />
             </button>
             {isLevelMode && (
               <button
@@ -3553,11 +3543,11 @@ const App: React.FC = () => {
                   setBriefingLevel(currentLevel);
                   setShowBriefingModal(true);
                 }}
-                className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-all ${themeCls.iconBtn}`}
+                className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-all ${themeCls.iconBtn}`}
                 title={t('mechanicGuideTitle', lang)}
                 aria-label={t('mechanicGuideTitle', lang)}
               >
-                <HelpCircle size={17} />
+                <HelpCircle size={19} />
               </button>
             )}
             {/* Desktop Chapter / Mode Pill */}
@@ -3570,59 +3560,48 @@ const App: React.FC = () => {
           </div>
 
           {/* Mobile/Tablet Center Score Display */}
-          <div className="lg:hidden flex flex-col items-center min-w-[92px]">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+          <div className="lg:hidden flex flex-col items-center min-w-[96px]">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
               {isLevelMode
                 ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${currentLevel.label}`
                 : t('score', lang)}
             </span>
             <div className="flex items-center gap-1">
-              <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
+              <span className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
                 {score.toLocaleString()}
               </span>
               {comboCount > 1 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-[10px] font-mono font-black">
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-xs font-mono font-black">
                   ×{comboCount}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Right Controls: Mobile Moves/Best + Theme Switcher | Desktop Gold Coins + Theme Switcher + Light/Dark */}
+          {/* Right Controls: Mobile Moves/Best + Theme Switcher | Desktop Gold Coins + Theme Switcher */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Desktop Gold Coins & Theme Switcher */}
             <button
               onClick={() => openShopOrWardrobe('items')}
-              className="hidden lg:flex gold-pill h-10 px-3 rounded-xl items-center gap-1.5 font-mono text-xs font-extrabold"
+              className="hidden lg:flex gold-pill h-11 px-3.5 rounded-xl items-center gap-1.5 font-mono text-sm font-extrabold"
             >
-              <GoldCoinIcon size={16} />
+              <GoldCoinIcon size={18} />
               <span>{formatItemDisplay(inventory.coins)}</span>
             </button>
             <div className="hidden lg:block">{renderThemeSwitcherPill(false)}</div>
             <div className="lg:hidden">{renderThemeSwitcherPill(true)}</div>
-            <button
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-              className={`hidden lg:flex w-10 h-10 rounded-xl items-center justify-center transition-all ${themeCls.iconBtn}`}
-              title={theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
-            >
-              {theme === 'dark' ? (
-                <Sun size={17} className="text-amber-400" />
-              ) : (
-                <Moon size={17} className="text-indigo-500" />
-              )}
-            </button>
 
             {/* Mobile/Tablet Moves or Best Pill */}
             <div
-              className={`lg:hidden flex flex-col items-end px-2.5 py-1 rounded-xl min-w-[66px] ${themeCls.subSurface}`}
+              className={`lg:hidden flex flex-col items-end px-3 py-1.5 rounded-xl min-w-[74px] ${themeCls.subSurface}`}
             >
               {isLevelMode ? (
                 <>
-                  <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                     {t('moves', lang)}
                   </span>
                   <span
-                    className={`text-base font-mono font-black tabular-nums leading-tight ${
+                    className={`text-lg font-mono font-black tabular-nums leading-tight ${
                       movesLeft <= 4 ? 'text-rose-500 animate-pulse' : 'text-sky-600 dark:text-sky-400'
                     }`}
                   >
@@ -3631,10 +3610,10 @@ const App: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
-                    <Crown size={10} className="fill-amber-500" /> {t('best', lang)}
+                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                    <Crown size={11} className="fill-amber-500" /> {t('best', lang)}
                   </span>
-                  <span className="text-sm font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
+                  <span className="text-base font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
                     {currentBestScore.toLocaleString()}
                   </span>
                 </>
@@ -3645,8 +3624,8 @@ const App: React.FC = () => {
 
         {/* Mobile/Tablet Compact Level 3-Crown Progress Strip */}
         {isLevelMode && (
-          <div className="lg:hidden w-full max-w-md mx-auto px-1 space-y-1">
-            <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
+          <div className="lg:hidden w-full max-w-md mx-auto px-1 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="truncate font-semibold text-sky-600 dark:text-sky-300">
                 {t(currentLevel.chapterId + '_rule', lang)}
               </span>
@@ -3658,13 +3637,13 @@ const App: React.FC = () => {
                       score >= val ? 'text-amber-500 dark:text-amber-300' : 'opacity-65'
                     }`}
                   >
-                    <Crown size={10} className={score >= val ? 'fill-amber-400' : ''} />
+                    <Crown size={12} className={score >= val ? 'fill-amber-400' : ''} />
                     {val.toLocaleString()}
                   </span>
                 ))}
               </span>
             </div>
-            <div className="relative h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+            <div className="relative h-2.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
@@ -4238,12 +4217,12 @@ const App: React.FC = () => {
                     !!levelResult ||
                     showRevivePrompt
                   }
-                  className="relative h-11 lg:h-12 px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all shadow-sm"
+                  className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('undo', lang)}
                 >
-                  <RotateCcw size={15} />
+                  <RotateCcw size={18} />
                   <span className="hidden lg:inline">{t('undo', lang)}</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-black/25 font-mono text-[10px] tabular-nums">
+                  <span className="px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('undos'))}
                   </span>
                 </button>
@@ -4260,12 +4239,12 @@ const App: React.FC = () => {
                     !!levelResult ||
                     showRevivePrompt
                   }
-                  className="relative h-11 lg:h-12 px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all shadow-sm"
+                  className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('rotate', lang)}
                 >
-                  <RotateCw size={15} />
+                  <RotateCw size={18} />
                   <span className="hidden lg:inline">{t('rotate', lang)}</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-black/25 font-mono text-[10px] tabular-nums">
+                  <span className="px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('rotators'))}
                   </span>
                 </button>
@@ -4281,12 +4260,12 @@ const App: React.FC = () => {
                     !!levelResult ||
                     showRevivePrompt
                   }
-                  className="relative h-11 lg:h-12 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all shadow-sm"
+                  className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('shuffle', lang)}
                 >
-                  <Shuffle size={15} />
+                  <Shuffle size={18} />
                   <span className="hidden lg:inline">{t('shuffle', lang)}</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-black/25 font-mono text-[10px] tabular-nums">
+                  <span className="px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('refreshes'))}
                   </span>
                 </button>
@@ -4303,12 +4282,12 @@ const App: React.FC = () => {
                     showRevivePrompt ||
                     !hasCurrentItem('hints')
                   }
-                  className="gold-btn relative h-11 lg:h-12 px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all"
+                  className="gold-btn relative h-12 px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
                   title={t('hint', lang)}
                 >
-                  <Lightbulb size={15} />
+                  <Lightbulb size={18} />
                   <span className="hidden lg:inline">{t('hint', lang)}</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-950/20 font-mono text-[10px] tabular-nums">
+                  <span className="px-2 py-0.5 rounded-md bg-amber-950/20 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('hints'))}
                   </span>
                 </button>
@@ -4384,7 +4363,8 @@ const App: React.FC = () => {
         <LeaderboardView
           lang={lang}
           profile={playerProfile}
-          localScores={localLeaderboard}
+          isDeveloper={isDeveloper}
+          localScores={isDeveloper ? [] : localLeaderboard}
           friendships={friendships}
           incomingRequests={incomingFriendRequests}
           outgoingRequests={outgoingFriendRequests}
@@ -4445,8 +4425,6 @@ const App: React.FC = () => {
         initialTab={shopModalTab}
         onClose={() => setShowShop(false)}
         lang={lang}
-        colorMode={theme}
-        onToggleColorMode={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         activeStyleTheme={styleTheme}
         ownedThemes={ownedThemes}
         isDeveloper={isDeveloper}

@@ -94,8 +94,8 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
 
 /* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC */
 .board-grid-size {
-  width: min(91vw, 48dvh, 368px);
-  height: min(91vw, 48dvh, 368px);
+  width: min(92vw, 46dvh, 368px);
+  height: min(92vw, 46dvh, 368px);
 }
 @media (min-width: 640px) {
   .board-grid-size {

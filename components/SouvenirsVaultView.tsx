@@ -153,10 +153,10 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
 
           <button
             onClick={onOpenThemes}
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
+            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
             title={t('switchThemeBtn', lang)}
           >
-            <Palette size={18} className="text-sky-500 dark:text-sky-400" />
+            <Palette size={20} className="text-sky-500 dark:text-sky-400" />
           </button>
         </div>
       </header>
@@ -192,7 +192,7 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
                 {/* Champagne-Gold Engraved Plaque & Star */}
                 <div className="relative z-10 w-full flex items-center justify-between">
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
+                    className={`px-2 py-0.5 rounded text-[10px] sm:text-xs font-mono font-bold border ${
                       isUnlocked
                         ? 'bg-amber-500/15 border-amber-400/35 text-amber-700 dark:text-amber-300'
                         : 'bg-slate-500/10 border-slate-400/20 text-slate-500 dark:text-slate-400'
@@ -201,21 +201,21 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
                     NO.{String(idx + 1).padStart(2, '0')}
                   </span>
                   {isUnlocked ? (
-                    <Star size={12} className="text-amber-400 fill-amber-400 drop-shadow" />
+                    <Star size={14} className="text-amber-400 fill-amber-400 drop-shadow" />
                   ) : (
-                    <Lock size={11} className="text-slate-400 dark:text-slate-500" />
+                    <Lock size={13} className="text-slate-400 dark:text-slate-500" />
                   )}
                 </div>
 
                 {/* Bespoke 3D Relic Art */}
                 <div className="relative z-10 flex items-center justify-center my-1 transition-transform duration-300 group-hover:scale-110">
-                  <SouvenirArt souvenirId={souvenir.id} unlocked={isUnlocked} size={62} />
+                  <SouvenirArt souvenirId={souvenir.id} unlocked={isUnlocked} size={70} />
                 </div>
 
                 {/* Name Plate */}
                 <div className="relative z-10 w-full text-center">
                   <div
-                    className={`text-xs font-extrabold line-clamp-1 ${
+                    className={`text-sm font-extrabold line-clamp-1 ${
                       isUnlocked
                         ? 'text-slate-900 dark:text-white'
                         : 'text-slate-500 dark:text-slate-500'

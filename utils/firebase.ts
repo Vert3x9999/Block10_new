@@ -116,6 +116,31 @@ export function isDeveloperUser(user: User | null | undefined): boolean {
   );
 }
 
+export function isDeveloperProfileOrUser(
+  profile?: Pick<PlayerProfile, 'playerCode' | 'uid'> | null,
+  user: User | null | undefined = auth.currentUser
+): boolean {
+  if (profile?.playerCode === DEVELOPER_PLAYER_CODE) return true;
+  if (isDeveloperUser(user) && (!profile || profile.uid === user?.uid)) return true;
+  return false;
+}
+
+export async function purgeDeveloperScores(uid: string): Promise<number> {
+  if (!isDeveloperUser(auth.currentUser) || auth.currentUser?.uid !== uid) {
+    return 0;
+  }
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'scores'), where('uid', '==', uid), limit(100))
+    );
+    if (snap.empty) return 0;
+    await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, 'scores', d.id))));
+    return snap.docs.length;
+  } catch {
+    return 0;
+  }
+}
+
 // --- Blueprint-Synchronized Sanitization Helpers ---
 const NICKNAME_MAX = 20;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
@@ -231,8 +256,8 @@ export async function createPlayerProfile(
   const nickname = sanitizeNickname(rawNickname) || 'BlockPlayer';
   const avatarColor = sanitizeHexColor(rawAvatarColor);
   const isDev = isDeveloperUser(auth.currentUser) && auth.currentUser?.uid === uid;
-  const safeBest = clampInt(initialStats.bestScore, 0, 100000000);
-  const safeMerit = clampInt(initialStats.totalMerit, 0, 100000000);
+  const safeBest = isDev ? 0 : clampInt(initialStats.bestScore, 0, 100000000);
+  const safeMerit = isDev ? 0 : clampInt(initialStats.totalMerit, 0, 100000000);
   const safeCrowns = isDev ? 300 : clampInt(initialStats.totalCrowns, 0, 450);
 
   let assignedCode = '';
@@ -405,16 +430,8 @@ export async function migrateDeveloperAccountToZero(uid: string): Promise<Player
       };
     });
 
-    // Also update any historical score entries owned by the developer so leaderboard shows B10-000000
-    const myScoresSnap = await getDocs(
-      query(collection(db, 'scores'), where('uid', '==', uid), limit(100))
-    );
-    const updates = myScoresSnap.docs
-      .filter((d) => (d.data() as { playerCode?: string }).playerCode !== DEVELOPER_PLAYER_CODE)
-      .map((d) => updateDoc(doc(db, 'scores', d.id), { playerCode: DEVELOPER_PLAYER_CODE }));
-    if (updates.length > 0) {
-      await Promise.all(updates);
-    }
+    // Purge any historical score entries owned by the developer so dev plays never appear in records
+    await purgeDeveloperScores(uid);
 
     return updatedProfile;
   } catch (error) {
@@ -448,6 +465,11 @@ export async function syncPlayerStats(
   profile: PlayerProfile,
   nextStats: { bestScore: number; totalMerit: number; totalCrowns: number }
 ): Promise<PlayerProfile> {
+  // Developer account gameplay is strictly excluded from all stats & leaderboard records
+  if (isDeveloperProfileOrUser(profile)) {
+    return profile;
+  }
+
   const bestScore = Math.max(profile.bestScore, clampInt(nextStats.bestScore, 0, 100000000));
   const totalMerit = Math.max(profile.totalMerit, clampInt(nextStats.totalMerit, 0, 100000000));
   const totalCrowns = Math.max(profile.totalCrowns, clampInt(nextStats.totalCrowns, 0, 450));
@@ -480,7 +502,12 @@ export async function submitGlobalScore(
   score: number,
   mode: 'infinite' | 'level',
   linesCleared: number
-): Promise<GlobalScoreEntry> {
+): Promise<GlobalScoreEntry | null> {
+  // Developer account plays are never recorded to the global leaderboard
+  if (isDeveloperProfileOrUser(profile)) {
+    return null;
+  }
+
   const safeScore = clampInt(score, 0, 100000000);
   const safeLines = clampInt(linesCleared, 0, 100000);
   const timestampMs = Date.now();
@@ -532,10 +559,12 @@ export function subscribeGlobalTopScores(
   return onSnapshot(
     q,
     (snap) => {
-      const list: GlobalScoreEntry[] = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
-      }));
+      const list: GlobalScoreEntry[] = snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+        }))
+        .filter((entry) => entry.playerCode !== DEVELOPER_PLAYER_CODE);
       onData(list);
     },
     (error) => {
@@ -558,24 +587,31 @@ export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScor
       limit(maxCount)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
-    }));
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+      }))
+      .filter((entry) => entry.playerCode !== DEVELOPER_PLAYER_CODE);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
 
 export async function fetchMyCloudScores(uid: string): Promise<GlobalScoreEntry[]> {
+  if (isDeveloperUser(auth.currentUser) && auth.currentUser?.uid === uid) {
+    return [];
+  }
   const path = 'scores';
   try {
     const q = query(collection(db, path), where('uid', '==', uid), limit(100));
     const snap = await getDocs(q);
-    const list: GlobalScoreEntry[] = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
-    }));
+    const list: GlobalScoreEntry[] = snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+      }))
+      .filter((entry) => entry.playerCode !== DEVELOPER_PLAYER_CODE);
     return list.sort((a, b) => b.timestampMs - a.timestampMs);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -605,13 +641,17 @@ export async function lookupPlayerByCode(
     if (!profileSnap.exists()) return null;
     const profile = profileSnap.data() as PlayerProfile;
 
+    if (profile.playerCode === DEVELOPER_PLAYER_CODE) {
+      return { profile: { ...profile, bestScore: 0 }, scores: [] };
+    }
+
     // Fetch top recent global scores and filter for this player (works even for unauthenticated viewers without composite index)
     const topSnap = await getDocs(
       query(collection(db, 'scores'), where('score', '>=', 0), orderBy('score', 'desc'), limit(100))
     );
     const scores = topSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<GlobalScoreEntry, 'id'>) }))
-      .filter((s) => s.uid === uid);
+      .filter((s) => s.uid === uid && s.playerCode !== DEVELOPER_PLAYER_CODE);
 
     return { profile, scores };
   } catch (error) {
@@ -632,6 +672,10 @@ export async function loadUserCloudSave(uid: string): Promise<CloudSavePayload |
 }
 
 export async function saveUserCloudSave(uid: string, data: Omit<CloudSavePayload, 'uid'>): Promise<void> {
+  // Developer account plays are strictly excluded from all persisted records
+  if (isDeveloperUser(auth.currentUser) && auth.currentUser?.uid === uid) {
+    return;
+  }
   const path = `userSaves/${uid}`;
   const cleanLevelProgress: Record<string, number> = {};
   const entries = Object.entries(data.levelProgress).slice(0, 150);
