@@ -16,6 +16,8 @@ import {
   MagneticSnapLevel,
   FriendRequest,
   Friendship,
+  StyleThemeId,
+  SpecialCellType,
 } from './types';
 import {
   BOARD_SIZE,
@@ -80,6 +82,7 @@ import {
   subscribeOutgoingFriendRequests,
 } from './utils/firebase';
 import { t } from './utils/translations';
+import { STYLE_THEMES, DEFAULT_OWNED_THEMES, getThemeClasses } from './utils/themes';
 import GridCell from './components/GridCell';
 import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
@@ -90,6 +93,11 @@ import FriendsView from './components/FriendsView';
 import PlayerAvatar from './components/PlayerAvatar';
 import ChapterBriefingModal from './components/ChapterBriefingModal';
 import SettingsModal from './components/SettingsModal';
+import Block10Logo, { LOGO_PALETTES } from './components/Block10Logo';
+import GoldCoinIcon from './components/GoldCoinIcon';
+import SouvenirArt from './components/SouvenirArt';
+import SouvenirsVaultView from './components/SouvenirsVaultView';
+import ThemeWardrobeModal from './components/ThemeWardrobeModal';
 import {
   Trophy,
   RefreshCw,
@@ -132,6 +140,10 @@ import {
   Check,
   Settings,
   Users,
+  Palette,
+  Sun,
+  Moon,
+  ArrowDown,
 } from 'lucide-react';
 
 interface DragInfo {
@@ -294,6 +306,31 @@ const App: React.FC = () => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     return (localStorage.getItem('blockfit-theme') as 'dark' | 'light') || 'dark';
   });
+  const [styleTheme, setStyleTheme] = useState<StyleThemeId>(() => {
+    const saved = localStorage.getItem('blockfit-style-theme');
+    return saved === 'matte' || saved === 'prism' || saved === 'toybox' ? saved : 'toybox';
+  });
+  const [ownedThemes, setOwnedThemes] = useState<StyleThemeId[]>(() => {
+    try {
+      const saved = localStorage.getItem('blockfit-owned-themes');
+      if (!saved) return [...DEFAULT_OWNED_THEMES];
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        const set = new Set<StyleThemeId>(['toybox']);
+        parsed.forEach((id) => {
+          if (id === 'toybox' || id === 'matte' || id === 'prism') set.add(id);
+        });
+        return Array.from(set);
+      }
+      return [...DEFAULT_OWNED_THEMES];
+    } catch {
+      return [...DEFAULT_OWNED_THEMES];
+    }
+  });
+  const [logoPaletteIndex, setLogoPaletteIndex] = useState<number>(() =>
+    Math.floor(Math.random() * LOGO_PALETTES.length)
+  );
+  const [shopModalTab, setShopModalTab] = useState<'themes' | 'items'>('themes');
   const [lang, setLang] = useState<'zh' | 'en'>(() => {
     return (localStorage.getItem('blockfit-lang') as 'zh' | 'en') || 'zh';
   });
@@ -306,8 +343,32 @@ const App: React.FC = () => {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-style-theme', styleTheme);
+    localStorage.setItem('blockfit-style-theme', styleTheme);
+  }, [styleTheme]);
+
+  useEffect(() => {
+    localStorage.setItem('blockfit-owned-themes', JSON.stringify(ownedThemes));
+  }, [ownedThemes]);
+
+  useEffect(() => {
     localStorage.setItem('blockfit-lang', lang);
   }, [lang]);
+
+  const themeCls = useMemo(() => getThemeClasses(styleTheme), [styleTheme]);
+  const activeStyleThemeConfig = useMemo(
+    () => STYLE_THEMES.find((cfg) => cfg.id === styleTheme) || STYLE_THEMES[0],
+    [styleTheme]
+  );
+
+  const handleCycleLogoPalette = useCallback(() => {
+    setLogoPaletteIndex((prev) => (prev + 1) % LOGO_PALETTES.length);
+  }, []);
+
+  const openShopOrWardrobe = useCallback((initialTab: 'themes' | 'items' = 'themes') => {
+    setShopModalTab(initialTab);
+    setShowShop(true);
+  }, []);
 
   // --- Audio & Placement Settings ---
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1262,6 +1323,29 @@ const App: React.FC = () => {
     }
   };
 
+  const handleSelectStyleTheme = (themeId: StyleThemeId) => {
+    if (isDeveloper || ownedThemes.includes(themeId)) {
+      setStyleTheme(themeId);
+      playPlaceSound();
+    }
+  };
+
+  const handleBuyStyleTheme = (themeId: StyleThemeId, price: number) => {
+    if (isDeveloper || ownedThemes.includes(themeId)) {
+      setStyleTheme(themeId);
+      playLevelWinSound();
+      return;
+    }
+    if (inventory.coins >= price) {
+      updateGlobalInventory('coins', -price);
+      setOwnedThemes((prev) => (prev.includes(themeId) ? prev : [...prev, themeId]));
+      setStyleTheme(themeId);
+      playLevelWinSound();
+    } else {
+      playLevelFailSound();
+    }
+  };
+
   // --- Shape Generation ---
   const generateNewShapes = useCallback(() => {
     const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
@@ -2183,6 +2267,37 @@ const App: React.FC = () => {
 
   // --- Render Views ---
 
+  const renderThemeSwitcherPill = (compact = false) => (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        openShopOrWardrobe('themes');
+      }}
+      className={`h-10 ${
+        compact ? 'w-10 px-0 justify-center' : 'px-3 gap-2'
+      } rounded-xl flex items-center text-xs font-bold transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
+      title={t('switchThemeBtn', lang)}
+      aria-label={t('switchThemeBtn', lang)}
+    >
+      <Palette size={16} className="text-sky-500 dark:text-sky-400 shrink-0" />
+      {!compact && (
+        <>
+          <span className="hidden xl:inline">{t(activeStyleThemeConfig.nameKey, lang)}</span>
+          <span className="hidden md:inline xl:hidden">{t('switchThemeBtn', lang)}</span>
+          <span className="hidden sm:flex items-center gap-0.5">
+            {activeStyleThemeConfig.swatches.slice(0, 3).map((sw, idx) => (
+              <span
+                key={idx}
+                className="w-2.5 h-2.5 rounded-[3px] border border-black/15"
+                style={{ backgroundColor: sw }}
+              />
+            ))}
+          </span>
+        </>
+      )}
+    </button>
+  );
+
   const renderHome = () => {
     const today = new Date().toDateString();
     const isCheckedIn = lastCheckIn === today;
@@ -2190,27 +2305,33 @@ const App: React.FC = () => {
       playerProfile?.bestScore || 0,
       localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
     );
+    const totalToolsCount =
+      inventory.hints + inventory.undos + inventory.refreshes + inventory.rotators;
+
+    const nextReadyMilestone = ONLINE_REWARD_MILESTONES.find(
+      (m) => (isDeveloper || activeMinutes >= m.minutes) && !onlineClaimedMilestones.includes(m.minutes)
+    );
 
     return (
-      <div className="min-h-screen w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 flex flex-col">
-        {/* Clean 3-Zone Top Bar */}
-        <header className="flex items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-white/10">
-          <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
-            Block10
-          </span>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowSettingsModal(true)}
-              className="w-10 h-10 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
-              title={t('settingsTitle', lang)}
-              aria-label={t('settingsTitle', lang)}
-            >
-              <Settings size={18} />
-            </button>
+      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-24 md:pb-6 flex flex-col">
+        {/* Flagship Floating Top Bar */}
+        <header
+          className={`flex items-center justify-between gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 rounded-2xl mb-4 sm:mb-5 ${themeCls.card}`}
+        >
+          {/* Left: Compact WOW Logo on Desktop/Tablet, Avatar on Mobile */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="hidden md:block">
+              <Block10Logo
+                paletteIndex={logoPaletteIndex}
+                onCyclePalette={handleCycleLogoPalette}
+                variant="compact"
+                styleTheme={styleTheme}
+                hintText={t('logoRandomHint', lang)}
+              />
+            </div>
             <button
               onClick={() => setShowAccountModal(true)}
-              className="h-10 px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+              className="md:hidden h-10 px-2.5 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[140px]"
             >
               {playerProfile ? (
                 <>
@@ -2221,115 +2342,234 @@ const App: React.FC = () => {
                     srcOverride={myAvatarUrl}
                     sizeClass="w-6 h-6"
                     textClass="text-[10px]"
-                    roundedClass="rounded-md"
+                    roundedClass="rounded-lg"
                   />
-                  <span className="max-w-[90px] truncate">{playerProfile.nickname}</span>
+                  <span className="truncate">{playerProfile.nickname}</span>
                 </>
               ) : (
                 <>
-                  <UserCircle2 size={16} />
-                  {t('signIn', lang)}
+                  <UserCircle2 size={17} className="text-sky-500" />
+                  <span className="truncate">{t('guestPlayer', lang)}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Right Utility Cluster: 24K Gold Coins + Dedicated Theme Switcher + Theme Mode + Settings + Account */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              onClick={() => openShopOrWardrobe('items')}
+              className="gold-pill h-10 px-2.5 sm:px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
+              title={t('shop', lang)}
+            >
+              <GoldCoinIcon size={17} />
+              <span>{formatItemDisplay(inventory.coins)}</span>
+            </button>
+
+            <div className="hidden sm:block">{renderThemeSwitcherPill(false)}</div>
+            <div className="sm:hidden">{renderThemeSwitcherPill(true)}</div>
+
+            <button
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              className={`hidden sm:flex w-10 h-10 rounded-xl items-center justify-center transition-all ${themeCls.iconBtn}`}
+              title={theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
+              aria-label={theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
+            >
+              {theme === 'dark' ? (
+                <Sun size={17} className="text-amber-400" />
+              ) : (
+                <Moon size={17} className="text-indigo-500" />
+              )}
+            </button>
+
+            <button
+              onClick={() => setShowSettingsModal(true)}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
+              title={t('settingsTitle', lang)}
+              aria-label={t('settingsTitle', lang)}
+            >
+              <Settings size={17} />
+            </button>
+
+            <button
+              onClick={() => setShowAccountModal(true)}
+              className={`hidden md:flex h-10 px-3 rounded-xl text-xs font-bold items-center gap-2 transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
+            >
+              {playerProfile ? (
+                <>
+                  <PlayerAvatar
+                    uid={playerProfile.uid}
+                    nickname={playerProfile.nickname}
+                    avatarColor={playerProfile.avatarColor}
+                    srcOverride={myAvatarUrl}
+                    sizeClass="w-6 h-6"
+                    textClass="text-[10px]"
+                    roundedClass="rounded-lg"
+                  />
+                  <span className="max-w-[96px] truncate">{playerProfile.nickname}</span>
+                  <span className="hidden xl:inline font-mono text-[10px] text-sky-600 dark:text-sky-400">
+                    {playerProfile.playerCode}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <UserCircle2 size={16} className="text-sky-500" />
+                  <span>{t('signIn', lang)}</span>
                 </>
               )}
             </button>
           </div>
         </header>
 
-        {/* Responsive 2-Column Home Layout */}
-        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start pt-6 lg:pt-10">
-          {/* Left Column: Focal Brand + Primary Modes + 120-Min Online Item Rewards */}
-          <section className="lg:col-span-7 flex flex-col gap-6">
-            <div className="space-y-2">
-              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-                Block10
-              </h1>
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-xl">
+        {/* Flagship Responsive 2-Column Bento Game Hub */}
+        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
+          {/* Left Showcase Stage (7 cols): WOW Dynamic Logo + Grand Play Cards + 120m Online Track */}
+          <section className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4">
+            {/* WOW Hero Brand Stage */}
+            <div
+              className={`relative overflow-hidden rounded-3xl p-4 sm:p-6 flex flex-col gap-3.5 ${themeCls.card}`}
+            >
+              <Block10Logo
+                paletteIndex={logoPaletteIndex}
+                onCyclePalette={handleCycleLogoPalette}
+                variant="hero"
+                styleTheme={styleTheme}
+                hintText={t('logoRandomHint', lang)}
+              />
+
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 text-center sm:text-left leading-relaxed">
                 {lang === 'zh'
-                  ? '10×10 幾何策略消除 · 10 大創意主線章節 · 跨裝置全服排行'
-                  : '10×10 tactical block puzzle · 10 creative campaign chapters · Global leaderboard'}
+                  ? '10×10 幾何策略消除 · 10 大創意主線章節 · 可解鎖全域主題與全服競技'
+                  : '10×10 tactical block puzzle · 10 creative chapters · Unlockable themes & global ranks'}
               </p>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-1 font-mono tabular-nums">
-                <span>
+
+              {/* Refined Telemetry Ribbon */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] text-slate-700 dark:text-slate-200 font-bold">
+                  <Trophy size={13} className="text-sky-500" />
                   {t('best', lang)} {bestScoreDisplay.toLocaleString()}
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {t('crowns', lang)} {totalCrowns} / 300
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 font-bold">
+                  <Crown size={13} className="text-amber-500 fill-amber-500" />
+                  {totalCrowns} / 300
                 </span>
-                {playerProfile ? (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-indigo-600 dark:text-indigo-400 font-semibold">
-                      {playerProfile.playerCode}
-                    </span>
+                <button
+                  onClick={() => setShowInventory(true)}
+                  className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-400/30 text-indigo-700 dark:text-indigo-300 font-bold active:scale-95"
+                >
+                  <Backpack size={13} />
+                  {isDeveloper ? '∞' : totalToolsCount}
+                </button>
+                {playerProfile && (
+                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
+                    {playerProfile.playerCode}
                     {isDeveloper && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[9px] font-black">
                         DEV
                       </span>
                     )}
-                  </>
-                ) : (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <button
-                      onClick={() => setShowAccountModal(true)}
-                      className="text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 underline underline-offset-2 transition-colors"
-                    >
-                      {t('guestPlayer', lang)}
-                    </button>
-                  </>
+                  </span>
                 )}
               </div>
             </div>
 
-            {/* Primary Mode Buttons */}
+            {/* Grand Sculpted 3D Primary Play Mode Banners */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <button
                 onClick={() => setView('world-select')}
-                className="group flex flex-col justify-between text-left p-5 min-h-[124px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all active:scale-[0.99]"
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[118px] sm:min-h-[132px] rounded-3xl transition-all ${themeCls.adventureCard}`}
               >
-                <div className="flex items-center justify-between">
-                  <MapIcon size={24} />
-                  <span className="text-xs font-mono tabular-nums opacity-85">
+                {/* Decorative translucent polyomino accent */}
+                <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
+                  <MapIcon size={104} />
+                </div>
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <MapIcon size={22} />
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-amber-200">
+                    <Crown size={12} className="fill-amber-300 text-amber-300" />
                     {totalCrowns} / 300
                   </span>
                 </div>
-                <div className="mt-4">
-                  <div className="text-lg font-bold leading-tight">{t('adventureMode', lang)}</div>
-                  <div className="text-xs text-indigo-100/90 mt-1">
-                    {lang === 'zh' ? '3 大世界 · 依序解鎖 100 關' : '3 Worlds · 100 progressive stages'}
+                <div className="relative z-10 mt-4">
+                  <div className={`text-xl font-black leading-tight ${themeCls.displayFont}`}>
+                    {t('adventureMode', lang)}
+                  </div>
+                  <div className="text-xs text-white/85 mt-1 font-medium">
+                    {lang === 'zh' ? '3 大世界 · 100 創意特殊機制關卡' : '3 Worlds · 100 creative special stages'}
                   </div>
                 </div>
               </button>
 
               <button
                 onClick={() => startNewGame('infinite')}
-                className="group flex flex-col justify-between text-left p-5 min-h-[124px] rounded-2xl bg-white dark:bg-[#131722] hover:bg-slate-50 dark:hover:bg-[#1A2030] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white transition-all active:scale-[0.99]"
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[118px] sm:min-h-[132px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
               >
-                <div className="flex items-center justify-between">
-                  <Play size={24} className="text-indigo-600 dark:text-indigo-400" />
-                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
+                  <InfinityIcon size={108} />
+                </div>
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <Play size={22} fill="currentColor" />
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-white/95">
                     {t('best', lang)} {bestScoreDisplay.toLocaleString()}
                   </span>
                 </div>
-                <div className="mt-4">
-                  <div className="text-lg font-bold leading-tight">{t('infiniteMode', lang)}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <div className="relative z-10 mt-4">
+                  <div className={`text-xl font-black leading-tight ${themeCls.displayFont}`}>
+                    {t('infiniteMode', lang)}
+                  </div>
+                  <div className="text-xs text-white/85 mt-1 font-medium">
                     {lang === 'zh'
-                      ? '智慧配塊 · 成績同步全服排行'
-                      : 'Smart deals · Global leaderboard sync'}
+                      ? '智慧配塊 · 成績即時同步全服排行'
+                      : 'Smart deals · Live global leaderboard sync'}
                   </div>
                 </div>
               </button>
             </div>
 
-            {/* 120-Minute Active-Only Online Item Rewards Track */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 flex flex-col gap-3.5">
+            {/* Mobile Inline Luxury Wooden Fish Card (Zero Floating Overlap!) */}
+            <div className="md:hidden">
+              <WoodenFishWidget
+                merit={merit}
+                unconvertedMerit={unconvertedMerit}
+                autoTap={woodenFishAutoTap}
+                autoConvert={woodenFishAutoConvert}
+                bgSound={woodenFishBgSound}
+                isOnlineActive={isOnlineActive}
+                isSignedIn={Boolean(firebaseUser)}
+                lastAutoPulse={lastAutoPulse}
+                lastCoinPulse={lastCoinPulse}
+                onToggleAutoTap={() => {
+                  if (!firebaseUser) {
+                    setShowAccountModal(true);
+                    return;
+                  }
+                  setWoodenFishAutoTap((v) => !v);
+                }}
+                onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
+                onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
+                onAddMerit={handleAddMerit}
+                onConvertAllMerit={handleConvertAllMerit}
+                onOpenAccount={() => setShowAccountModal(true)}
+                lang={lang}
+                styleTheme={styleTheme}
+                inlineCard={true}
+                compactCorner={false}
+              />
+            </div>
+
+            {/* 120-Minute Active Online Item Rewards Track */}
+            <div className={`p-4 sm:p-5 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Timer size={18} className="text-amber-500 shrink-0" />
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
+                    <Timer size={18} />
+                  </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                       {t('onlineReward', lang)}
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -2337,47 +2577,59 @@ const App: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <div className="text-right shrink-0 font-mono tabular-nums">
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">
-                    {formattedOnlineTimer} / 120:00
-                  </div>
-                  <div
-                    className={`text-[10px] font-semibold ${
-                      isOnlineActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
-                    }`}
-                  >
-                    {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {nextReadyMilestone && (
+                    <button
+                      onClick={() => handleClaimOnlineMilestone(nextReadyMilestone)}
+                      className="md:hidden gold-btn px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap"
+                    >
+                      {t('claimLabel', lang)} {t(getItemLabelKey(nextReadyMilestone.rewards[0].item), lang)}
+                    </button>
+                  )}
+                  <div className="text-right font-mono tabular-nums">
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {formattedOnlineTimer} / 120:00
+                    </div>
+                    <div
+                      className={`text-[10px] font-bold ${
+                        isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Overall 120-min Progress Bar */}
-              <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div className="h-2 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-amber-500 rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
                   style={{ width: `${onlineProgressPercent}%` }}
                 />
               </div>
 
-              {/* 6 Milestone Item Buttons: 0, 10, 30, 60, 90, 120 min */}
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {ONLINE_REWARD_MILESTONES.map((m) => {
                   const isClaimed = onlineClaimedMilestones.includes(m.minutes);
                   const isReady = (isDeveloper || activeMinutes >= m.minutes) && !isClaimed;
                   const PrimaryIcon = getItemIcon(m.rewards[0].item);
                   const primaryColor = getItemColorClass(m.rewards[0].item);
+                  const isLegendary = m.rarity === 'legendary';
 
                   return (
                     <button
                       key={m.minutes}
                       onClick={() => handleClaimOnlineMilestone(m)}
                       disabled={!isReady}
-                      className={`relative flex flex-col items-center justify-between gap-1.5 p-2.5 rounded-xl border text-center transition-all min-h-[84px] ${
+                      className={`relative flex flex-col items-center justify-between gap-1 p-2 rounded-xl border text-center transition-all min-h-[78px] ${
                         isClaimed
-                          ? 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/70 dark:border-white/5 opacity-55 cursor-default'
+                          ? 'bg-slate-100/60 dark:bg-white/[0.03] border-slate-200/60 dark:border-white/[0.05] opacity-55 cursor-default'
                           : isReady
-                          ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-400 dark:border-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 active:scale-95 cursor-pointer shadow-sm'
-                          : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200 dark:border-white/10 opacity-75 cursor-not-allowed'
+                          ? 'bg-gradient-to-b from-amber-400/20 to-amber-500/10 border-amber-400 ring-1 ring-amber-400/50 hover:brightness-110 active:scale-95 cursor-pointer shadow-[0_6px_16px_rgba(245,158,11,0.22)]'
+                          : isLegendary
+                          ? 'bg-amber-500/[0.05] border-amber-400/40 opacity-85 cursor-not-allowed'
+                          : `${themeCls.subSurface} opacity-75 cursor-not-allowed`
                       }`}
                     >
                       <span className="text-[10px] font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400">
@@ -2390,31 +2642,29 @@ const App: React.FC = () => {
                           m.rewards.map((rw, idx) => {
                             const Icon = getItemIcon(rw.item);
                             return (
-                              <Icon key={idx} size={15} className={getItemColorClass(rw.item)} />
+                              <Icon key={idx} size={14} className={getItemColorClass(rw.item)} />
                             );
                           })
                         ) : (
-                          <PrimaryIcon size={18} className={primaryColor} />
+                          <PrimaryIcon size={17} className={primaryColor} />
                         )}
                       </div>
 
-                      <div className="text-[10px] font-semibold leading-tight text-slate-800 dark:text-slate-200 line-clamp-1">
+                      <div className="text-[10px] font-bold leading-tight text-slate-800 dark:text-slate-100 line-clamp-1">
                         {m.rewards.length > 1
                           ? `${t(getItemLabelKey(m.rewards[0].item), lang)}+${t(
                               getItemLabelKey(m.rewards[1].item),
                               lang
                             )}`
-                          : `${t(getItemLabelKey(m.rewards[0].item), lang)} ×${
-                              m.rewards[0].amount
-                            }`}
+                          : `${t(getItemLabelKey(m.rewards[0].item), lang)} ×${m.rewards[0].amount}`}
                       </div>
 
                       <span
-                        className={`text-[10px] font-bold flex items-center gap-0.5 ${
+                        className={`text-[10px] font-extrabold flex items-center gap-0.5 ${
                           isClaimed
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : isReady
-                            ? 'text-indigo-600 dark:text-indigo-400'
+                            ? 'text-amber-600 dark:text-amber-300'
                             : 'text-slate-400 dark:text-slate-500'
                         }`}
                       >
@@ -2435,209 +2685,299 @@ const App: React.FC = () => {
             </div>
           </section>
 
-          {/* Right Column: Inventory, Quick Navigation, Check-in */}
-          <aside className="lg:col-span-5 flex flex-col gap-4">
-            {/* Inventory Summary Button */}
+          {/* Right Command Hub (5 cols on Desktop/Tablet; clean resource + portals; hidden duplicate portals on mobile where bottom dock lives) */}
+          <aside className="hidden md:flex lg:col-span-5 flex-col gap-4">
+            {/* Backpack Summary Card */}
             <button
               onClick={() => setShowInventory(true)}
-              className="w-full p-4 rounded-2xl bg-white dark:bg-[#131722] hover:bg-slate-50 dark:hover:bg-[#1A2030] border border-slate-200 dark:border-white/10 grid grid-cols-3 gap-2 transition-colors text-left"
+              className={`w-full p-4 rounded-3xl grid grid-cols-3 gap-2 transition-all text-left group ${themeCls.card} ${themeCls.cardHover}`}
             >
-              <div className="flex flex-col items-center gap-1">
-                <Coins size={17} className="text-amber-500" />
-                <span className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+              <div className="flex flex-col items-center gap-1 py-1 rounded-2xl bg-amber-500/[0.08] border border-amber-400/25">
+                <GoldCoinIcon size={20} />
+                <span className="text-sm font-mono font-extrabold tabular-nums text-amber-700 dark:text-amber-300">
                   {formatItemDisplay(inventory.coins)}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-semibold text-amber-800/70 dark:text-amber-200/70">
                   {t('coins', lang)}
                 </span>
               </div>
-              <div className="flex flex-col items-center gap-1 border-x border-slate-100 dark:border-white/5">
-                <HeartPulse size={17} className="text-rose-500" />
-                <span className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+              <div className="flex flex-col items-center gap-1 py-1 rounded-2xl bg-rose-500/[0.07] border border-rose-400/20">
+                <HeartPulse size={20} className="text-rose-500" />
+                <span className="text-sm font-mono font-extrabold tabular-nums text-slate-900 dark:text-white">
                   {formatItemDisplay(inventory.revives)}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   {t('revive', lang)}
                 </span>
               </div>
-              <div className="flex flex-col items-center gap-1">
-                <Backpack size={17} className="text-indigo-500" />
-                <span className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                  {isDeveloper
-                    ? '∞'
-                    : (
-                        inventory.hints +
-                        inventory.undos +
-                        inventory.refreshes +
-                        inventory.rotators
-                      ).toLocaleString()}
+              <div className="flex flex-col items-center gap-1 py-1 rounded-2xl bg-sky-500/[0.08] border border-sky-400/20">
+                <Backpack size={20} className="text-sky-500" />
+                <span className="text-sm font-mono font-extrabold tabular-nums text-slate-900 dark:text-white">
+                  {isDeveloper ? '∞' : totalToolsCount.toLocaleString()}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   {t('myInventory', lang)}
                 </span>
               </div>
             </button>
 
-            {/* Quick Nav: Leaderboard, Friends, Shop, Souvenirs */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* 2x2 Sculpted Game Portal Tiles */}
+            <div className="grid grid-cols-2 gap-3.5">
               <button
                 onClick={() => setView('leaderboard')}
-                className="flex flex-col items-center justify-center gap-1.5 min-h-[82px] p-3 rounded-2xl bg-white dark:bg-[#131722] hover:bg-slate-50 dark:hover:bg-[#1A2030] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors"
+                className={`group flex flex-col justify-between text-left p-4 min-h-[112px] rounded-3xl transition-all ${themeCls.card} ${themeCls.cardHover}`}
               >
-                <History size={20} className="text-amber-500" />
-                <span className="whitespace-nowrap">{t('records', lang)}</span>
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Trophy size={20} />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {t('records', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'zh' ? '全球積分排行榜' : 'Global Top 100'}
+                  </div>
+                </div>
               </button>
+
               <button
                 onClick={() => setView('friends')}
-                className="relative flex flex-col items-center justify-center gap-1.5 min-h-[82px] p-3 rounded-2xl bg-white dark:bg-[#131722] hover:bg-slate-50 dark:hover:bg-[#1A2030] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors"
+                className={`group relative flex flex-col justify-between text-left p-4 min-h-[112px] rounded-3xl transition-all ${themeCls.card} ${themeCls.cardHover}`}
               >
                 {incomingFriendRequests.length > 0 && (
-                  <span className="absolute top-2.5 right-2.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold flex items-center justify-center shadow-sm">
+                  <span className="absolute top-3.5 right-3.5 min-w-[22px] h-5 px-1.5 rounded-full bg-sky-500 text-white text-[10px] font-mono font-black flex items-center justify-center shadow-md">
                     {incomingFriendRequests.length}
                   </span>
                 )}
-                <Users size={20} className="text-emerald-500" />
-                <span className="whitespace-nowrap">{t('friends', lang)}</span>
+                <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Users size={20} />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {t('friends', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'zh' ? '專屬 ID 好友對比' : 'Compare with friends'}
+                  </div>
+                </div>
               </button>
+
               <button
-                onClick={() => setShowShop(true)}
-                className="flex flex-col items-center justify-center gap-1.5 min-h-[82px] p-3 rounded-2xl bg-white dark:bg-[#131722] hover:bg-slate-50 dark:hover:bg-[#1A2030] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors"
+                onClick={() => openShopOrWardrobe('themes')}
+                className={`group relative flex flex-col justify-between text-left p-4 min-h-[112px] rounded-3xl transition-all ${themeCls.card} ${themeCls.cardHover}`}
               >
-                <ShoppingBag size={20} className="text-indigo-500" />
-                <span className="whitespace-nowrap">{t('shop', lang)}</span>
+                <span className="absolute top-3.5 right-3.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 text-amber-950 text-[10px] font-black shadow-sm">
+                  {t('themeNewBadge', lang)}
+                </span>
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <ShoppingBag size={20} />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {t('shop', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'zh' ? '主題外觀衣櫃與道具' : 'Visual themes & items'}
+                  </div>
+                </div>
               </button>
+
               <button
                 onClick={() => setView('souvenirs')}
-                className="flex flex-col items-center justify-center gap-1.5 min-h-[82px] p-3 rounded-2xl bg-white dark:bg-[#131722] hover:bg-slate-50 dark:hover:bg-[#1A2030] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors"
+                className={`group relative flex flex-col justify-between text-left p-4 min-h-[112px] rounded-3xl transition-all ${themeCls.card} ${themeCls.cardHover}`}
               >
-                <Package size={20} className="text-rose-500" />
-                <span className="whitespace-nowrap">{t('souvenirs', lang)}</span>
+                <span className="absolute top-3.5 right-3.5 text-[10px] font-mono font-bold text-amber-600 dark:text-amber-300">
+                  {unlockedSouvenirs.length}/{SOUVENIRS.length}
+                </span>
+                <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-400/30 text-violet-500 dark:text-violet-300 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Gem size={20} />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {t('collection', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'zh' ? '10 大章節限定典藏' : '10 chapter relic artifacts'}
+                  </div>
+                </div>
               </button>
             </div>
 
-            {/* Daily Check-In Button */}
+            {/* Chunky Emerald 3D Daily Check-In CTA */}
             <button
               onClick={() => setShowCalendar(true)}
-              className={`w-full min-h-[50px] px-4 py-3 rounded-2xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors border ${
+              className={`relative w-full min-h-[50px] px-5 py-3 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2.5 transition-all ${
                 !isCheckedIn
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-transparent'
-                  : 'bg-white dark:bg-[#131722] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'bg-gradient-to-b from-emerald-400 to-emerald-600 hover:brightness-105 text-white border-b-[4px] border-b-emerald-800 shadow-[0_12px_24px_rgba(16,185,129,0.3)] active:border-b-0 active:translate-y-[3px]'
+                  : `${themeCls.card} text-slate-500 dark:text-slate-400`
               }`}
             >
-              <Calendar size={17} />
-              {isCheckedIn ? t('checkedIn', lang) : t('dailyCheckIn', lang)}
+              <Calendar size={18} />
+              <span>{isCheckedIn ? t('checkedIn', lang) : t('dailyCheckIn', lang)}</span>
+              {!isCheckedIn && (
+                <span className="px-2 py-0.5 rounded-full bg-white/25 text-[10px] font-black">
+                  +50
+                </span>
+              )}
             </button>
+
+            {/* Desktop & Tablet Inline Luxury Wooden Fish Card (Zero Footer/Card Overlap!) */}
+            <WoodenFishWidget
+              merit={merit}
+              unconvertedMerit={unconvertedMerit}
+              autoTap={woodenFishAutoTap}
+              autoConvert={woodenFishAutoConvert}
+              bgSound={woodenFishBgSound}
+              isOnlineActive={isOnlineActive}
+              isSignedIn={Boolean(firebaseUser)}
+              lastAutoPulse={lastAutoPulse}
+              lastCoinPulse={lastCoinPulse}
+              onToggleAutoTap={() => {
+                if (!firebaseUser) {
+                  setShowAccountModal(true);
+                  return;
+                }
+                setWoodenFishAutoTap((v) => !v);
+              }}
+              onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
+              onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
+              onAddMerit={handleAddMerit}
+              onConvertAllMerit={handleConvertAllMerit}
+              onOpenAccount={() => setShowAccountModal(true)}
+              lang={lang}
+              styleTheme={styleTheme}
+              inlineCard={true}
+              compactCorner={false}
+            />
           </aside>
         </main>
 
-        <footer className="pt-8 text-xs text-slate-400 dark:text-slate-600 flex items-center justify-between">
-          <span>Block10 · XiaoMin</span>
-          <span>10 Chapters · 100 Levels</span>
+        <footer className="hidden md:flex pt-5 text-xs text-slate-500 dark:text-slate-500 items-center justify-between">
+          <span className="font-semibold">Block10 · XiaoMin</span>
+          <span className="font-mono">10 Chapters · 100 Levels</span>
         </footer>
+
+        {/* Mobile Exclusive Flagship Bottom 5-Icon Navigation Dock */}
+        <nav
+          className={`md:hidden fixed bottom-0 inset-x-0 z-40 px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 ${themeCls.dockBar}`}
+        >
+          <button
+            onClick={() => openShopOrWardrobe('themes')}
+            className="relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+          >
+            <span className="absolute top-1 right-4 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+            <ShoppingBag size={20} className="text-amber-500" />
+            <span className="text-[10px] font-bold truncate">{t('shop', lang)}</span>
+          </button>
+
+          <button
+            onClick={() => setView('souvenirs')}
+            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+          >
+            <Gem size={20} className="text-violet-500 dark:text-violet-400" />
+            <span className="text-[10px] font-bold truncate">{t('souvenirs', lang)}</span>
+          </button>
+
+          <button
+            onClick={() => setView('leaderboard')}
+            className="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+          >
+            <Trophy size={20} className="text-sky-500" />
+            <span className="text-[10px] font-bold truncate">{t('records', lang)}</span>
+          </button>
+
+          <button
+            onClick={() => setView('friends')}
+            className="relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+          >
+            {incomingFriendRequests.length > 0 && (
+              <span className="absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-sky-500 text-white text-[9px] font-mono font-black flex items-center justify-center">
+                {incomingFriendRequests.length}
+              </span>
+            )}
+            <Users size={20} className="text-emerald-500" />
+            <span className="text-[10px] font-bold truncate">{t('friends', lang)}</span>
+          </button>
+
+          <button
+            onClick={() => setShowCalendar(true)}
+            className="relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+          >
+            {!isCheckedIn && (
+              <span className="absolute top-1 right-4 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            )}
+            <Calendar size={20} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
+            <span className="text-[10px] font-bold truncate">{t('dailyCheckIn', lang)}</span>
+          </button>
+        </nav>
 
         {/* Inventory Modal */}
         {showInventory && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4"
             onClick={() => setShowInventory(false)}
           >
             <div
-              className="bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 p-6 rounded-3xl flex flex-col gap-4 max-w-sm w-full shadow-2xl"
+              className={`animate-modal-enter p-6 rounded-3xl flex flex-col gap-4 max-w-sm w-full ${themeCls.modal}`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Backpack size={19} className="text-indigo-500" /> {t('myInventory', lang)}
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Backpack size={19} className="text-sky-500" /> {t('myInventory', lang)}
                 </h2>
                 <button
                   onClick={() => setShowInventory(false)}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${themeCls.iconBtn}`}
                 >
                   <X size={18} />
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-3">
+                <div className="bg-amber-500/[0.09] p-3.5 rounded-2xl flex items-center justify-between border border-amber-400/35">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <GoldCoinIcon size={17} /> {t('coins', lang)}
+                  </div>
+                  <span className="text-base font-mono font-extrabold tabular-nums text-amber-700 dark:text-amber-300">
+                    {formatItemDisplay(inventory.coins)}
+                  </span>
+                </div>
                 {[
-                  { icon: Coins, color: 'text-amber-500', label: 'coins', val: inventory.coins },
                   { icon: HeartPulse, color: 'text-rose-500', label: 'revive', val: inventory.revives },
                   { icon: Lightbulb, color: 'text-amber-500', label: 'hint', val: inventory.hints },
-                  { icon: RotateCcw, color: 'text-indigo-500', label: 'undo', val: inventory.undos },
+                  { icon: RotateCcw, color: 'text-blue-500', label: 'undo', val: inventory.undos },
                   { icon: Shuffle, color: 'text-emerald-500', label: 'shuffle', val: inventory.refreshes },
-                  { icon: RotateCw, color: 'text-purple-500', label: 'rotate', val: inventory.rotators },
+                  { icon: RotateCw, color: 'text-violet-500', label: 'rotate', val: inventory.rotators },
                 ].map((item, i) => (
                   <div
                     key={i}
-                    className="bg-slate-50 dark:bg-slate-900/70 p-3.5 rounded-2xl flex items-center justify-between border border-slate-200 dark:border-white/5"
+                    className={`p-3.5 rounded-2xl flex items-center justify-between ${themeCls.subSurface}`}
                   >
-                    <div className={`flex items-center gap-2 text-xs font-semibold ${item.color}`}>
+                    <div className={`flex items-center gap-2 text-xs font-bold ${item.color}`}>
                       <item.icon size={16} /> {t(item.label, lang)}
                     </div>
-                    <span className="text-base font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                    <span className="text-base font-mono font-extrabold tabular-nums text-slate-900 dark:text-white">
                       {formatItemDisplay(item.val)}
                     </span>
                   </div>
                 ))}
               </div>
-              <button
-                onClick={() => setShowInventory(false)}
-                className="w-full min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-semibold text-sm transition-colors"
-              >
-                {t('close', lang)}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Shop Modal */}
-        {showShop && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
-            onClick={() => setShowShop(false)}
-          >
-            <div
-              className="bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 p-6 rounded-3xl flex flex-col gap-4 max-w-sm w-full shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex justify-between items-center">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <ShoppingBag size={19} className="text-amber-500" /> {t('shop', lang)}
-                </h2>
-                <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-mono text-sm font-bold tabular-nums">
-                  <Coins size={15} /> {formatItemDisplay(inventory.coins)}
-                </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    setShowInventory(false);
+                    openShopOrWardrobe('items');
+                  }}
+                  className="gold-btn flex-1 min-h-[44px] py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5"
+                >
+                  <ShoppingBag size={15} /> {t('shop', lang)}
+                </button>
+                <button
+                  onClick={() => setShowInventory(false)}
+                  className={`flex-1 min-h-[44px] py-2.5 rounded-xl font-bold text-sm transition-all ${themeCls.iconBtn}`}
+                >
+                  {t('close', lang)}
+                </button>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                {Object.entries(SHOP_PRICES).map(([item, price]) => {
-                  const keyName =
-                    item === 'refreshes'
-                      ? 'shuffle'
-                      : item === 'rotators'
-                      ? 'rotate'
-                      : item.slice(0, -1);
-                  const canAfford = isDeveloper || inventory.coins >= price;
-                  return (
-                    <button
-                      key={item}
-                      onClick={() => handleBuyItem(item as keyof typeof SHOP_PRICES)}
-                      disabled={!canAfford}
-                      className="bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/70 dark:hover:bg-slate-800 p-3.5 rounded-2xl flex flex-col items-center gap-1.5 border border-slate-200 dark:border-white/5 active:scale-95 transition-all disabled:opacity-45"
-                    >
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {t(keyName, lang)}
-                      </div>
-                      <div className="text-xs font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                        <Coins size={12} /> {price.toLocaleString()}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                onClick={() => setShowShop(false)}
-                className="w-full min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-semibold text-sm transition-colors"
-              >
-                {t('close', lang)}
-              </button>
             </div>
           </div>
         )}
@@ -2645,20 +2985,20 @@ const App: React.FC = () => {
         {/* Calendar Modal */}
         {showCalendar && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4"
             onClick={() => setShowCalendar(false)}
           >
             <div
-              className="bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 p-6 rounded-3xl flex flex-col items-center gap-4 max-w-sm w-full shadow-2xl"
+              className={`animate-modal-enter p-6 rounded-3xl flex flex-col items-center gap-4 max-w-sm w-full ${themeCls.modal}`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between w-full items-center">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                   <Calendar size={19} className="text-emerald-500" /> {t('dailyRewards', lang)}
                 </h2>
                 <button
                   onClick={() => setShowCalendar(false)}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${themeCls.iconBtn}`}
                 >
                   <X size={18} />
                 </button>
@@ -2678,15 +3018,17 @@ const App: React.FC = () => {
                       key={i}
                       className={`aspect-square rounded-lg flex flex-col items-center justify-center text-[11px] font-mono border ${
                         isToday
-                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40'
-                          : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900/60'
+                          ? 'border-emerald-400 bg-emerald-500/15 ring-1 ring-emerald-400/50'
+                          : isBigReward
+                          ? 'border-amber-400/45 bg-amber-500/10'
+                          : `${themeCls.subSurface}`
                       } ${isChecked ? 'opacity-50' : ''}`}
                     >
                       <span
                         className={
                           isToday
-                            ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                            : 'text-slate-500'
+                            ? 'text-emerald-600 dark:text-emerald-300 font-extrabold'
+                            : 'text-slate-500 dark:text-slate-400'
                         }
                       >
                         {day}
@@ -2696,7 +3038,7 @@ const App: React.FC = () => {
                       ) : isBigReward ? (
                         <Gift size={11} className="text-amber-500 mt-0.5" />
                       ) : (
-                        <Coins size={9} className="text-slate-400 mt-0.5" />
+                        <GoldCoinIcon size={10} className="mt-0.5" />
                       )}
                     </div>
                   );
@@ -2705,12 +3047,12 @@ const App: React.FC = () => {
               {!isCheckedIn ? (
                 <button
                   onClick={handleDailyCheckIn}
-                  className="w-full min-h-[46px] py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold text-sm transition-colors"
+                  className="w-full min-h-[46px] py-2.5 bg-gradient-to-b from-emerald-400 to-emerald-600 hover:brightness-105 text-white border-b-[4px] border-emerald-800 active:border-b-0 active:translate-y-[3px] rounded-xl font-extrabold text-sm transition-all"
                 >
                   {t('checkIn', lang)}
                 </button>
               ) : (
-                <div className="text-emerald-600 dark:text-emerald-400 text-sm font-semibold flex items-center gap-1.5">
+                <div className="text-emerald-600 dark:text-emerald-400 text-sm font-bold flex items-center gap-1.5">
                   <CheckCircle2 size={16} /> {t('checkedIn', lang)}
                 </div>
               )}
@@ -2720,17 +3062,21 @@ const App: React.FC = () => {
 
         {/* Daily Reward Collected */}
         {showDailyReward && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
-            <div className="bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 p-7 rounded-3xl flex flex-col items-center gap-4 max-w-xs w-full text-center shadow-2xl">
-              <Gift size={42} className="text-emerald-500" />
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+            <div
+              className={`animate-modal-enter p-7 rounded-3xl flex flex-col items-center gap-4 max-w-xs w-full text-center ${themeCls.modal}`}
+            >
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center">
+                <Gift size={36} className="text-emerald-500" />
+              </div>
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
                 {t('dailyRewards', lang)}
               </h2>
-              <div className="flex flex-col gap-1.5 bg-slate-50 dark:bg-slate-900/70 w-full p-4 rounded-2xl border border-slate-200 dark:border-white/5">
+              <div className={`flex flex-col gap-1.5 w-full p-4 rounded-2xl ${themeCls.subSurface}`}>
                 {dailyRewardItems.map((item, i) => (
                   <div
                     key={i}
-                    className="font-semibold text-sm text-amber-600 dark:text-amber-400"
+                    className="font-extrabold text-sm text-amber-600 dark:text-amber-300"
                   >
                     {item}
                   </div>
@@ -2738,7 +3084,7 @@ const App: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowDailyReward(false)}
-                className="w-full min-h-[44px] bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold text-sm"
+                className={`w-full min-h-[44px] rounded-xl font-extrabold text-sm ${themeCls.primaryBtn}`}
               >
                 {t('collect', lang)}
               </button>
@@ -2749,30 +3095,30 @@ const App: React.FC = () => {
     );
   };
 
-  // --- Consistent Campaign Views (Strict Sequential Unlocks across Worlds -> Chapters -> Levels) ---
+  // --- Campaign Views (Responsive PC / Tablet / Mobile with Theme Sync & Bespoke Souvenir Art) ---
 
   const renderWorldSelect = () => (
-    <div className="min-h-screen w-full max-w-xl mx-auto px-4 py-5 pb-24 flex flex-col">
+    <div className="min-h-[100dvh] w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 pb-24 flex flex-col">
       <div className="flex items-center justify-between gap-4 mb-6">
         <button
           onClick={() => setView('home')}
-          className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          className={`w-11 h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
         >
           <ArrowLeft size={20} />
         </button>
         <div className="text-center">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+          <h1 className={`text-xl sm:text-2xl font-black text-slate-900 dark:text-white ${themeCls.displayFont}`}>
             {t('selectWorld', lang)}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {t('crowns', lang)} {totalCrowns} / 300
+          <p className="text-xs text-amber-600 dark:text-amber-400 font-mono font-bold tabular-nums flex items-center justify-center gap-1 mt-0.5">
+            <Crown size={12} className="fill-amber-500" /> {totalCrowns} / 300
           </p>
         </div>
-        <div className="w-11" />
+        {renderThemeSwitcherPill(true)}
       </div>
 
-      <div className="flex flex-col gap-3.5">
-        {WORLDS.map((world) => {
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {WORLDS.map((world, idx) => {
           const unlocked = isWorldUnlocked(world.id);
           const chaptersInWorld = CHAPTERS.filter((c) => world.chapterIds.includes(c.id));
           let worldCrowns = 0;
@@ -2793,39 +3139,51 @@ const App: React.FC = () => {
                 setCurrentWorldId(world.id);
                 setView('chapter-select');
               }}
-              className={`relative flex flex-col gap-4 p-5 rounded-2xl text-left border transition-all ${
+              className={`group relative overflow-hidden flex flex-col justify-between gap-5 p-6 rounded-3xl text-left border transition-all min-h-[210px] ${
                 unlocked
-                  ? 'bg-white dark:bg-[#131722] border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500 active:scale-[0.99]'
-                  : 'bg-slate-100/70 dark:bg-slate-900/40 border-slate-200/70 dark:border-white/5 opacity-60 cursor-not-allowed'
+                  ? `${themeCls.card} ${themeCls.cardHover} active:scale-[0.99]`
+                  : `${themeCls.subSurface} opacity-60 cursor-not-allowed`
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
+              {unlocked && (
+                <div
+                  className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-3xl opacity-20 group-hover:opacity-35 transition-opacity"
+                  style={{ backgroundColor: world.accentColor }}
+                />
+              )}
+              <div className="relative z-10 flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                    WORLD 0{idx + 1}
+                  </span>
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
                     {t(world.id, lang)}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
                     {unlocked ? t(world.id + '_desc', lang) : t('unlockPrevWorld', lang)}
                   </p>
                 </div>
                 <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-900"
-                  style={{ color: unlocked ? world.accentColor : '#64748b' }}
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border border-white/15 shadow-md"
+                  style={{
+                    backgroundColor: unlocked ? `${world.accentColor}22` : undefined,
+                    color: unlocked ? world.accentColor : '#64748b',
+                  }}
                 >
-                  {unlocked ? <Globe2 size={22} /> : <Lock size={20} />}
+                  {unlocked ? <Globe2 size={24} /> : <Lock size={20} />}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex justify-between items-center text-xs font-mono tabular-nums">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                    <Crown size={13} className="text-amber-500" /> {t('crowns', lang)}
+              <div className="relative z-10 space-y-2">
+                <div className="flex justify-between items-center text-xs font-mono font-bold tabular-nums">
+                  <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                    <Crown size={13} className="fill-amber-500" /> {t('crowns', lang)}
                   </span>
-                  <span className="font-bold text-slate-900 dark:text-white">
+                  <span className="text-slate-900 dark:text-white">
                     {worldCrowns} / {maxCrowns}
                   </span>
                 </div>
-                <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-2 bg-slate-200/80 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${progress}%`, backgroundColor: world.accentColor }}
@@ -2844,27 +3202,26 @@ const App: React.FC = () => {
     const displayedChapters = CHAPTERS.filter((c) => world.chapterIds.includes(c.id));
 
     return (
-      <div className="min-h-screen w-full max-w-xl mx-auto px-4 py-5 pb-24 flex flex-col">
+      <div className="min-h-[100dvh] w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 pb-24 flex flex-col">
         <div className="flex items-center justify-between gap-4 mb-6">
           <button
             onClick={() => setView('world-select')}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className={`w-11 h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
           >
             <ArrowLeft size={20} />
           </button>
           <div className="text-center min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate">
+            <h1 className={`text-lg sm:text-xl font-black text-slate-900 dark:text-white truncate ${themeCls.displayFont}`}>
               {t(world.id, lang)}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {t('selectChapter', lang)}
             </p>
           </div>
-          <div className="w-11" />
+          {renderThemeSwitcherPill(true)}
         </div>
 
-        {/* Strictly Uniform Single-Column Chapter Cards across World 1, World 2, and World 3 */}
-        <div className="flex flex-col gap-3.5 w-full">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
           {displayedChapters.map((chapter) => {
             const unlocked = isChapterUnlocked(chapter.id);
             const clearedCount = chapter.levels.filter((l) => (levelProgress[l.id] || 0) > 0).length;
@@ -2874,8 +3231,6 @@ const App: React.FC = () => {
               0
             );
             const isComplete = clearedCount === totalLevels;
-            const souvenir = SOUVENIRS.find((s) => s.id === chapter.souvenirId);
-            const SouvenirIcon = (souvenir && IconMap[souvenir.icon]) || Box;
 
             return (
               <button
@@ -2885,47 +3240,48 @@ const App: React.FC = () => {
                   setCurrentChapterId(chapter.id);
                   setView('level-select');
                 }}
-                className={`relative w-full min-h-[188px] flex flex-col justify-between gap-3 p-5 rounded-2xl text-left border transition-all ${
+                className={`group relative overflow-hidden w-full min-h-[196px] flex flex-col justify-between gap-3 p-5 rounded-3xl text-left border transition-all ${
                   unlocked
-                    ? 'bg-white dark:bg-[#131722] border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500 active:scale-[0.99]'
-                    : 'bg-slate-100/70 dark:bg-slate-900/40 border-slate-200/70 dark:border-white/5 opacity-60 cursor-not-allowed'
+                    ? `${themeCls.card} ${themeCls.cardHover} active:scale-[0.99]`
+                    : `${themeCls.subSurface} opacity-60 cursor-not-allowed`
                 }`}
               >
                 <div className="w-full flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-                      {String(chapter.index).padStart(2, '0')} · {t('levelsCount', lang)}
+                    <div className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                      CH.{String(chapter.index).padStart(2, '0')} · {t('levelsCount', lang)}
                     </div>
-                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-0.5 truncate">
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5 truncate">
                       {t(chapter.id, lang)}
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed line-clamp-2 min-h-[36px]">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed line-clamp-2 min-h-[34px]">
                       {unlocked ? t(chapter.id + '_desc', lang) : t('unlockPrevChapter', lang)}
                     </p>
                   </div>
-                  <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-900"
-                    style={{ color: unlocked ? chapter.accentColor : '#64748b' }}
-                  >
-                    {unlocked ? <SouvenirIcon size={21} /> : <Lock size={20} />}
+                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 bg-slate-900/5 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/10">
+                    {unlocked ? (
+                      <SouvenirArt souvenirId={chapter.souvenirId} unlocked={true} size={46} />
+                    ) : (
+                      <Lock size={20} className="text-slate-400 dark:text-slate-500" />
+                    )}
                   </div>
                 </div>
 
-                <div className="w-full text-[11px] font-medium text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-white/5 pt-2.5 truncate">
+                <div className="w-full text-[11px] font-semibold text-sky-700 dark:text-sky-300 border-t border-slate-200/60 dark:border-white/[0.07] pt-2.5 truncate">
                   {unlocked ? t(chapter.id + '_rule', lang) : t('locked', lang)}
                 </div>
 
                 <div className="w-full space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                  <div className="flex items-center justify-between text-xs font-mono font-bold tabular-nums">
                     <span className="text-slate-500 dark:text-slate-400">
                       {clearedCount}/{totalLevels} {t('completed', lang)}
                     </span>
-                    <span className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
+                    <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
                       {isComplete && <CheckCircle2 size={13} className="text-emerald-500" />}
-                      <Crown size={12} /> {chapterCrowns}/{totalLevels * 3}
+                      <Crown size={12} className="fill-amber-500" /> {chapterCrowns}/{totalLevels * 3}
                     </span>
                   </div>
-                  <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-2 bg-slate-200/80 dark:bg-white/10 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -2947,19 +3303,19 @@ const App: React.FC = () => {
     const chapter = CHAPTERS.find((c) => c.id === currentChapterId) || CHAPTERS[0];
 
     return (
-      <div className="min-h-screen w-full max-w-xl mx-auto px-4 py-5 pb-24 flex flex-col">
-        <div className="flex items-center justify-between gap-4 mb-5">
+      <div className="min-h-[100dvh] w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 pb-24 flex flex-col">
+        <div className="flex items-center justify-between gap-3 mb-6">
           <button
             onClick={() => setView('chapter-select')}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className={`w-11 h-11 flex items-center justify-center rounded-xl transition-all shrink-0 ${themeCls.iconBtn}`}
           >
             <ArrowLeft size={20} />
           </button>
           <div className="text-center min-w-0">
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+            <h1 className={`text-lg sm:text-xl font-black text-slate-900 dark:text-white truncate ${themeCls.displayFont}`}>
               {t(chapter.id, lang)}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-sky-600 dark:text-sky-300 font-medium truncate">
               {t(chapter.id + '_rule', lang)}
             </p>
           </div>
@@ -2968,7 +3324,7 @@ const App: React.FC = () => {
               setBriefingLevel(chapter.levels[0]);
               setShowBriefingModal(true);
             }}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-indigo-600 dark:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className={`w-11 h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-all shrink-0 ${themeCls.iconBtn}`}
             title={t('mechanicGuideTitle', lang)}
             aria-label={t('mechanicGuideTitle', lang)}
           >
@@ -2976,7 +3332,7 @@ const App: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-3.5">
           {chapter.levels.map((level, i) => {
             const crowns = levelProgress[level.id] || 0;
             const isUnlocked =
@@ -2988,43 +3344,43 @@ const App: React.FC = () => {
                 key={level.id}
                 disabled={!isUnlocked}
                 onClick={() => startNewGame('level', level)}
-                className={`relative aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all p-2 ${
+                className={`relative aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all p-2.5 ${
                   isUnlocked
-                    ? 'bg-white dark:bg-[#131722] border-slate-200 dark:border-white/10 hover:border-indigo-400 active:scale-95'
-                    : 'bg-slate-100/70 dark:bg-slate-900/40 border-slate-200/70 dark:border-white/5 opacity-55 cursor-not-allowed'
+                    ? `${themeCls.card} ${themeCls.cardHover} active:scale-95`
+                    : `${themeCls.subSurface} opacity-50 cursor-not-allowed`
                 }`}
               >
                 {isRewardLevel && (
                   <Gift
-                    size={13}
+                    size={14}
                     className={`absolute top-2.5 right-2.5 ${
-                      crowns > 0 ? 'text-slate-400' : 'text-emerald-500'
+                      crowns > 0 ? 'text-slate-400' : 'text-emerald-500 animate-pulse'
                     }`}
                   />
                 )}
 
                 {!isUnlocked ? (
-                  <Lock size={20} className="text-slate-400 dark:text-slate-600" />
+                  <Lock size={22} className="text-slate-400 dark:text-slate-600" />
                 ) : (
                   <>
-                    <span className="text-2xl font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                    <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white">
                       {level.label}
                     </span>
-                    <div className="flex gap-0.5 mt-1">
+                    <div className="flex gap-1 mt-1.5">
                       {[1, 2, 3].map((c) => (
                         <Crown
                           key={c}
-                          size={12}
+                          size={13}
                           className={
                             c <= crowns
-                              ? 'text-amber-500 fill-amber-500'
+                              ? 'text-amber-400 fill-amber-400 drop-shadow-sm'
                               : 'text-slate-300 dark:text-slate-700'
                           }
                         />
                       ))}
                     </div>
-                    <span className="mt-1 text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {level.maxMoves} {t('moves', lang)} · +{level.coinReward}
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-300">
+                      <GoldCoinIcon size={11} /> +{level.coinReward}
                     </span>
                   </>
                 )}
@@ -3036,135 +3392,52 @@ const App: React.FC = () => {
     );
   };
 
-  const renderSouvenirs = () => {
-    const totalSouvenirs = SOUVENIRS.length;
-    const unlockedCount = unlockedSouvenirs.length;
-    const progress = Math.round((unlockedCount / totalSouvenirs) * 100);
+  const renderSouvenirs = () => (
+    <SouvenirsVaultView
+      lang={lang}
+      styleTheme={styleTheme}
+      unlockedSouvenirs={unlockedSouvenirs}
+      coinsDisplay={formatItemDisplay(inventory.coins)}
+      onBack={() => setView('home')}
+      onOpenThemes={() => openShopOrWardrobe('themes')}
+    />
+  );
 
-    return (
-      <div className="min-h-screen w-full max-w-3xl mx-auto px-4 py-5 pb-24 flex flex-col">
-        <div className="flex items-center justify-between gap-4 mb-5">
-          <button
-            onClick={() => setView('home')}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-            {t('collection', lang)}
-          </h1>
-          <div className="w-11" />
-        </div>
+  // --- Gameplay Screen: Balanced 3-Column Centered PC Arcade Stage + 1-Screen Mobile Ergonomics ---
 
-        <div className="w-full bg-white dark:bg-[#131722] rounded-2xl p-4 mb-5 border border-slate-200 dark:border-white/10">
-          <div className="flex justify-between text-xs font-semibold mb-2 font-mono tabular-nums">
-            <span className="text-slate-500 dark:text-slate-400">
-              {t('totalProgress', lang)} ({unlockedCount}/{totalSouvenirs})
-            </span>
-            <span className="text-indigo-600 dark:text-indigo-400">{progress}%</span>
-          </div>
-          <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-indigo-600 transition-all duration-500 rounded-full"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-          {SOUVENIRS.map((souvenir, idx) => {
-            const isUnlocked = unlockedSouvenirs.includes(souvenir.id);
-            const Icon = IconMap[souvenir.icon] || Box;
-            return (
-              <button
-                key={souvenir.id}
-                onClick={() => setSelectedSouvenir(souvenir)}
-                className={`relative flex flex-col items-center justify-center p-4 rounded-2xl border transition-all aspect-[4/5] ${
-                  isUnlocked
-                    ? 'bg-white dark:bg-[#131722] border-slate-200 dark:border-white/10 hover:border-indigo-400'
-                    : 'bg-slate-100/70 dark:bg-slate-900/40 border-slate-200/70 dark:border-white/5 opacity-65'
-                }`}
-              >
-                <span className="absolute top-2.5 left-3 text-[10px] font-mono text-slate-400">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 bg-slate-50 dark:bg-slate-900">
-                  {isUnlocked ? (
-                    <Icon size={28} color={souvenir.color} />
-                  ) : (
-                    <HelpCircle size={24} className="text-slate-400 dark:text-slate-600" />
-                  )}
-                </div>
-                {isUnlocked && (
-                  <Star
-                    size={12}
-                    fill="currentColor"
-                    className="absolute top-2.5 right-2.5 text-amber-500"
-                  />
-                )}
-                <div className="text-xs font-semibold text-center text-slate-800 dark:text-slate-200 line-clamp-2">
-                  {isUnlocked ? t(souvenir.id, lang) : '???'}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {selectedSouvenir && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
-            onClick={() => setSelectedSouvenir(null)}
-          >
-            <div
-              className="relative bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 p-7 rounded-3xl flex flex-col items-center gap-5 max-w-sm w-full shadow-2xl text-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                onClick={() => setSelectedSouvenir(null)}
-                className="absolute top-4 right-4 w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X size={18} />
-              </button>
-              {(() => {
-                const isUnlocked = unlockedSouvenirs.includes(selectedSouvenir.id);
-                const Icon = IconMap[selectedSouvenir.icon] || Box;
-                return (
-                  <>
-                    <div className="w-24 h-24 rounded-3xl flex items-center justify-center bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/10">
-                      <Icon
-                        size={48}
-                        color={isUnlocked ? selectedSouvenir.color : '#64748b'}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                        {isUnlocked ? t(selectedSouvenir.id, lang) : t('unknownArtifact', lang)}
-                      </h2>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {isUnlocked
-                          ? t(selectedSouvenir.id + '_desc', lang)
-                          : t('lockedDesc', lang)}
-                      </p>
-                    </div>
-                    <div className="text-xs font-semibold flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-white/5 w-full justify-center">
-                      {isUnlocked ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                          <CheckCircle2 size={15} /> {t('acquired', lang)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 flex items-center gap-1.5">
-                          <Lock size={15} /> {t('locked', lang)}
-                        </span>
-                      )}
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          </div>
-        )}
-      </div>
-    );
+  const getActiveChapterLegend = (
+    gimmick: LevelConfig['gimmick']
+  ): { color: string | null; special?: SpecialCellType; hp?: number; labelKey: string }[] => {
+    switch (gimmick) {
+      case 'preset':
+        return [{ color: '#eab308', labelKey: 'sample_preset' }];
+      case 'prism':
+        return [{ color: null, special: 'prism', labelKey: 'sample_prism' }];
+      case 'stone':
+        return [{ color: '#475569', special: 'stone', labelKey: 'sample_stone' }];
+      case 'frost':
+        return [
+          { color: '#0ea5e9', special: 'frost', hp: 2, labelKey: 'sample_frost_2' },
+          { color: '#7dd3fc', special: 'frost', hp: 1, labelKey: 'sample_frost_1' },
+        ];
+      case 'void':
+        return [{ color: '#7c3aed', special: 'void', labelKey: 'sample_void' }];
+      case 'hourglass':
+        return [{ color: null, special: 'hourglass', labelKey: 'sample_hourglass' }];
+      case 'bomb':
+        return [{ color: '#ef4444', special: 'bomb', labelKey: 'sample_bomb' }];
+      case 'master':
+        return [
+          { color: null, special: 'prism', labelKey: 'sample_prism' },
+          { color: '#475569', special: 'stone', labelKey: 'sample_stone' },
+          { color: '#0ea5e9', special: 'frost', hp: 2, labelKey: 'sample_frost_2' },
+          { color: '#7c3aed', special: 'void', labelKey: 'sample_void' },
+          { color: null, special: 'hourglass', labelKey: 'sample_hourglass' },
+          { color: '#ef4444', special: 'bomb', labelKey: 'sample_bomb' },
+        ];
+      default:
+        return [];
+    }
   };
 
   const renderGame = () => {
@@ -3179,8 +3452,9 @@ const App: React.FC = () => {
     const target2 = target1 * 1.5;
     const target3 = target1 * 2;
     const progressPercent = isLevelMode ? Math.min((score / target3) * 100, 100) : 0;
+    const earnedCrownsNow = isLevelMode ? calculateCrowns(score, target1) : 0;
+    const legendSamples = isLevelMode ? getActiveChapterLegend(currentLevel.gimmick) : [];
 
-    // Preview cells: either locked tap-preview OR active drag/hover ghost
     const activePreviewShapeIdx = selectedShapeIdx;
     const activePreviewPos = tapPreviewPos || hoverPos;
 
@@ -3231,10 +3505,11 @@ const App: React.FC = () => {
     }
 
     const nextLevelConfig = isLevelMode ? getNextLevelConfig() : null;
+    const noop = () => {};
 
     return (
       <div
-        className="flex flex-col items-center justify-between min-h-screen px-3 py-3 sm:py-5 w-full max-w-lg mx-auto relative"
+        className="min-h-[100dvh] w-full max-w-7xl mx-auto px-2.5 sm:px-5 py-2.5 sm:py-4 flex flex-col justify-between lg:justify-start gap-2 lg:gap-4 relative"
         onClick={() => {
           if (!isDragging) {
             setSelectedShapeIdx(null);
@@ -3242,80 +3517,113 @@ const App: React.FC = () => {
           }
         }}
       >
-        {/* Top Game HUD (Uniform Symmetrical Grid across all chapters & worlds) */}
-        <div className="w-full flex flex-col gap-2">
-          <div className="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div className="flex items-center gap-1.5 justify-self-start">
+        {/* Top Slim Capsule Header Bar (Desktop full telemetry controls + Mobile compact HUD) */}
+        <header
+          className={`w-full flex items-center justify-between gap-2 px-2.5 sm:px-4 py-2 rounded-2xl ${themeCls.card}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Left Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden lg:block mr-1.5">
+              <Block10Logo
+                paletteIndex={logoPaletteIndex}
+                onCyclePalette={handleCycleLogoPalette}
+                variant="compact"
+                styleTheme={styleTheme}
+              />
+            </div>
+            <button
+              onClick={() => setShowResetConfirm(true)}
+              className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+              aria-label={t('quitGame', lang)}
+            >
+              <Home size={17} />
+            </button>
+            <button
+              onClick={() => setShowSettingsModal(true)}
+              className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+              title={t('settingsTitle', lang)}
+              aria-label={t('settingsTitle', lang)}
+            >
+              <Settings size={17} />
+            </button>
+            {isLevelMode && (
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowResetConfirm(true);
+                onClick={() => {
+                  setBriefingLevel(currentLevel);
+                  setShowBriefingModal(true);
                 }}
-                className="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
-                aria-label={t('quitGame', lang)}
+                className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-all ${themeCls.iconBtn}`}
+                title={t('mechanicGuideTitle', lang)}
+                aria-label={t('mechanicGuideTitle', lang)}
               >
-                <Home size={18} />
+                <HelpCircle size={17} />
               </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowSettingsModal(true);
-                }}
-                className="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
-                title={t('settingsTitle', lang)}
-                aria-label={t('settingsTitle', lang)}
-              >
-                <Settings size={18} />
-              </button>
-              {isLevelMode && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setBriefingLevel(currentLevel);
-                    setShowBriefingModal(true);
-                  }}
-                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-indigo-600 dark:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  title={t('mechanicGuideTitle', lang)}
-                  aria-label={t('mechanicGuideTitle', lang)}
-                >
-                  <HelpCircle size={18} />
-                </button>
+            )}
+            {/* Desktop Chapter / Mode Pill */}
+            <div className="hidden lg:inline-flex items-center gap-1.5 ml-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-700 dark:text-sky-300 text-xs font-extrabold">
+              <Sparkles size={13} className="text-amber-500" />
+              {isLevelMode
+                ? `${t(currentLevel.chapterId, lang)} · ${t('level', lang)} ${currentLevel.label}`
+                : t('infiniteMode', lang)}
+            </div>
+          </div>
+
+          {/* Mobile/Tablet Center Score Display */}
+          <div className="lg:hidden flex flex-col items-center min-w-[92px]">
+            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              {isLevelMode
+                ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${currentLevel.label}`
+                : t('score', lang)}
+            </span>
+            <div className="flex items-center gap-1">
+              <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
+                {score.toLocaleString()}
+              </span>
+              {comboCount > 1 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-[10px] font-mono font-black">
+                  ×{comboCount}
+                </span>
               )}
             </div>
+          </div>
 
-            {/* Score Display */}
-            <div className="flex flex-col items-center justify-self-center relative min-w-[104px]">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                {isLevelMode
-                  ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${
-                      currentLevel.label
-                    }`
-                  : t('score', lang)}
-              </span>
-              <div className="relative flex items-center gap-1.5">
-                <span className="text-3xl sm:text-4xl font-mono font-bold tabular-nums text-slate-900 dark:text-white leading-none">
-                  {score.toLocaleString()}
-                </span>
-                {comboCount > 1 && (
-                  <span className="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">
-                    ×{comboCount}
-                  </span>
-                )}
-              </div>
-            </div>
+          {/* Right Controls: Mobile Moves/Best + Theme Switcher | Desktop Gold Coins + Theme Switcher + Light/Dark */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Desktop Gold Coins & Theme Switcher */}
+            <button
+              onClick={() => openShopOrWardrobe('items')}
+              className="hidden lg:flex gold-pill h-10 px-3 rounded-xl items-center gap-1.5 font-mono text-xs font-extrabold"
+            >
+              <GoldCoinIcon size={16} />
+              <span>{formatItemDisplay(inventory.coins)}</span>
+            </button>
+            <div className="hidden lg:block">{renderThemeSwitcherPill(false)}</div>
+            <div className="lg:hidden">{renderThemeSwitcherPill(true)}</div>
+            <button
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              className={`hidden lg:flex w-10 h-10 rounded-xl items-center justify-center transition-all ${themeCls.iconBtn}`}
+              title={theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
+            >
+              {theme === 'dark' ? (
+                <Sun size={17} className="text-amber-400" />
+              ) : (
+                <Moon size={17} className="text-indigo-500" />
+              )}
+            </button>
 
-            {/* Moves Left / Best Score */}
-            <div className="flex flex-col items-end justify-self-end bg-white dark:bg-[#131722] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 min-w-[76px]">
+            {/* Mobile/Tablet Moves or Best Pill */}
+            <div
+              className={`lg:hidden flex flex-col items-end px-2.5 py-1 rounded-xl min-w-[66px] ${themeCls.subSurface}`}
+            >
               {isLevelMode ? (
                 <>
-                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400">
                     {t('moves', lang)}
                   </span>
                   <span
-                    className={`text-lg font-mono font-bold tabular-nums leading-tight ${
-                      movesLeft <= 4
-                        ? 'text-rose-500'
-                        : 'text-indigo-600 dark:text-indigo-400'
+                    className={`text-base font-mono font-black tabular-nums leading-tight ${
+                      movesLeft <= 4 ? 'text-rose-500 animate-pulse' : 'text-sky-600 dark:text-sky-400'
                     }`}
                   >
                     {movesLeft}
@@ -3323,443 +3631,724 @@ const App: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                    <Crown size={11} /> {t('best', lang)}
+                  <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                    <Crown size={10} className="fill-amber-500" /> {t('best', lang)}
                   </span>
-                  <span className="text-base font-mono font-bold tabular-nums leading-tight text-slate-900 dark:text-white">
+                  <span className="text-sm font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
                     {currentBestScore.toLocaleString()}
                   </span>
                 </>
               )}
             </div>
           </div>
+        </header>
 
-          {/* Uniform Level Progress Bar + Chapter Mechanic Hint */}
-          {isLevelMode && (
-            <div className="w-full space-y-1.5 pt-1">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                <span className="truncate min-w-0 flex-1">
-                  {t(currentLevel.chapterId + '_rule', lang)}
-                </span>
-                <span className="font-mono tabular-nums shrink-0 text-[10px] sm:text-[11px]">
-                  {target1.toLocaleString()} / {target2.toLocaleString()} / {target3.toLocaleString()}
-                </span>
-              </div>
-              <div className="relative h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+        {/* Mobile/Tablet Compact Level 3-Crown Progress Strip */}
+        {isLevelMode && (
+          <div className="lg:hidden w-full max-w-md mx-auto px-1 space-y-1">
+            <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
+              <span className="truncate font-semibold text-sky-600 dark:text-sky-300">
+                {t(currentLevel.chapterId + '_rule', lang)}
+              </span>
+              <span className="flex items-center gap-1.5 font-mono font-bold tabular-nums shrink-0 text-slate-600 dark:text-slate-300">
+                {[target1, target2, target3].map((val, i) => (
+                  <span
+                    key={i}
+                    className={`inline-flex items-center gap-0.5 ${
+                      score >= val ? 'text-amber-500 dark:text-amber-300' : 'opacity-65'
+                    }`}
+                  >
+                    <Crown size={10} className={score >= val ? 'fill-amber-400' : ''} />
+                    {val.toLocaleString()}
+                  </span>
+                ))}
+              </span>
+            </div>
+            <div className="relative h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+              {[0.5, 0.75].map((marker, i) => (
                 <div
-                  className="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
+                  key={i}
+                  className="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-950/75"
+                  style={{ left: `${marker * 100}%` }}
                 />
-                {[0.5, 0.75].map((marker, i) => (
-                  <div
-                    key={i}
-                    className="absolute top-0 bottom-0 w-0.5 bg-white/70 dark:bg-slate-950/70"
-                    style={{ left: `${marker * 100}%` }}
-                  />
-                ))}
-              </div>
+              ))}
             </div>
-          )}
-
-          {/* Live Status / Preview Confirm Action Strip (Fixed height so board never shifts) */}
-          <div className="h-8 flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
-            {tapPreviewPos && selectedShapeIdx !== null && availableShapes[selectedShapeIdx] ? (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() =>
-                    commitPlaceShape(selectedShapeIdx, tapPreviewPos.r, tapPreviewPos.c)
-                  }
-                  className="h-7 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
-                >
-                  <Check size={13} />
-                  {t('confirmPlaceBtn', lang)}
-                  {totalAnticipatedLines > 0 && (
-                    <span className="font-mono text-emerald-100">
-                      (+{totalAnticipatedLines})
-                    </span>
-                  )}
-                </button>
-                <button
-                  onClick={() => {
-                    setTapPreviewPos(null);
-                    setSelectedShapeIdx(null);
-                  }}
-                  className="h-7 px-2.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition-colors"
-                >
-                  <X size={13} />
-                  {t('cancelPreviewBtn', lang)}
-                </button>
-              </div>
-            ) : specialToast ? (
-              <span className="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                <Sparkles size={13} /> {specialToast}
-              </span>
-            ) : totalAnticipatedLines > 0 ? (
-              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                {t('willClearLines', lang)} {totalAnticipatedLines} {t('linesUnit', lang)}
-              </span>
-            ) : hint !== null && !isDragging ? (
-              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                {t('hint', lang)} · {t('checkBoard', lang)}
-              </span>
-            ) : null}
           </div>
-        </div>
+        )}
 
-        {/* 10x10 Board Container */}
-        <div
-          className="relative bg-white dark:bg-[#131722] p-2.5 sm:p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-lg touch-none my-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div
-            ref={gridRef}
-            className="grid gap-[3px] sm:gap-1"
-            style={{
-              gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
-              width: 'min(90vw, 376px)',
-              height: 'min(90vw, 376px)',
-            }}
-            onMouseLeave={() => !isDragging && !tapPreviewPos && setHoverPos(null)}
-          >
-            {grid.map((row, r) =>
-              row.map((cell, c) => {
-                const isClearing =
-                  clearingLines &&
-                  (clearingLines.rows.includes(r) || clearingLines.cols.includes(c));
-                const isPlacement = placedAnimationCells.some((p) => p.r === r && p.c === c);
-                const preview = previewCells.find((g) => g.r === r && g.c === c);
-                const hintCell = hintCells.find((h) => h.r === r && h.c === c);
-                const willClear =
-                  anticipatedClearRows.includes(r) || anticipatedClearCols.includes(c);
-
-                let displayColor = cell.color;
-                let isGhost = false;
-                let isPendingCell = false;
-                let isHint = false;
-                let isValid = true;
-
-                if (preview) {
-                  if (tapPreviewPos) {
-                    displayColor = preview.color;
-                    isPendingCell = true;
-                    isValid = true;
-                  } else if (!cell.color && cell.special !== 'stone') {
-                    displayColor = preview.color;
-                    isGhost = true;
-                    isValid = preview.valid;
-                  } else if (!preview.valid) {
-                    isGhost = true;
-                    isValid = false;
-                  }
-                } else if (
-                  hintCell &&
-                  !cell.color &&
-                  cell.special !== 'stone' &&
-                  selectedShapeIdx === null &&
-                  !isDragging
-                ) {
-                  displayColor = hintCell.color;
-                  isHint = true;
-                }
-
-                return (
-                  <div
-                    key={`${r}-${c}`}
-                    className={`relative w-full h-full min-w-0 min-h-0 ${isClearing ? 'animate-clear z-10' : ''}`}
-                  >
-                    <GridCell
-                      color={displayColor}
-                      special={cell.special}
-                      hp={cell.hp}
-                      isGhost={isGhost}
-                      isPending={isPendingCell}
-                      isHint={isHint}
-                      isPlacement={isPlacement}
-                      isValid={isValid}
-                      willClear={willClear}
-                      onClick={() => handleClickCell(r, c)}
-                      onMouseEnter={() => handleMouseEnterCell(r, c)}
-                    />
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Level Victory Overlay */}
-          {levelResult && levelResult.success && (
-            <div className="absolute inset-0 bg-white/95 dark:bg-[#090B10]/95 flex flex-col items-center justify-center rounded-2xl z-20 p-6 text-center">
-              <div className="flex gap-2 mb-3">
-                {[1, 2, 3].map((i) => (
-                  <Crown
-                    key={i}
-                    size={36}
-                    className={
-                      i <= levelResult.crowns
-                        ? 'text-amber-500 fill-amber-500'
-                        : 'text-slate-200 dark:text-slate-800'
-                    }
-                  />
-                ))}
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
-                {t('levelCleared', lang)}
-              </h2>
-              <div className="text-sm font-mono tabular-nums text-slate-600 dark:text-slate-300 mb-2">
-                {t('score', lang)} {score.toLocaleString()}
-                {levelResult.coinsEarned ? ` · +${levelResult.coinsEarned} ${t('coins', lang)}` : ''}
-              </div>
-              {levelResult.moveBonus && (
-                <div className="text-xs font-mono font-semibold text-indigo-600 dark:text-indigo-400 mb-2">
-                  {t('moveBonus', lang)}: +{levelResult.moveBonus.toLocaleString()}
-                </div>
-              )}
-              {levelResult.rewards && (
-                <div className="mb-4 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  {t('rewardsClaimed', lang)}: {levelResult.rewards.join(' · ')}
-                </div>
-              )}
-              <div className="flex flex-col gap-2.5 w-full max-w-xs mt-1">
-                {nextLevelConfig && (
-                  <button
-                    onClick={() => startNewGame('level', nextLevelConfig)}
-                    className="min-h-[46px] flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors"
-                  >
-                    {t('nextLevel', lang)} <ArrowRight size={16} />
-                  </button>
+        {/* Main Responsive 3-Column Arcade Workspace (Single Grid + Single Tray for 100% Exact Drag Refs!) */}
+        <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-2.5 lg:gap-6 items-center">
+          {/* LEFT TELEMETRY COLUMN (Desktop ≥ 1024px) */}
+          <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3.5 self-center">
+            {/* Score & Combo Card */}
+            <div className={`p-5 rounded-3xl flex flex-col gap-2.5 ${themeCls.card}`}>
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+                <span>{t('score', lang)}</span>
+                {isLevelMode ? (
+                  <span className="font-mono text-sky-600 dark:text-sky-400">
+                    {t('goal', lang)} {target3.toLocaleString()}
+                  </span>
+                ) : (
+                  <span className="font-mono text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                    <Crown size={12} className="fill-amber-500" /> {currentBestScore.toLocaleString()}
+                  </span>
                 )}
-                <button
-                  onClick={() => setView('level-select')}
-                  className="min-h-[44px] flex items-center justify-center gap-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors"
+              </div>
+              <div className="text-4xl font-mono font-black tabular-nums text-slate-900 dark:text-white tracking-tight leading-none">
+                {score.toLocaleString()}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border ${
+                    comboCount > 1
+                      ? 'bg-amber-400/20 border-amber-400/60 text-amber-600 dark:text-amber-300'
+                      : 'bg-slate-500/10 border-slate-400/20 text-slate-500 dark:text-slate-400'
+                  }`}
                 >
-                  <ListOrdered size={16} /> {t('selectLevel', lang)}
-                </button>
-                <button
-                  onClick={() => startNewGame('level', currentLevel)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white py-1.5"
+                  Combo ×{Math.max(1, comboCount)}
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border ${
+                    streak > 1
+                      ? 'bg-rose-500/15 border-rose-400/50 text-rose-600 dark:text-rose-300'
+                      : 'bg-slate-500/10 border-slate-400/20 text-slate-500 dark:text-slate-400'
+                  }`}
                 >
-                  {t('replay', lang)}
-                </button>
+                  Streak ×{streak}
+                </span>
               </div>
             </div>
-          )}
 
-          {/* Revive Prompt Overlay */}
-          {showRevivePrompt && (
-            <div className="absolute inset-0 bg-white/95 dark:bg-[#090B10]/95 flex flex-col items-center justify-center rounded-2xl z-30 p-6 text-center">
-              <HeartPulse size={44} className="text-rose-500 mb-3" />
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-1.5">
-                {t('outOfMoves', lang)}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 max-w-xs">
-                {t('revivePrompt', lang)}
-              </p>
-              <div className="flex flex-col gap-2.5 w-full max-w-xs">
-                <button
-                  onClick={handleUseRevive}
-                  disabled={!isDeveloper && inventory.revives <= 0}
-                  className="w-full min-h-[48px] bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-semibold text-sm disabled:opacity-40 flex items-center justify-center gap-2"
+            {/* Moves Left / Best Trophy Card */}
+            <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 ${themeCls.card}`}>
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                    isLevelMode
+                      ? 'bg-sky-500/15 text-sky-500 border border-sky-400/30'
+                      : 'bg-amber-500/15 text-amber-500 border border-amber-400/30'
+                  }`}
                 >
-                  <HeartPulse size={18} /> {t('useRevive', lang)} ({formatItemDisplay(inventory.revives)})
-                </button>
-                <button
-                  onClick={() => {
-                    setShowRevivePrompt(false);
-                    setIsGameOver(true);
-                    playLevelFailSound();
-                  }}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white py-2"
-                >
-                  {t('giveUp', lang)}
-                </button>
+                  {isLevelMode ? <RotateCw size={19} /> : <Crown size={19} className="fill-amber-500" />}
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    {isLevelMode ? t('moves', lang) : t('best', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {isLevelMode
+                      ? lang === 'zh'
+                        ? '剩餘可用步數'
+                        : 'Turns remaining'
+                      : lang === 'zh'
+                      ? '個人歷史最高'
+                      : 'Personal best'}
+                  </div>
+                </div>
+              </div>
+              <div
+                className={`px-3.5 py-1.5 rounded-xl font-mono text-2xl font-black tabular-nums ${
+                  isLevelMode && movesLeft <= 4
+                    ? 'bg-rose-500/15 text-rose-500 animate-pulse border border-rose-400/40'
+                    : isLevelMode
+                    ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-400/30'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-400/30'
+                }`}
+              >
+                {isLevelMode ? movesLeft : currentBestScore.toLocaleString()}
               </div>
             </div>
-          )}
 
-          {/* Game Over Overlay */}
-          {isGameOver && !levelResult && !showRevivePrompt && (
-            <div className="absolute inset-0 bg-white/95 dark:bg-[#090B10]/95 flex flex-col items-center justify-center rounded-2xl z-20 p-6 text-center">
-              {isNewHighScore ? (
-                <div className="flex flex-col items-center mb-2">
-                  <Crown size={40} className="text-amber-500 fill-amber-500/20" />
-                  <span className="text-amber-600 dark:text-amber-400 font-bold text-sm">
-                    {t('newBest', lang)}
+            {/* 3-Crown Milestone Progress Card (Level Mode) */}
+            {isLevelMode && (
+              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span className="text-slate-800 dark:text-slate-100">{t('crowns', lang)}</span>
+                  <span className="font-mono text-amber-600 dark:text-amber-300">
+                    {earnedCrownsNow} / 3
                   </span>
                 </div>
-              ) : (
-                <AlertCircle size={40} className="text-rose-500 mb-2" />
+                <div className="grid grid-cols-3 gap-1.5 text-center">
+                  {[target1, target2, target3].map((val, i) => {
+                    const reached = score >= val;
+                    return (
+                      <div
+                        key={i}
+                        className={`flex flex-col items-center py-1.5 px-1 rounded-xl border ${
+                          reached
+                            ? 'bg-amber-500/15 border-amber-400/50 text-amber-600 dark:text-amber-300'
+                            : `${themeCls.subSurface} text-slate-500 dark:text-slate-400`
+                        }`}
+                      >
+                        <Crown
+                          size={15}
+                          className={reached ? 'text-amber-400 fill-amber-400' : 'opacity-40'}
+                        />
+                        <span className="text-[11px] font-mono font-bold tabular-nums mt-0.5">
+                          {val.toLocaleString()}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="relative h-2.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-300"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                  {[0.5, 0.75].map((m, i) => (
+                    <div
+                      key={i}
+                      className="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-950/75"
+                      style={{ left: `${m * 100}%` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Active Chapter Special Mechanics Live Square Legend */}
+            {isLevelMode && (legendSamples.length > 0 || currentLevel.gimmick === 'gravity') && (
+              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    {t('chapterMechanicsTitle', lang)}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setBriefingLevel(currentLevel);
+                      setShowBriefingModal(true);
+                    }}
+                    className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                  >
+                    {t('mechanicGuideTitle', lang)}
+                  </button>
+                </div>
+
+                {currentLevel.gimmick === 'gravity' ? (
+                  <div
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl ${themeCls.subSurface}`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-500 flex items-center justify-center shrink-0">
+                      <ArrowDown size={16} className="animate-gravity-arrow" />
+                    </div>
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-snug">
+                      {t('sample_gravity', lang)}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    {legendSamples.map((s, idx) => (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-2 p-1.5 rounded-xl ${themeCls.subSurface}`}
+                      >
+                        <div className="w-7 h-7 shrink-0">
+                          <GridCell
+                            color={s.color}
+                            special={s.special}
+                            hp={s.hp}
+                            styleTheme={styleTheme}
+                            onClick={noop}
+                            onMouseEnter={noop}
+                          />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 leading-tight line-clamp-2">
+                          {t(s.labelKey, lang)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </aside>
+
+          {/* CENTER PRIMARY STAGE: 100% CRISP SQUARE 10×10 BOARD */}
+          <main className="lg:col-span-6 flex flex-col items-center justify-center">
+            {/* Fixed-height Live Status / Confirm Action Strip (Zero board layout shift!) */}
+            <div
+              className="h-8 flex items-center justify-center mb-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {tapPreviewPos && selectedShapeIdx !== null && availableShapes[selectedShapeIdx] ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      commitPlaceShape(selectedShapeIdx, tapPreviewPos.r, tapPreviewPos.c)
+                    }
+                    className="h-7 px-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-b-2 border-emerald-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md active:translate-y-[1px] transition-all"
+                  >
+                    <Check size={13} strokeWidth={3} />
+                    {t('confirmPlaceBtn', lang)}
+                    {totalAnticipatedLines > 0 && (
+                      <span className="font-mono text-emerald-100">
+                        (+{totalAnticipatedLines})
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setTapPreviewPos(null);
+                      setSelectedShapeIdx(null);
+                    }}
+                    className={`h-7 px-2.5 rounded-xl text-xs font-bold flex items-center gap-1 ${themeCls.iconBtn}`}
+                  >
+                    <X size={13} />
+                    {t('cancelPreviewBtn', lang)}
+                  </button>
+                </div>
+              ) : specialToast ? (
+                <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5 animate-modal-enter">
+                  <Sparkles size={13} /> {specialToast}
+                </span>
+              ) : totalAnticipatedLines > 0 ? (
+                <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300">
+                  {t('willClearLines', lang)} {totalAnticipatedLines} {t('linesUnit', lang)}
+                </span>
+              ) : hint !== null && !isDragging ? (
+                <span className="text-xs font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1">
+                  <Lightbulb size={13} /> {t('hint', lang)} · {t('checkBoard', lang)}
+                </span>
+              ) : isLevelMode && currentLevel.gimmick === 'gravity' ? (
+                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <ArrowDown size={12} className="animate-gravity-arrow" />
+                  {t('ch9_rule', lang)}
+                </span>
+              ) : null}
+            </div>
+
+            {/* 10x10 SQUARE BOARD CHASSIS */}
+            <div
+              className={`relative p-2.5 sm:p-3.5 rounded-3xl touch-none transition-all ${themeCls.boardFrame}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                ref={gridRef}
+                className="board-grid-size grid gap-[3px] sm:gap-[4.5px]"
+                style={{
+                  gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
+                }}
+                onMouseLeave={() => !isDragging && !tapPreviewPos && setHoverPos(null)}
+              >
+                {grid.map((row, r) =>
+                  row.map((cell, c) => {
+                    const isClearing =
+                      clearingLines &&
+                      (clearingLines.rows.includes(r) || clearingLines.cols.includes(c));
+                    const isPlacement = placedAnimationCells.some((p) => p.r === r && p.c === c);
+                    const preview = previewCells.find((g) => g.r === r && g.c === c);
+                    const hintCell = hintCells.find((h) => h.r === r && h.c === c);
+                    const willClear =
+                      anticipatedClearRows.includes(r) || anticipatedClearCols.includes(c);
+
+                    let displayColor = cell.color;
+                    let isGhost = false;
+                    let isPendingCell = false;
+                    let isHint = false;
+                    let isValid = true;
+
+                    if (preview) {
+                      if (tapPreviewPos) {
+                        displayColor = preview.color;
+                        isPendingCell = true;
+                        isValid = true;
+                      } else if (!cell.color && cell.special !== 'stone') {
+                        displayColor = preview.color;
+                        isGhost = true;
+                        isValid = preview.valid;
+                      } else if (!preview.valid) {
+                        isGhost = true;
+                        isValid = false;
+                      }
+                    } else if (
+                      hintCell &&
+                      !cell.color &&
+                      cell.special !== 'stone' &&
+                      selectedShapeIdx === null &&
+                      !isDragging
+                    ) {
+                      displayColor = hintCell.color;
+                      isHint = true;
+                    }
+
+                    return (
+                      <div
+                        key={`${r}-${c}`}
+                        className={`relative w-full h-full min-w-0 min-h-0 ${
+                          isClearing ? 'animate-clear z-10' : ''
+                        }`}
+                      >
+                        <GridCell
+                          color={displayColor}
+                          special={cell.special}
+                          hp={cell.hp}
+                          isGhost={isGhost}
+                          isPending={isPendingCell}
+                          isHint={isHint}
+                          isPlacement={isPlacement}
+                          isValid={isValid}
+                          willClear={willClear}
+                          styleTheme={styleTheme}
+                          onClick={() => handleClickCell(r, c)}
+                          onMouseEnter={() => handleMouseEnterCell(r, c)}
+                        />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Level Victory Overlay */}
+              {levelResult && levelResult.success && (
+                <div className="animate-modal-enter absolute inset-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md flex flex-col items-center justify-center rounded-3xl z-20 p-6 text-center">
+                  <div className="flex gap-2.5 mb-3">
+                    {[1, 2, 3].map((i) => (
+                      <Crown
+                        key={i}
+                        size={40}
+                        className={
+                          i <= levelResult.crowns
+                            ? 'text-amber-400 fill-amber-400 drop-shadow-[0_4px_12px_rgba(251,191,36,0.6)]'
+                            : 'text-slate-300 dark:text-slate-700'
+                        }
+                      />
+                    ))}
+                  </div>
+                  <h2 className={`text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-1 ${themeCls.displayFont}`}>
+                    {t('levelCleared', lang)}
+                  </h2>
+                  <div className="flex items-center justify-center gap-2 text-sm font-mono font-bold tabular-nums text-slate-700 dark:text-slate-200 mb-2">
+                    <span>
+                      {t('score', lang)} {score.toLocaleString()}
+                    </span>
+                    {levelResult.coinsEarned ? (
+                      <span className="gold-pill px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 text-xs">
+                        <GoldCoinIcon size={13} /> +{levelResult.coinsEarned}
+                      </span>
+                    ) : null}
+                  </div>
+                  {levelResult.moveBonus && (
+                    <div className="text-xs font-mono font-bold text-sky-600 dark:text-sky-400 mb-2">
+                      {t('moveBonus', lang)}: +{levelResult.moveBonus.toLocaleString()}
+                    </div>
+                  )}
+                  {levelResult.rewards && (
+                    <div className="mb-4 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-xs font-bold text-emerald-600 dark:text-emerald-300">
+                      {t('rewardsClaimed', lang)}: {levelResult.rewards.join(' · ')}
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-2.5 w-full max-w-xs mt-1">
+                    {nextLevelConfig && (
+                      <button
+                        onClick={() => startNewGame('level', nextLevelConfig)}
+                        className={`min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm transition-all ${themeCls.primaryBtn}`}
+                      >
+                        {t('nextLevel', lang)} <ArrowRight size={16} />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setView('level-select')}
+                      className={`min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all ${themeCls.iconBtn}`}
+                    >
+                      <ListOrdered size={16} /> {t('selectLevel', lang)}
+                    </button>
+                    <button
+                      onClick={() => startNewGame('level', currentLevel)}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white py-1.5"
+                    >
+                      {t('replay', lang)}
+                    </button>
+                  </div>
+                </div>
               )}
 
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
-                {isLevelMode ? t('levelFailed', lang) : t('gameOver', lang)}
-              </h2>
+              {/* Revive Prompt Overlay */}
+              {showRevivePrompt && (
+                <div className="animate-modal-enter absolute inset-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md flex flex-col items-center justify-center rounded-3xl z-30 p-6 text-center">
+                  <HeartPulse size={48} className="text-rose-500 animate-pulse mb-3" />
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1.5">
+                    {t('outOfMoves', lang)}
+                  </h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mb-5 max-w-xs">
+                    {t('revivePrompt', lang)}
+                  </p>
+                  <div className="flex flex-col gap-2.5 w-full max-w-xs">
+                    <button
+                      onClick={handleUseRevive}
+                      disabled={!isDeveloper && inventory.revives <= 0}
+                      className="w-full min-h-[48px] bg-gradient-to-b from-rose-500 to-rose-600 border-b-[4px] border-rose-800 active:border-b-0 active:translate-y-[3px] text-white rounded-xl font-extrabold text-sm disabled:opacity-40 flex items-center justify-center gap-2"
+                    >
+                      <HeartPulse size={18} /> {t('useRevive', lang)} ({formatItemDisplay(inventory.revives)})
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowRevivePrompt(false);
+                        setIsGameOver(true);
+                        playLevelFailSound();
+                      }}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white py-2"
+                    >
+                      {t('giveUp', lang)}
+                    </button>
+                  </div>
+                </div>
+              )}
 
-              <div className="px-6 py-3 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 mb-5">
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {t('finalScore', lang)}
+              {/* Game Over Overlay */}
+              {isGameOver && !levelResult && !showRevivePrompt && (
+                <div className="animate-modal-enter absolute inset-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md flex flex-col items-center justify-center rounded-3xl z-20 p-6 text-center">
+                  {isNewHighScore ? (
+                    <div className="flex flex-col items-center mb-2">
+                      <Crown size={44} className="text-amber-400 fill-amber-400 drop-shadow" />
+                      <span className="text-amber-500 dark:text-amber-300 font-black text-sm tracking-wider">
+                        {t('newBest', lang)}!
+                      </span>
+                    </div>
+                  ) : (
+                    <AlertCircle size={42} className="text-rose-500 mb-2" />
+                  )}
+
+                  <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-2">
+                    {isLevelMode ? t('levelFailed', lang) : t('gameOver', lang)}
+                  </h2>
+
+                  <div className={`px-6 py-3 rounded-2xl mb-5 ${themeCls.subSurface}`}>
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      {t('finalScore', lang)}
+                    </div>
+                    <div className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white">
+                      {score.toLocaleString()}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5 w-full max-w-xs">
+                    <button
+                      onClick={handleUndo}
+                      disabled={history.length === 0 || !hasCurrentItem('undos')}
+                      className={`min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm disabled:opacity-40 ${themeCls.iconBtn}`}
+                    >
+                      <RotateCcw size={16} />
+                      {t('undoLastMove', lang)} ({formatItemDisplay(getCurrentInventory('undos'))})
+                    </button>
+                    <button
+                      onClick={() => startNewGame(gameMode, currentLevel)}
+                      className={`min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm ${themeCls.primaryBtn}`}
+                    >
+                      <RefreshCw size={16} />
+                      {t('tryAgain', lang)}
+                    </button>
+                    <button
+                      onClick={() => (isLevelMode ? setView('level-select') : setView('home'))}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white py-1.5"
+                    >
+                      {isLevelMode ? t('backToLevels', lang) : t('backToMenu', lang)}
+                    </button>
+                  </div>
                 </div>
-                <div className="text-3xl font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                  {score.toLocaleString()}
+              )}
+
+              {/* Quit Confirm Overlay */}
+              {showResetConfirm && (
+                <div className="animate-modal-enter absolute inset-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md flex flex-col items-center justify-center rounded-3xl z-30 p-6 text-center">
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">
+                    {t('quitGame', lang)}?
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+                    {t('progressLost', lang)}
+                  </p>
+                  <div className="flex flex-col gap-2.5 w-full max-w-xs">
+                    <button
+                      onClick={() => startNewGame(gameMode, currentLevel)}
+                      className={`min-h-[44px] rounded-xl font-extrabold text-sm ${themeCls.primaryBtn}`}
+                    >
+                      {t('restart', lang)}
+                    </button>
+                    <button
+                      onClick={() => setView('home')}
+                      className={`min-h-[44px] rounded-xl font-bold text-sm ${themeCls.iconBtn}`}
+                    >
+                      {t('exitToHome', lang)}
+                    </button>
+                    <button
+                      onClick={() => setShowResetConfirm(false)}
+                      className="min-h-[40px] text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    >
+                      {t('cancel', lang)}
+                    </button>
+                  </div>
                 </div>
+              )}
+            </div>
+          </main>
+
+          {/* RIGHT COMMAND COLUMN (Desktop) / BOTTOM THUMB-ZONE (Mobile & Tablet) */}
+          <aside
+            className="lg:col-span-3 w-full max-w-md lg:max-w-none mx-auto flex flex-col gap-2.5 lg:gap-4 self-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Shape Tray (Order-2 on Mobile below tools, Order-1 on Desktop at top of right sidebar) */}
+            <div className={`order-2 lg:order-1 rounded-3xl p-1 lg:p-3 ${themeCls.card}`}>
+              <div className="hidden lg:flex items-center justify-between px-2 pb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                <span>{lang === 'zh' ? '方塊托盤' : 'Piece Tray'}</span>
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {lang === 'zh' ? '拖曳或點擊放置' : 'Drag or tap'}
+                </span>
               </div>
+              <ShapeTray
+                shapes={availableShapes}
+                selectedIndex={selectedShapeIdx}
+                draggingIndex={
+                  isDragging && dragInfoRef.current?.hasDragged ? dragInfoRef.current.shapeIdx : null
+                }
+                isCancelHover={isCancelHover}
+                styleTheme={styleTheme}
+                onSelectShape={handleSelectShape}
+                onDragStart={handleDragStart}
+                trayRef={trayRef}
+                compactDesktop={false}
+              />
+            </div>
 
-              <div className="flex flex-col gap-2.5 w-full max-w-xs">
+            {/* 4 Tactical Power-Up Tools (Row on Mobile, Chunky 2x2 Arcade Grid on Desktop) */}
+            <div className={`order-1 lg:order-2 p-2 lg:p-4 rounded-2xl lg:rounded-3xl ${themeCls.card}`}>
+              <div className="hidden lg:flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                <span>{lang === 'zh' ? '戰術道具' : 'Power-Ups'}</span>
+                <button
+                  onClick={() => openShopOrWardrobe('items')}
+                  className="text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:underline"
+                >
+                  +{t('shop', lang)}
+                </button>
+              </div>
+              <div className="grid grid-cols-4 lg:grid-cols-2 gap-2 lg:gap-2.5">
+                {/* Undo */}
                 <button
                   onClick={handleUndo}
-                  disabled={history.length === 0 || !hasCurrentItem('undos')}
-                  className="min-h-[44px] flex items-center justify-center gap-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl font-semibold text-sm disabled:opacity-40"
+                  disabled={
+                    history.length === 0 ||
+                    !!clearingLines ||
+                    showResetConfirm ||
+                    !hasCurrentItem('undos') ||
+                    !!levelResult ||
+                    showRevivePrompt
+                  }
+                  className="relative h-11 lg:h-12 px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all shadow-sm"
+                  title={t('undo', lang)}
                 >
-                  <RotateCcw size={16} />
-                  {t('undoLastMove', lang)} ({formatItemDisplay(getCurrentInventory('undos'))})
+                  <RotateCcw size={15} />
+                  <span className="hidden lg:inline">{t('undo', lang)}</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-black/25 font-mono text-[10px] tabular-nums">
+                    {formatItemDisplay(getCurrentInventory('undos'))}
+                  </span>
                 </button>
+
+                {/* Rotate */}
                 <button
-                  onClick={() => startNewGame(gameMode, currentLevel)}
-                  className="min-h-[46px] flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl font-semibold text-sm"
+                  onClick={handleRotate}
+                  disabled={
+                    selectedShapeIdx === null ||
+                    !!clearingLines ||
+                    showResetConfirm ||
+                    isGameOver ||
+                    !hasCurrentItem('rotators') ||
+                    !!levelResult ||
+                    showRevivePrompt
+                  }
+                  className="relative h-11 lg:h-12 px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all shadow-sm"
+                  title={t('rotate', lang)}
                 >
-                  <RefreshCw size={16} />
-                  {t('tryAgain', lang)}
+                  <RotateCw size={15} />
+                  <span className="hidden lg:inline">{t('rotate', lang)}</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-black/25 font-mono text-[10px] tabular-nums">
+                    {formatItemDisplay(getCurrentInventory('rotators'))}
+                  </span>
                 </button>
+
+                {/* Refresh / Shuffle */}
                 <button
-                  onClick={() => (isLevelMode ? setView('level-select') : setView('home'))}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white py-1.5"
+                  onClick={handleRefresh}
+                  disabled={
+                    !!clearingLines ||
+                    showResetConfirm ||
+                    isGameOver ||
+                    !hasCurrentItem('refreshes') ||
+                    !!levelResult ||
+                    showRevivePrompt
+                  }
+                  className="relative h-11 lg:h-12 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all shadow-sm"
+                  title={t('shuffle', lang)}
                 >
-                  {isLevelMode ? t('backToLevels', lang) : t('backToMenu', lang)}
+                  <Shuffle size={15} />
+                  <span className="hidden lg:inline">{t('shuffle', lang)}</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-black/25 font-mono text-[10px] tabular-nums">
+                    {formatItemDisplay(getCurrentInventory('refreshes'))}
+                  </span>
+                </button>
+
+                {/* Hint (Pure 24K Gold!) */}
+                <button
+                  onClick={handleHint}
+                  disabled={
+                    isGameOver ||
+                    availableShapes.length === 0 ||
+                    showResetConfirm ||
+                    !!clearingLines ||
+                    !!levelResult ||
+                    showRevivePrompt ||
+                    !hasCurrentItem('hints')
+                  }
+                  className="gold-btn relative h-11 lg:h-12 px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all"
+                  title={t('hint', lang)}
+                >
+                  <Lightbulb size={15} />
+                  <span className="hidden lg:inline">{t('hint', lang)}</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-950/20 font-mono text-[10px] tabular-nums">
+                    {formatItemDisplay(getCurrentInventory('hints'))}
+                  </span>
                 </button>
               </div>
             </div>
-          )}
 
-          {/* Quit Confirm Overlay */}
-          {showResetConfirm && (
-            <div className="absolute inset-0 bg-white/95 dark:bg-[#090B10]/95 flex flex-col items-center justify-center rounded-2xl z-30 p-6 text-center">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-1">
-                {t('quitGame', lang)}?
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
-                {t('progressLost', lang)}
-              </p>
-              <div className="flex flex-col gap-2.5 w-full max-w-xs">
-                <button
-                  onClick={() => startNewGame(gameMode, currentLevel)}
-                  className="min-h-[44px] rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500"
-                >
-                  {t('restart', lang)}
-                </button>
-                <button
-                  onClick={() => setView('home')}
-                  className="min-h-[44px] rounded-xl font-semibold text-sm text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
-                >
-                  {t('exitToHome', lang)}
-                </button>
-                <button
-                  onClick={() => setShowResetConfirm(false)}
-                  className="min-h-[40px] text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                >
-                  {t('cancel', lang)}
-                </button>
-              </div>
+            {/* Desktop Inline Luxury Carved Rosewood Wooden Fish Mini Dock */}
+            <div className="hidden lg:block order-3">
+              <WoodenFishWidget
+                merit={merit}
+                unconvertedMerit={unconvertedMerit}
+                autoTap={woodenFishAutoTap}
+                autoConvert={woodenFishAutoConvert}
+                bgSound={woodenFishBgSound}
+                isOnlineActive={isOnlineActive}
+                isSignedIn={Boolean(firebaseUser)}
+                lastAutoPulse={lastAutoPulse}
+                lastCoinPulse={lastCoinPulse}
+                onToggleAutoTap={() => {
+                  if (!firebaseUser) {
+                    setShowAccountModal(true);
+                    return;
+                  }
+                  setWoodenFishAutoTap((v) => !v);
+                }}
+                onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
+                onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
+                onAddMerit={handleAddMerit}
+                onConvertAllMerit={handleConvertAllMerit}
+                onOpenAccount={() => setShowAccountModal(true)}
+                lang={lang}
+                styleTheme={styleTheme}
+                inlineCard={true}
+                compactCorner={false}
+              />
             </div>
-          )}
+          </aside>
         </div>
 
-        {/* Bottom Thumb-Zone: Clean Tools Row + Shape Tray */}
-        <div
-          className="w-full max-w-md flex flex-col gap-2.5 mt-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex justify-between items-center px-1">
-            <div className="flex gap-2">
-              <button
-                onClick={handleUndo}
-                disabled={
-                  history.length === 0 ||
-                  !!clearingLines ||
-                  showResetConfirm ||
-                  !hasCurrentItem('undos') ||
-                  !!levelResult ||
-                  showRevivePrompt
-                }
-                className="h-11 px-3 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-35 flex items-center gap-1.5 text-xs font-mono font-bold tabular-nums transition-colors"
-                title={t('undo', lang)}
-              >
-                <RotateCcw size={16} />
-                <span>{formatItemDisplay(getCurrentInventory('undos'))}</span>
-              </button>
-
-              <button
-                onClick={handleRotate}
-                disabled={
-                  selectedShapeIdx === null ||
-                  !!clearingLines ||
-                  showResetConfirm ||
-                  isGameOver ||
-                  !hasCurrentItem('rotators') ||
-                  !!levelResult ||
-                  showRevivePrompt
-                }
-                className="h-11 px-3 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-35 flex items-center gap-1.5 text-xs font-mono font-bold tabular-nums transition-colors"
-                title={t('rotate', lang)}
-              >
-                <RotateCw size={16} />
-                <span>{formatItemDisplay(getCurrentInventory('rotators'))}</span>
-              </button>
-
-              <button
-                onClick={handleRefresh}
-                disabled={
-                  !!clearingLines ||
-                  showResetConfirm ||
-                  isGameOver ||
-                  !hasCurrentItem('refreshes') ||
-                  !!levelResult ||
-                  showRevivePrompt
-                }
-                className="h-11 px-3 rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-35 flex items-center gap-1.5 text-xs font-mono font-bold tabular-nums transition-colors"
-                title={t('shuffle', lang)}
-              >
-                <Shuffle size={16} />
-                <span>{formatItemDisplay(getCurrentInventory('refreshes'))}</span>
-              </button>
-            </div>
-
-            <button
-              onClick={handleHint}
-              disabled={
-                isGameOver ||
-                availableShapes.length === 0 ||
-                showResetConfirm ||
-                !!clearingLines ||
-                !!levelResult ||
-                showRevivePrompt ||
-                !hasCurrentItem('hints')
-              }
-              className="h-11 px-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 disabled:opacity-35 flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap"
-            >
-              <Lightbulb size={16} />
-              <span>{t('hint', lang)}</span>
-              <span className="font-mono tabular-nums">
-                {formatItemDisplay(getCurrentInventory('hints'))}
-              </span>
-            </button>
-          </div>
-
-          <div className="bg-white dark:bg-[#131722] rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm">
-            <ShapeTray
-              shapes={availableShapes}
-              selectedIndex={selectedShapeIdx}
-              draggingIndex={
-                isDragging && dragInfoRef.current?.hasDragged ? dragInfoRef.current.shapeIdx : null
-              }
-              isCancelHover={isCancelHover}
-              onSelectShape={handleSelectShape}
-              onDragStart={handleDragStart}
-              trayRef={trayRef}
-            />
-          </div>
-        </div>
-
-        {/* Floating Dragged Shape (1:1 Grid-Snapped when over valid slot) */}
+        {/* Floating Dragged Shape (100% Unified Square Theme Material!) */}
         <div
           ref={floatingShapeRef}
           style={{
@@ -3779,7 +4368,8 @@ const App: React.FC = () => {
                 matrix={availableShapes[dragInfoRef.current.shapeIdx].matrix}
                 color={availableShapes[dragInfoRef.current.shapeIdx].color}
                 cellSize={dragInfoRef.current.gridCellSize}
-                className="drop-shadow-xl"
+                styleTheme={styleTheme}
+                className="drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
               />
             )}
         </div>
@@ -3788,7 +4378,7 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB] dark:bg-[#090B10] text-slate-900 dark:text-slate-100 transition-colors duration-300">
+    <div className="app-canvas text-slate-900 dark:text-slate-100">
       {view === 'home' && renderHome()}
       {view === 'leaderboard' && (
         <LeaderboardView
@@ -3820,7 +4410,7 @@ const App: React.FC = () => {
       {view === 'souvenirs' && renderSouvenirs()}
       {view === 'game' && renderGame()}
 
-      {/* Pinned Corner Wooden Fish Merit Mini-Game (Auto-accumulate is Account-only; Online Rewards work for Guests too) */}
+      {/* Pinned Corner Wooden Fish Merit Mini-Game (hidden during gameplay where PC has inline dock & mobile stays unobstructed) */}
       <WoodenFishWidget
         merit={merit}
         unconvertedMerit={unconvertedMerit}
@@ -3844,7 +4434,27 @@ const App: React.FC = () => {
         onConvertAllMerit={handleConvertAllMerit}
         onOpenAccount={() => setShowAccountModal(true)}
         lang={lang}
-        compactCorner={view !== 'game'}
+        styleTheme={styleTheme}
+        elevateOnMobile={false}
+        compactCorner={view !== 'game' && view !== 'home'}
+      />
+
+      {/* Global Theme Wardrobe & Premium Shop Modal */}
+      <ThemeWardrobeModal
+        isOpen={showShop}
+        initialTab={shopModalTab}
+        onClose={() => setShowShop(false)}
+        lang={lang}
+        colorMode={theme}
+        onToggleColorMode={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        activeStyleTheme={styleTheme}
+        ownedThemes={ownedThemes}
+        isDeveloper={isDeveloper}
+        inventory={inventory}
+        onSelectTheme={handleSelectStyleTheme}
+        onBuyTheme={handleBuyStyleTheme}
+        onBuyItem={handleBuyItem}
+        formatItemDisplay={formatItemDisplay}
       />
 
       {/* Pre-Level Chapter Mechanic Briefing Modal */}
@@ -3852,6 +4462,7 @@ const App: React.FC = () => {
         level={briefingLevel}
         isOpen={showBriefingModal}
         lang={lang}
+        styleTheme={styleTheme}
         onStart={handleCloseBriefing}
       />
 
@@ -3882,6 +4493,8 @@ const App: React.FC = () => {
         onClose={() => setShowSettingsModal(false)}
         lang={lang}
         theme={theme}
+        styleTheme={styleTheme}
+        onOpenThemeWardrobe={() => openShopOrWardrobe('themes')}
         onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         volume={sfxVolume}

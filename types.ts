@@ -1,5 +1,16 @@
 export type SpecialCellType = 'stone' | 'frost' | 'prism' | 'void' | 'hourglass' | 'bomb';
 
+export type StyleThemeId = 'toybox' | 'matte' | 'prism';
+
+export interface StyleThemeConfig {
+  id: StyleThemeId;
+  price: number;
+  nameKey: string;
+  tagKey: string;
+  descKey: string;
+  swatches: [string, string, string, string];
+}
+
 export interface BoardCell {
   color: string | null;
   special?: SpecialCellType;

@@ -1,0 +1,279 @@
+import React, { useState } from 'react';
+import { ArrowLeft, CheckCircle2, Lock, Palette, Sparkles, Star, X } from 'lucide-react';
+import { CHAPTERS, SOUVENIRS } from '../constants';
+import { Souvenir, StyleThemeId } from '../types';
+import { getThemeClasses } from '../utils/themes';
+import { t } from '../utils/translations';
+import SouvenirArt from './SouvenirArt';
+import GoldCoinIcon from './GoldCoinIcon';
+
+interface SouvenirsVaultViewProps {
+  lang: 'zh' | 'en';
+  styleTheme: StyleThemeId;
+  unlockedSouvenirs: string[];
+  coinsDisplay: string;
+  onBack: () => void;
+  onOpenThemes: () => void;
+}
+
+const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
+  lang,
+  styleTheme,
+  unlockedSouvenirs,
+  coinsDisplay,
+  onBack,
+  onOpenThemes,
+}) => {
+  const totalSouvenirs = SOUVENIRS.length;
+  const unlockedCount = unlockedSouvenirs.length;
+  const progress = Math.round((unlockedCount / totalSouvenirs) * 100);
+  const themeCls = getThemeClasses(styleTheme);
+
+  const defaultSelected =
+    SOUVENIRS.find((s) => unlockedSouvenirs.includes(s.id)) || SOUVENIRS[0];
+  const [selectedSouvenir, setSelectedSouvenir] = useState<Souvenir>(defaultSelected);
+  const [mobileInspectOpen, setMobileInspectOpen] = useState(false);
+
+  const selectedIndex = SOUVENIRS.findIndex((s) => s.id === selectedSouvenir.id);
+  const selectedChapter = CHAPTERS.find((c) => c.souvenirId === selectedSouvenir.id);
+  const isSelectedUnlocked = unlockedSouvenirs.includes(selectedSouvenir.id);
+
+  const handleSelect = (souvenir: Souvenir) => {
+    setSelectedSouvenir(souvenir);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileInspectOpen(true);
+    }
+  };
+
+  const renderPedestalContent = (souvenir: Souvenir, isUnlocked: boolean, chapterId?: string, idx = 0) => (
+    <div className="relative flex flex-col items-center text-center h-full justify-between gap-5">
+      {/* Overhead Volumetric Museum Spotlight Cone */}
+      <div
+        className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-35 transition-colors duration-500"
+        style={{ backgroundColor: isUnlocked ? souvenir.color : '#64748b' }}
+      />
+
+      {/* Chapter Source Engraved Gold Ribbon */}
+      <div className="relative z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-bold tracking-wide bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-200">
+        <Sparkles size={12} className="text-amber-500 dark:text-amber-300" />
+        <span>
+          NO.{String(idx + 1).padStart(2, '0')}
+          {chapterId ? ` · ${t(chapterId, lang)}` : ''}
+        </span>
+      </div>
+
+      {/* Floating Sculptural 3D Relic on Luxury Plinth */}
+      <div className="relative z-10 flex flex-col items-center justify-center py-4">
+        <div
+          className={`relative flex items-center justify-center w-44 h-44 rounded-3xl ${
+            isUnlocked ? 'animate-relic-float' : ''
+          }`}
+        >
+          <SouvenirArt souvenirId={souvenir.id} unlocked={isUnlocked} size={144} />
+        </div>
+        {/* Sculpted Brushed-Gold Marble Plinth */}
+        <div className="relative w-44 h-4 rounded-full bg-gradient-to-b from-slate-700 to-slate-950 dark:from-[#263046] dark:to-[#070B14] border border-amber-400/40 shadow-[0_12px_28px_rgba(0,0,0,0.45)] mt-1">
+          <div className="absolute inset-x-4 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
+        </div>
+      </div>
+
+      {/* Museum Title & Lore */}
+      <div className="relative z-10 space-y-2.5 px-2">
+        <h2 className={`text-2xl font-black text-slate-900 dark:text-white ${themeCls.displayFont}`}>
+          {isUnlocked ? t(souvenir.id, lang) : t('unknownArtifact', lang)}
+        </h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs mx-auto">
+          {isUnlocked ? t(souvenir.id + '_desc', lang) : t('lockedDesc', lang)}
+        </p>
+      </div>
+
+      {/* Authenticity Seal */}
+      <div className="relative z-10 w-full pt-4 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between text-xs">
+        {isUnlocked ? (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-700 dark:text-emerald-300 font-bold">
+            <CheckCircle2 size={14} /> {t('acquired', lang)}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-500/15 border border-slate-400/25 text-slate-600 dark:text-slate-400 font-bold">
+            <Lock size={14} /> {t('locked', lang)}
+          </span>
+        )}
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          {t('selectArtifactHint', lang)}
+        </span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-24 flex flex-col">
+      {/* Top Luxury Museum Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-200/80 dark:border-white/10">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <button
+            onClick={onBack}
+            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all ${themeCls.iconBtn}`}
+            aria-label={t('backToMenu', lang)}
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <div className="min-w-0">
+            <h1 className={`text-xl sm:text-2xl font-black text-slate-900 dark:text-white truncate ${themeCls.displayFont}`}>
+              {t('collection', lang)}
+            </h1>
+            <p className="text-[11px] font-mono font-semibold tracking-wider text-amber-600 dark:text-amber-300/85 truncate">
+              {t('artifactVaultSubtitle', lang)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Collection Progress Pill */}
+          <div className={`px-3.5 py-2 rounded-2xl flex items-center gap-3 ${themeCls.card}`}>
+            <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-3 text-[11px] font-mono font-bold tabular-nums">
+                <span className="text-slate-600 dark:text-slate-300">
+                  {t('totalProgress', lang)} {unlockedCount}/{totalSouvenirs}
+                </span>
+                <span className="text-amber-600 dark:text-amber-400">{progress}%</span>
+              </div>
+              <div className="w-32 sm:w-40 h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden mt-1">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="gold-pill h-10 px-3 rounded-xl hidden sm:flex items-center gap-1.5 font-mono text-xs font-extrabold">
+            <GoldCoinIcon size={16} />
+            <span>{coinsDisplay}</span>
+          </div>
+
+          <button
+            onClick={onOpenThemes}
+            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
+            title={t('switchThemeBtn', lang)}
+          >
+            <Palette size={18} className="text-sky-500 dark:text-sky-400" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main 2-Column Museum Vault */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 5x2 Illuminated Display Vitrines */}
+        <section className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 gap-3 sm:gap-3.5">
+          {SOUVENIRS.map((souvenir, idx) => {
+            const isUnlocked = unlockedSouvenirs.includes(souvenir.id);
+            const isSelected = selectedSouvenir.id === souvenir.id;
+
+            return (
+              <button
+                key={souvenir.id}
+                onClick={() => handleSelect(souvenir)}
+                className={`group relative flex flex-col items-center justify-between p-3.5 rounded-2xl border transition-all duration-200 aspect-[4/5] overflow-hidden ${
+                  isSelected
+                    ? 'bg-gradient-to-b from-amber-500/[0.12] to-transparent dark:from-amber-500/[0.14] dark:to-[#0C1222]/90 border-amber-400 ring-2 ring-amber-400/35 shadow-[0_12px_30px_rgba(245,158,11,0.22)] -translate-y-0.5'
+                    : isUnlocked
+                    ? `${themeCls.card} hover:border-amber-400/60 hover:-translate-y-0.5`
+                    : `${themeCls.subSurface} opacity-75 hover:opacity-95`
+                }`}
+              >
+                {/* Top overhead vitrine spotlight */}
+                {isUnlocked && (
+                  <div
+                    className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 w-24 h-20 rounded-full blur-2xl opacity-30 group-hover:opacity-50 transition-opacity"
+                    style={{ backgroundColor: souvenir.color }}
+                  />
+                )}
+
+                {/* Champagne-Gold Engraved Plaque & Star */}
+                <div className="relative z-10 w-full flex items-center justify-between">
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
+                      isUnlocked
+                        ? 'bg-amber-500/15 border-amber-400/35 text-amber-700 dark:text-amber-300'
+                        : 'bg-slate-500/10 border-slate-400/20 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    NO.{String(idx + 1).padStart(2, '0')}
+                  </span>
+                  {isUnlocked ? (
+                    <Star size={12} className="text-amber-400 fill-amber-400 drop-shadow" />
+                  ) : (
+                    <Lock size={11} className="text-slate-400 dark:text-slate-500" />
+                  )}
+                </div>
+
+                {/* Bespoke 3D Relic Art */}
+                <div className="relative z-10 flex items-center justify-center my-1 transition-transform duration-300 group-hover:scale-110">
+                  <SouvenirArt souvenirId={souvenir.id} unlocked={isUnlocked} size={62} />
+                </div>
+
+                {/* Name Plate */}
+                <div className="relative z-10 w-full text-center">
+                  <div
+                    className={`text-xs font-extrabold line-clamp-1 ${
+                      isUnlocked
+                        ? 'text-slate-900 dark:text-white'
+                        : 'text-slate-500 dark:text-slate-500'
+                    }`}
+                  >
+                    {isUnlocked ? t(souvenir.id, lang) : '???'}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Right Grand Spotlight Inspection Pedestal (Desktop) */}
+        <aside
+          className={`hidden lg:flex lg:col-span-5 flex-col rounded-3xl p-7 border overflow-hidden relative min-h-[460px] ${
+            isSelectedUnlocked
+              ? `${themeCls.card} border-amber-400/40 dark:border-amber-400/30`
+              : themeCls.card
+          }`}
+        >
+          {renderPedestalContent(
+            selectedSouvenir,
+            isSelectedUnlocked,
+            selectedChapter?.id,
+            selectedIndex
+          )}
+        </aside>
+      </div>
+
+      {/* Mobile / Tablet Modal Pedestal */}
+      {mobileInspectOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4"
+          onClick={() => setMobileInspectOpen(false)}
+        >
+          <div
+            className={`animate-modal-enter relative w-full max-w-sm rounded-3xl p-6 overflow-hidden ${themeCls.modal}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setMobileInspectOpen(false)}
+              className={`absolute top-4 right-4 z-20 w-9 h-9 rounded-xl flex items-center justify-center ${themeCls.iconBtn}`}
+              aria-label={t('close', lang)}
+            >
+              <X size={18} />
+            </button>
+            {renderPedestalContent(
+              selectedSouvenir,
+              isSelectedUnlocked,
+              selectedChapter?.id,
+              selectedIndex
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SouvenirsVaultView;

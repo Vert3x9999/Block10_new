@@ -1,6 +1,7 @@
 import React from 'react';
-import { ShapeObj } from '../types';
+import { ShapeObj, StyleThemeId } from '../types';
 import ShapeRenderer from './ShapeRenderer';
+import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
 
 interface ShapeTrayProps {
@@ -8,9 +9,11 @@ interface ShapeTrayProps {
   selectedIndex: number | null;
   draggingIndex: number | null;
   isCancelHover?: boolean;
+  styleTheme?: StyleThemeId;
   onSelectShape: (index: number) => void;
   onDragStart: (index: number, e: React.PointerEvent, cellSize: number) => void;
   trayRef?: React.RefObject<HTMLDivElement>;
+  compactDesktop?: boolean;
 }
 
 const ShapeTray: React.FC<ShapeTrayProps> = ({
@@ -18,22 +21,28 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   selectedIndex,
   draggingIndex,
   isCancelHover,
+  styleTheme = 'toybox',
   onSelectShape,
   onDragStart,
   trayRef,
+  compactDesktop = false,
 }) => {
+  const themeCls = getThemeClasses(styleTheme);
+
   return (
     <div
       ref={trayRef}
-      className={`relative flex justify-center items-center gap-3 sm:gap-4 w-full h-[108px] px-3 touch-none select-none rounded-2xl transition-colors duration-150 ${
+      className={`relative flex justify-center items-center gap-2.5 sm:gap-3 w-full px-2.5 py-2.5 touch-none select-none rounded-2xl transition-colors duration-150 ${
+        compactDesktop ? 'min-h-[106px]' : 'h-[100px] sm:h-[108px]'
+      } ${
         isCancelHover
-          ? 'bg-rose-50 dark:bg-rose-950/40 ring-2 ring-rose-400/70'
+          ? 'bg-rose-500/15 ring-2 ring-rose-400/75'
           : ''
       }`}
     >
       {isCancelHover && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-rose-500/10 backdrop-blur-[1px]">
-          <span className="text-xs font-semibold text-rose-600 dark:text-rose-300 whitespace-nowrap">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-rose-500/15 backdrop-blur-[2px]">
+          <span className="text-xs font-bold text-rose-500 dark:text-rose-300 whitespace-nowrap">
             {t('releaseToCancel')}
           </span>
         </div>
@@ -43,7 +52,17 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
         const isSelected = selectedIndex === idx;
         const isDragging = draggingIndex === idx;
         const maxDim = Math.max(shape.matrix.length, shape.matrix[0].length);
-        const trayCellSize = maxDim >= 5 ? 14 : maxDim === 4 ? 16 : 18;
+        const trayCellSize = compactDesktop
+          ? maxDim >= 5
+            ? 12
+            : maxDim === 4
+            ? 14
+            : 16
+          : maxDim >= 5
+          ? 13
+          : maxDim === 4
+          ? 15
+          : 17;
 
         return (
           <div
@@ -57,13 +76,9 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
               onSelectShape(idx);
             }}
             className={`
-              relative flex items-center justify-center
-              w-[88px] h-[88px] sm:w-24 sm:h-24 rounded-2xl transition-transform duration-150 cursor-grab active:cursor-grabbing border
-              ${
-                isSelected
-                  ? 'bg-indigo-50/80 dark:bg-indigo-950/50 ring-2 ring-indigo-500 border-indigo-400 dark:border-indigo-400 scale-105 shadow-md z-10'
-                  : 'bg-slate-50 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-800/80 border-slate-200 dark:border-slate-800 hover:-translate-y-0.5'
-              }
+              relative flex items-center justify-center flex-1 max-w-[96px] aspect-square
+              rounded-xl transition-all duration-150 cursor-grab active:cursor-grabbing border
+              ${isSelected ? themeCls.traySlotSelected : themeCls.traySlot}
               ${isDragging ? 'opacity-20 scale-95' : 'opacity-100'}
             `}
           >
@@ -71,13 +86,14 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
               matrix={shape.matrix}
               color={shape.color}
               cellSize={trayCellSize}
+              styleTheme={styleTheme}
             />
           </div>
         );
       })}
 
       {shapes.length === 0 && (
-        <div className="text-slate-400 dark:text-slate-600 text-xs font-medium tracking-wider">
+        <div className="text-slate-400 dark:text-slate-600 text-xs font-mono font-semibold tracking-widest">
           ...
         </div>
       )}

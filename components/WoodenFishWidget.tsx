@@ -1,8 +1,7 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
-  Coins,
   Maximize2,
   Repeat,
   Volume2,
@@ -14,7 +13,10 @@ import {
 } from 'lucide-react';
 import { playWoodenFishSound, playLevelWinSound } from '../utils/soundEffects';
 import { MERIT_PER_COIN } from '../constants';
+import { StyleThemeId } from '../types';
+import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
+import GoldCoinIcon from './GoldCoinIcon';
 
 interface WoodenFishWidgetProps {
   merit: number;
@@ -34,6 +36,9 @@ interface WoodenFishWidgetProps {
   onOpenAccount: () => void;
   lang: 'zh' | 'en';
   compactCorner?: boolean;
+  styleTheme?: StyleThemeId;
+  elevateOnMobile?: boolean;
+  inlineCard?: boolean;
 }
 
 interface FloatingWord {
@@ -70,82 +75,131 @@ const getMeritRankKey = (merit: number): string => {
   return 'rank0';
 };
 
-const WoodenFishSVG: React.FC<{ size?: number; striking?: boolean }> = ({
+/**
+ * Sculpted artisan lacquered sandalwood & brushed-gold lotus Wooden Fish SVG.
+ */
+export const WoodenFishSVG: React.FC<{ size?: number; striking?: boolean }> = ({
   size = 56,
   striking = false,
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 120 120"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={`transition-transform duration-100 select-none ${
-      striking ? 'scale-90' : 'scale-100'
-    }`}
-  >
-    <ellipse cx="60" cy="98" rx="38" ry="10" fill="#78350F" opacity="0.35" />
-    <path
-      d="M24 68C24 44 40 28 63 28C86 28 100 43 100 66C100 84 85 95 62 95C39 95 24 85 24 68Z"
-      fill="url(#woodGrad)"
-      stroke="#92400E"
-      strokeWidth="3.5"
-    />
-    <path
-      d="M36 66C48 63 66 63 82 68"
-      stroke="#451A03"
-      strokeWidth="6"
-      strokeLinecap="round"
-    />
-    <circle cx="84" cy="68" r="5.5" fill="#451A03" />
-    <path
-      d="M44 46C52 41 64 40 74 44"
-      stroke="#FDE68A"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      opacity="0.55"
-    />
-    <path
-      d="M36 55C41 52 46 51 52 52"
-      stroke="#FDE68A"
-      strokeWidth="2"
-      strokeLinecap="round"
-      opacity="0.4"
-    />
-    <g
-      style={{
-        transformOrigin: '92px 26px',
-        transform: striking ? 'rotate(-24deg) translate(-6px, 8px)' : 'rotate(12deg)',
-        transition: 'transform 90ms cubic-bezier(0.16, 1, 0.3, 1)',
-      }}
+}) => {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`transition-transform duration-100 select-none ${
+        striking ? 'scale-[0.91]' : 'scale-100'
+      }`}
     >
-      <line
-        x1="106"
-        y1="16"
-        x2="72"
-        y2="34"
-        stroke="#B45309"
-        strokeWidth="5"
+      <defs>
+        <radialGradient
+          id={`wfWood-${uid}`}
+          cx="0"
+          cy="0"
+          r="1"
+          gradientUnits="userSpaceOnUse"
+          gradientTransform="translate(50 44) rotate(48) scale(64)"
+        >
+          <stop offset="0%" stopColor="#FBBF24" />
+          <stop offset="28%" stopColor="#D97706" />
+          <stop offset="68%" stopColor="#92400E" />
+          <stop offset="100%" stopColor="#451A03" />
+        </radialGradient>
+        <linearGradient id={`wfGold-${uid}`} x1="25" y1="30" x2="95" y2="95" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FEF08A" />
+          <stop offset="50%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+        <linearGradient id={`wfMallet-${uid}`} x1="106" y1="14" x2="66" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE68A" />
+          <stop offset="45%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#451A03" />
+        </linearGradient>
+      </defs>
+
+      {/* Velvet brocade cushion base */}
+      <ellipse cx="60" cy="99" rx="40" ry="9" fill="#451A03" opacity="0.45" />
+      <ellipse cx="60" cy="96" rx="33" ry="6.5" fill="#78350F" stroke={`url(#wfGold-${uid})`} strokeWidth="1.4" opacity="0.85" />
+
+      {/* Main carved sandalwood body */}
+      <path
+        d="M22 69C22 43 39 27 63 27C87 27 102 43 102 66C102 85 86 96 61 96C37 96 22 86 22 69Z"
+        fill={`url(#wfWood-${uid})`}
+        stroke={`url(#wfGold-${uid})`}
+        strokeWidth="2.8"
+      />
+
+      {/* Carved gold-inlaid lotus & cloud relief */}
+      <path
+        d="M37 45C46 37 64 36 77 42"
+        stroke="#FEF3C7"
+        strokeOpacity="0.65"
+        strokeWidth="2.4"
         strokeLinecap="round"
       />
-      <circle cx="69" cy="35" r="7" fill="#F59E0B" stroke="#78350F" strokeWidth="2.5" />
-    </g>
-    <defs>
-      <radialGradient
-        id="woodGrad"
-        cx="0"
-        cy="0"
-        r="1"
-        gradientUnits="userSpaceOnUse"
-        gradientTransform="translate(54 46) rotate(45) scale(58)"
+      <path
+        d="M32 54C39 48 48 47 56 49"
+        stroke="#FDE68A"
+        strokeOpacity="0.4"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {/* Delicate gold lotus carving on cheek */}
+      <path
+        d="M42 79C46 74 52 74 56 79C52 82 46 82 42 79Z"
+        stroke="#FDE68A"
+        strokeOpacity="0.55"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M59 80C64 75 72 75 76 80C72 83 64 83 59 80Z"
+        stroke="#FDE68A"
+        strokeOpacity="0.5"
+        strokeWidth="1.5"
+      />
+
+      {/* Deep resonant acoustic mouth slit + carved eye */}
+      <path
+        d="M35 67C49 63 67 63 83 69"
+        stroke="#290F02"
+        strokeWidth="6.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M37 66.5C50 63.2 66 63.4 81 68.5"
+        stroke="#F59E0B"
+        strokeOpacity="0.38"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      <circle cx="85" cy="69" r="5.8" fill="#290F02" stroke="#F59E0B" strokeOpacity="0.6" strokeWidth="1.4" />
+
+      {/* Lacquered Rosewood Striker Mallet */}
+      <g
+        style={{
+          transformOrigin: '94px 24px',
+          transform: striking ? 'rotate(-26deg) translate(-6px, 9px)' : 'rotate(10deg)',
+          transition: 'transform 85ms cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
       >
-        <stop stopColor="#F59E0B" />
-        <stop offset="0.55" stopColor="#D97706" />
-        <stop offset="1" stopColor="#92400E" />
-      </radialGradient>
-    </defs>
-  </svg>
-);
+        <line
+          x1="108"
+          y1="14"
+          x2="72"
+          y2="34"
+          stroke={`url(#wfMallet-${uid})`}
+          strokeWidth="5.2"
+          strokeLinecap="round"
+        />
+        <circle cx="69" cy="35" r="7.5" fill={`url(#wfGold-${uid})`} stroke="#451A03" strokeWidth="2.2" />
+        <circle cx="67" cy="33" r="2.2" fill="#FFFBEB" opacity="0.75" />
+      </g>
+    </svg>
+  );
+};
 
 const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
   merit,
@@ -165,9 +219,13 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
   onOpenAccount,
   lang,
   compactCorner = true,
+  styleTheme = 'toybox',
+  elevateOnMobile = false,
+  inlineCard = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [manualStriking, setManualStriking] = useState(false);
+  const [rippleKey, setRippleKey] = useState(0);
   const [floaters, setFloaters] = useState<FloatingWord[]>([]);
   const [dockSide, setDockSide] = useState<'right' | 'left'>(() => {
     try {
@@ -177,6 +235,7 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
     }
   });
   const floaterIdRef = useRef(0);
+  const themeCls = getThemeClasses(styleTheme);
 
   useEffect(() => {
     try {
@@ -193,11 +252,13 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
   const justEarnedCoin = Date.now() - lastCoinPulse < 900;
   const convertibleCoins = Math.floor(unconvertedMerit / MERIT_PER_COIN);
   const progressToNextCoin = unconvertedMerit % MERIT_PER_COIN;
+  const progressPct = (progressToNextCoin / MERIT_PER_COIN) * 100;
 
   const knockFish = useCallback(() => {
     playWoodenFishSound();
     onAddMerit(1);
     setManualStriking(true);
+    setRippleKey((k) => k + 1);
     setTimeout(() => setManualStriking(false), 110);
 
     const phrases = lang === 'zh' ? MERIT_PHRASES_ZH : MERIT_PHRASES_EN;
@@ -217,67 +278,97 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
     playLevelWinSound();
   };
 
-  // Render pinned bottom-right / bottom-left corner dock directly on document.body
-  // so scroll/overflow ancestors NEVER cause vertical jitter or displacement.
+  const dockShellClasses =
+    styleTheme === 'matte'
+      ? 'bg-[#FAF8F4]/95 dark:bg-[#1E1C1A]/95 border border-[#D8C5A0]/70 dark:border-[#C59B38]/35 shadow-[0_12px_30px_rgba(28,30,33,0.16)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6)]'
+      : styleTheme === 'prism'
+      ? 'bg-white/85 dark:bg-[#13182B]/85 backdrop-blur-xl border border-amber-400/45 shadow-[0_12px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(245,158,11,0.18)]'
+      : 'bg-gradient-to-r from-[#FFFDF7] to-[#FEF7E6] dark:from-[#211812]/95 dark:to-[#16121C]/95 border border-amber-400/55 dark:border-amber-500/35 border-b-[3px] border-b-amber-500/60 dark:border-b-[#0A0806] shadow-[0_12px_30px_rgba(180,83,9,0.22)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.62)]';
+
+  const renderDockContent = (fullWidth = false) => (
+    <div
+      className={`relative flex items-center rounded-2xl p-1.5 pr-3 gap-2.5 transition-all ${dockShellClasses} ${
+        fullWidth ? 'w-full justify-between' : ''
+      }`}
+    >
+      {/* Floating merit & 24K gold coin bursts */}
+      <div className="pointer-events-none absolute -top-7 left-2 right-0 flex justify-center overflow-visible">
+        {floaters.slice(-2).map((f) => (
+          <span
+            key={f.id}
+            className="animate-merit-float absolute text-xs font-extrabold text-amber-600 dark:text-amber-300 whitespace-nowrap drop-shadow-sm"
+            style={{ transform: `translateX(${f.offsetX / 2}px)` }}
+          >
+            {f.text}
+          </span>
+        ))}
+        {justEarnedCoin && (
+          <span className="animate-merit-float absolute text-xs font-extrabold text-amber-500 dark:text-amber-300 whitespace-nowrap drop-shadow-sm flex items-center gap-1">
+            <GoldCoinIcon size={13} /> +1
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2.5 min-w-0">
+        <button
+          onClick={knockFish}
+          aria-label={t('woodenFishTitle', lang)}
+          className="relative flex items-center justify-center w-11 h-11 rounded-xl bg-gradient-to-br from-amber-100 to-amber-200/70 dark:from-amber-950/70 dark:to-amber-900/35 border border-amber-400/40 hover:brightness-105 active:scale-95 transition-all shrink-0"
+        >
+          {rippleKey > 0 && (
+            <span
+              key={rippleKey}
+              className="pointer-events-none absolute inset-0 rounded-xl border-2 border-amber-400/80 animate-zen-ripple"
+            />
+          )}
+          <WoodenFishSVG size={38} striking={striking} />
+        </button>
+
+        <button
+          onClick={() => setIsOpen(true)}
+          className="flex flex-col items-start text-left pr-1 min-h-[42px] justify-center group min-w-0"
+        >
+          <span className="text-[11px] font-semibold text-amber-800/80 dark:text-amber-200/75 flex items-center gap-1 whitespace-nowrap">
+            {!isSignedIn
+              ? t('guestMeritBadge', lang)
+              : effectiveAutoTap
+              ? isOnlineActive
+                ? t('bgAutoTapRunning', lang)
+                : t('bgAutoTapPaused', lang)
+              : t('woodenFishTitle', lang)}
+            <Maximize2 size={10} className="opacity-65 group-hover:opacity-100" />
+          </span>
+          <span className="text-sm font-mono font-extrabold tabular-nums text-amber-950 dark:text-amber-100 leading-tight flex items-center gap-1.5">
+            <span>{merit.toLocaleString()}</span>
+            {autoConvert && <GoldCoinIcon size={13} />}
+          </span>
+        </button>
+      </div>
+
+      {fullWidth && (
+        <button
+          onClick={knockFish}
+          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-400/30 active:scale-95 transition-all shrink-0"
+        >
+          +1
+        </button>
+      )}
+    </div>
+  );
+
   const cornerDock =
-    compactCorner && typeof document !== 'undefined'
+    compactCorner && !inlineCard && typeof document !== 'undefined'
       ? createPortal(
           <div
-            className={`fixed z-30 flex items-center ${
-              dockSide === 'left' ? 'left-4' : 'right-4'
-            }`}
+            className={`fixed z-30 flex items-center transition-all ${
+              dockSide === 'left' ? 'left-3.5 sm:left-4' : 'right-3.5 sm:right-4'
+            } ${elevateOnMobile ? 'bottom-[82px] md:bottom-4' : 'bottom-4'}`}
             style={{
-              bottom: 'max(16px, env(safe-area-inset-bottom))',
               transform: 'translate3d(0, 0, 0)',
               willChange: 'transform',
             }}
           >
-            <div className="relative flex items-center bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/15 rounded-2xl shadow-xl p-1.5 pr-2.5 gap-2">
-              <div className="pointer-events-none absolute -top-7 left-2 right-0 flex justify-center overflow-visible">
-                {floaters.slice(-2).map((f) => (
-                  <span
-                    key={f.id}
-                    className="animate-merit-float absolute text-xs font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap drop-shadow-sm"
-                    style={{ transform: `translateX(${f.offsetX / 2}px)` }}
-                  >
-                    {f.text}
-                  </span>
-                ))}
-                {justEarnedCoin && (
-                  <span className="animate-merit-float absolute text-xs font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap drop-shadow-sm">
-                    +1 {t('coins', lang)}
-                  </span>
-                )}
-              </div>
-
-              <button
-                onClick={knockFish}
-                aria-label={t('woodenFishTitle', lang)}
-                className="flex items-center justify-center w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 active:scale-95 transition-transform"
-              >
-                <WoodenFishSVG size={36} striking={striking} />
-              </button>
-
-              <button
-                onClick={() => setIsOpen(true)}
-                className="flex flex-col items-start text-left pr-1 min-h-[44px] justify-center group"
-              >
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1 whitespace-nowrap">
-                  {!isSignedIn
-                    ? t('guestMeritBadge', lang)
-                    : effectiveAutoTap
-                    ? isOnlineActive
-                      ? t('bgAutoTapRunning', lang)
-                      : t('bgAutoTapPaused', lang)
-                    : t('merit', lang)}
-                  <Maximize2 size={10} className="opacity-60 group-hover:opacity-100" />
-                </span>
-                <span className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100 leading-tight flex items-center gap-1">
-                  {merit.toLocaleString()}
-                  {autoConvert && <Coins size={11} className="text-amber-500" />}
-                </span>
-              </button>
-            </div>
+            {renderDockContent(false)}
           </div>,
           document.body
         )
@@ -285,51 +376,69 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
 
   return (
     <>
-      {cornerDock}
+      {inlineCard ? renderDockContent(true) : cornerDock}
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4"
           onClick={() => setIsOpen(false)}
         >
           <div
-            className="relative w-full max-w-sm bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col items-center gap-4"
+            className={`animate-modal-enter relative w-full max-w-sm rounded-3xl p-6 flex flex-col items-center gap-4 overflow-hidden ${themeCls.modal}`}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-full flex items-center justify-between">
+            {/* Warm Zen Spotlight Halo */}
+            <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-36 rounded-full bg-amber-500/20 blur-3xl" />
+
+            <div className="relative w-full flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                   {t('woodenFishTitle', lang)}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {t(getMeritRankKey(merit), lang)} · {t('meritTotal', lang)}
-                </p>
+                <div className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30">
+                  <Sparkles size={11} />
+                  {t(getMeritRankKey(merit), lang)}
+                </div>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
                 aria-label={t('close', lang)}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
-            <div className="flex flex-col items-center gap-1">
-              <div className="text-4xl font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400">
+            {/* Merit Counter & Gold Conversion Progress */}
+            <div className="w-full flex flex-col items-center gap-1.5">
+              <div className="text-4xl font-mono font-black tabular-nums bg-clip-text text-transparent bg-gradient-to-b from-amber-400 via-amber-500 to-amber-700 dark:from-amber-200 dark:via-amber-400 dark:to-amber-600">
                 {merit.toLocaleString()}
               </div>
-              <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                <Coins size={12} className="text-amber-500" />
+              <div className="flex items-center gap-1.5 text-xs font-mono font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                <GoldCoinIcon size={15} />
                 <span>
                   {progressToNextCoin} / {MERIT_PER_COIN} → +1 {t('coins', lang)}
                 </span>
               </div>
+              <div className="w-48 h-2 rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden mt-0.5">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 transition-all duration-200"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             </div>
 
-            <div className="relative flex items-center justify-center w-52 h-40">
+            {/* Sculpted Zen Wooden Fish Pedestal Stage */}
+            <div className="relative flex items-center justify-center w-56 h-44">
+              {rippleKey > 0 && (
+                <div
+                  key={`m-rip-${rippleKey}`}
+                  className="pointer-events-none absolute w-36 h-36 rounded-full border-2 border-amber-400/70 animate-zen-ripple"
+                />
+              )}
               <div
-                className={`pointer-events-none absolute w-36 h-36 rounded-full border-2 border-amber-400/50 transition-all duration-200 ${
-                  striking ? 'scale-125 opacity-80' : 'scale-95 opacity-0'
+                className={`pointer-events-none absolute w-40 h-40 rounded-full border border-amber-400/30 transition-all duration-200 ${
+                  striking ? 'scale-110 opacity-80' : 'scale-95 opacity-30'
                 }`}
               />
 
@@ -337,7 +446,7 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
                 {floaters.map((f) => (
                   <span
                     key={f.id}
-                    className="animate-merit-float absolute text-sm font-bold text-amber-600 dark:text-amber-300 whitespace-nowrap"
+                    className="animate-merit-float absolute text-sm font-extrabold text-amber-600 dark:text-amber-300 whitespace-nowrap drop-shadow"
                     style={{ left: `calc(50% + ${f.offsetX}px)`, transform: 'translateX(-50%)' }}
                   >
                     {f.text}
@@ -347,26 +456,25 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
 
               <button
                 onClick={knockFish}
-                className="w-36 h-36 rounded-full bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center hover:bg-amber-100/70 dark:hover:bg-amber-950/50 active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                className="relative w-36 h-36 rounded-full bg-gradient-to-b from-amber-100/90 to-amber-200/50 dark:from-amber-950/60 dark:to-[#1A120B] border-2 border-amber-400/45 shadow-[0_14px_34px_rgba(180,83,9,0.28),inset_0_2px_0_rgba(255,255,255,0.45)] flex items-center justify-center hover:brightness-105 active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
-                <WoodenFishSVG size={104} striking={striking} />
+                <WoodenFishSVG size={108} striking={striking} />
               </button>
             </div>
 
-            <p className="text-xs text-center text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-center text-slate-600 dark:text-slate-400 leading-relaxed">
               {isSignedIn ? t('bgAutoTapHint', lang) : t('guestWoodenFishNote', lang)}
             </p>
 
             <div className="w-full flex flex-col gap-2.5 pt-1">
-              {/* Row 1: Background Auto-Accumulate (Account-Only!) + Sound Mute */}
               {isSignedIn ? (
                 <div className="flex gap-2">
                   <button
                     onClick={onToggleAutoTap}
-                    className={`flex-1 min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                    className={`flex-1 min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
                       autoTap
-                        ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        ? 'gold-btn'
+                        : 'bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/[0.12]'
                     }`}
                   >
                     <Repeat size={16} />
@@ -374,7 +482,7 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
                   </button>
                   <button
                     onClick={onToggleBgSound}
-                    className="w-12 min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center transition-colors shrink-0"
+                    className={`w-12 min-h-[44px] rounded-xl flex items-center justify-center transition-all shrink-0 ${themeCls.iconBtn}`}
                     title={bgSound ? t('bgSoundOn', lang) : t('bgSoundOff', lang)}
                     aria-label={bgSound ? t('bgSoundOn', lang) : t('bgSoundOff', lang)}
                   >
@@ -387,70 +495,69 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
                     setIsOpen(false);
                     onOpenAccount();
                   }}
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 transition-opacity whitespace-nowrap"
+                  className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${themeCls.primaryBtn}`}
                 >
                   <Lock size={15} />
                   {t('guestAutoTapLocked', lang)}
                 </button>
               )}
 
-              {/* Row 2: Auto-Convert Merit -> Coins Toggle */}
               <button
                 onClick={onToggleAutoConvert}
-                className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
                   autoConvert
-                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-[3px] border-b-emerald-800 text-white active:border-b-0 active:translate-y-[2px]'
+                    : 'bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/[0.12]'
                 }`}
               >
                 <Sparkles size={16} />
                 {autoConvert ? t('autoConvertOn', lang) : t('autoConvertOff', lang)}
               </button>
 
-              {/* Row 3: One-Click Convert All Remaining Merit (when manual mode is selected) */}
               {!autoConvert && (
                 <button
                   onClick={handleConvertAll}
                   disabled={convertibleCoins <= 0}
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                  className="gold-btn w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-all whitespace-nowrap"
                 >
-                  <Coins size={16} />
+                  <GoldCoinIcon size={17} />
                   {convertibleCoins > 0
                     ? `${t('exchangeMerit', lang)} (+${convertibleCoins.toLocaleString()} ${t('coins', lang)})`
                     : t('meritNotEnough', lang)}
                 </button>
               )}
 
-              {/* Row 4: Stable Corner Dock Side Switcher (Bottom-Left vs Bottom-Right) */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {t('dockPositionLabel', lang)}
-                </span>
-                <div className="flex gap-1.5">
-                  <button
-                    onClick={() => setDockSide('left')}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors ${
-                      dockSide === 'left'
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <PanelLeft size={13} />
-                    {t('dockCornerLeft', lang)}
-                  </button>
-                  <button
-                    onClick={() => setDockSide('right')}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors ${
-                      dockSide === 'right'
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <PanelRight size={13} />
-                    {t('dockCornerRight', lang)}
-                  </button>
+              {!inlineCard && (
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-white/10">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {t('dockPositionLabel', lang)}
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => setDockSide('left')}
+                      className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors ${
+                        dockSide === 'left'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 dark:bg-white/[0.07] text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <PanelLeft size={13} />
+                      {t('dockCornerLeft', lang)}
+                    </button>
+                    <button
+                      onClick={() => setDockSide('right')}
+                      className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors ${
+                        dockSide === 'right'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 dark:bg-white/[0.07] text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <PanelRight size={13} />
+                      {t('dockCornerRight', lang)}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

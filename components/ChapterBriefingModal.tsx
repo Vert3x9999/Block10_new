@@ -1,13 +1,15 @@
 import React from 'react';
-import { LevelConfig, SpecialCellType } from '../types';
+import { LevelConfig, SpecialCellType, StyleThemeId } from '../types';
 import GridCell from './GridCell';
 import { Crown, Sparkles, ArrowRight, X, ArrowDown } from 'lucide-react';
+import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
 
 interface ChapterBriefingModalProps {
   level: LevelConfig | null;
   isOpen: boolean;
   lang: 'zh' | 'en';
+  styleTheme?: StyleThemeId;
   onStart: () => void;
 }
 
@@ -48,72 +50,77 @@ const ChapterBriefingModal: React.FC<ChapterBriefingModalProps> = ({
   level,
   isOpen,
   lang,
+  styleTheme = 'toybox',
   onStart,
 }) => {
   if (!isOpen || !level) return null;
 
   const samples = getBriefingSamples(level.gimmick);
   const noop = () => {};
+  const themeCls = getThemeClasses(styleTheme);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4"
       onClick={onStart}
     >
       <div
-        className="w-full max-w-md bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-5"
+        className={`animate-modal-enter w-full max-w-md rounded-3xl p-6 flex flex-col gap-5 ${themeCls.modal}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-400/30">
               {t('mechanicGuideTitle', lang)} · {t('level', lang)} {level.label}
             </div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white mt-1.5">
               {t(level.chapterId, lang)}
             </h2>
           </div>
           <button
             onClick={onStart}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all ${themeCls.iconBtn}`}
             aria-label={t('close', lang)}
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Uniform Visual Mechanic Preview Stage (consistent height & alignment across all chapters) */}
+        {/* Visual Special-Block Preview Stage (100% Square Theme-Unified Tiles + Micro-animations) */}
         {samples.length > 0 ? (
           <div
-            className={`w-full min-h-[112px] px-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-white/5 ${
+            className={`w-full min-h-[120px] px-4 py-4 rounded-2xl ${themeCls.subSurface} ${
               samples.length >= 4
                 ? 'grid grid-cols-4 gap-2 items-center'
-                : 'flex items-center justify-center gap-6'
+                : 'flex items-center justify-center gap-7'
             }`}
           >
             {samples.map((s, idx) => (
               <div key={idx} className="flex flex-col items-center gap-2 min-w-0">
-                <div className="w-11 h-11 shrink-0">
+                <div className="w-12 h-12 shrink-0">
                   <GridCell
                     color={s.color}
                     special={s.special}
                     hp={s.hp}
+                    styleTheme={styleTheme}
                     onClick={noop}
                     onMouseEnter={noop}
                   />
                 </div>
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 text-center leading-tight line-clamp-2">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 text-center leading-tight line-clamp-2">
                   {t(s.labelKey, lang)}
                 </span>
               </div>
             ))}
           </div>
         ) : level.gimmick === 'gravity' ? (
-          <div className="w-full min-h-[112px] px-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-white/5 flex flex-col items-center justify-center gap-2">
-            <div className="w-11 h-11 rounded-[6px] bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <ArrowDown size={22} />
+          <div
+            className={`w-full min-h-[120px] px-4 py-4 rounded-2xl flex flex-col items-center justify-center gap-2.5 ${themeCls.subSurface}`}
+          >
+            <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center text-emerald-500 dark:text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.22)]">
+              <ArrowDown size={24} className="animate-gravity-arrow" />
             </div>
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 text-center leading-tight">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 text-center leading-tight">
               {t('sample_gravity', lang)}
             </span>
           </div>
@@ -121,7 +128,7 @@ const ChapterBriefingModal: React.FC<ChapterBriefingModalProps> = ({
 
         {/* Rules & Practical Tip */}
         <div className="space-y-2.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-          <p className="font-semibold text-slate-900 dark:text-white">
+          <p className="font-bold text-slate-900 dark:text-white">
             {t(`${level.chapterId}_guide_main`, lang)}
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-400 flex items-start gap-2">
@@ -131,28 +138,28 @@ const ChapterBriefingModal: React.FC<ChapterBriefingModalProps> = ({
         </div>
 
         {/* Level Goals Summary */}
-        <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-100 dark:border-white/10 text-center font-mono tabular-nums">
+        <div className="grid grid-cols-3 gap-2 py-3.5 border-y border-slate-200/70 dark:border-white/10 text-center font-mono tabular-nums">
           <div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {t('moves', lang)}
             </div>
-            <div className="text-base font-bold text-indigo-600 dark:text-indigo-400">
+            <div className="text-lg font-extrabold text-sky-600 dark:text-sky-400">
               {level.maxMoves}
             </div>
           </div>
           <div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-center gap-0.5">
-              <Crown size={11} className="text-amber-500" /> 1
+              <Crown size={12} className="text-amber-500" /> 1
             </div>
-            <div className="text-base font-bold text-slate-900 dark:text-white">
+            <div className="text-lg font-extrabold text-slate-900 dark:text-white">
               {level.targetScore.toLocaleString()}
             </div>
           </div>
           <div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-center gap-0.5">
-              <Crown size={11} className="text-amber-500 fill-amber-500" /> 3
+              <Crown size={12} className="text-amber-500 fill-amber-500" /> 3
             </div>
-            <div className="text-base font-bold text-amber-600 dark:text-amber-400">
+            <div className="text-lg font-extrabold text-amber-500 dark:text-amber-400">
               {(level.targetScore * 2).toLocaleString()}
             </div>
           </div>
@@ -160,7 +167,7 @@ const ChapterBriefingModal: React.FC<ChapterBriefingModalProps> = ({
 
         <button
           onClick={onStart}
-          className="w-full min-h-[48px] rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+          className={`w-full min-h-[48px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all ${themeCls.primaryBtn}`}
         >
           {t('startChallenge', lang)}
           <ArrowRight size={16} />

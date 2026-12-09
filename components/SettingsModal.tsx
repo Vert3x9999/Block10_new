@@ -14,9 +14,12 @@ import {
   Languages,
   Check,
   ShieldCheck,
+  Palette,
+  ChevronRight,
 } from 'lucide-react';
-import { PlacementSettings, PlacementMode, MagneticSnapLevel } from '../types';
+import { PlacementSettings, PlacementMode, MagneticSnapLevel, StyleThemeId } from '../types';
 import { playVolumeTestSound } from '../utils/soundEffects';
+import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
 
 interface SettingsModalProps {
@@ -24,6 +27,8 @@ interface SettingsModalProps {
   onClose: () => void;
   lang: 'zh' | 'en';
   theme: 'dark' | 'light';
+  styleTheme?: StyleThemeId;
+  onOpenThemeWardrobe?: () => void;
   onToggleLang: () => void;
   onToggleTheme: () => void;
   volume: number;
@@ -42,6 +47,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   lang,
   theme,
+  styleTheme = 'toybox',
+  onOpenThemeWardrobe,
   onToggleLang,
   onToggleTheme,
   volume,
@@ -56,6 +63,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
+  const themeCls = getThemeClasses(styleTheme);
   const displayVolumePct = muted ? 0 : Math.round(volume * 100);
 
   const placementModes: { id: PlacementMode; titleKey: string; descKey: string }[] = [
@@ -90,7 +98,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[88vh] overflow-y-auto bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-5"
+        className={`animate-modal-enter w-full max-w-md max-h-[88vh] overflow-y-auto visible-scrollbar rounded-3xl p-5 sm:p-6 flex flex-col gap-5 ${themeCls.modal}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -383,27 +391,54 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </section>
 
-        {/* Section 3: Appearance & Language */}
-        <section className="grid grid-cols-2 gap-2.5">
-          <button
-            onClick={onToggleLang}
-            className="h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-2 transition-colors"
-          >
-            <Languages size={15} />
-            {lang === 'zh' ? '切換 English' : '切換繁體中文'}
-          </button>
-          <button
-            onClick={onToggleTheme}
-            className="h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-2 transition-colors"
-          >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            {theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
-          </button>
+        {/* Section 3: Theme Wardrobe Shortcut & Appearance */}
+        <section className="flex flex-col gap-2.5">
+          {onOpenThemeWardrobe && (
+            <button
+              onClick={() => {
+                onClose();
+                onOpenThemeWardrobe();
+              }}
+              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-500/15 via-indigo-500/15 to-amber-500/15 border border-sky-400/35 hover:border-sky-400/70 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Palette size={17} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                    {t('openThemeWardrobe', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {t('openThemeWardrobeDesc', lang)}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-slate-400 shrink-0" />
+            </button>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={onToggleLang}
+              className={`h-10 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${themeCls.iconBtn}`}
+            >
+              <Languages size={15} />
+              {lang === 'zh' ? '切換 English' : '切換繁體中文'}
+            </button>
+            <button
+              onClick={onToggleTheme}
+              className={`h-10 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${themeCls.iconBtn}`}
+            >
+              {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-500" />}
+              {theme === 'dark' ? t('themeLight', lang) : t('themeDark', lang)}
+            </button>
+          </div>
         </section>
 
         <button
           onClick={onClose}
-          className="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-semibold text-sm hover:opacity-90 transition-opacity"
+          className={`w-full min-h-[44px] py-2.5 rounded-xl font-extrabold text-sm transition-all ${themeCls.primaryBtn}`}
         >
           {t('done', lang)}
         </button>
