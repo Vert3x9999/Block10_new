@@ -64,6 +64,7 @@ import {
   migrateDeveloperAccountToZero,
   signInWithGoogle,
   signOutPlayer,
+  formatFirebaseAuthError,
   fetchPlayerProfile,
   createPlayerProfile,
   updatePlayerDisplay,
@@ -424,14 +425,7 @@ const App: React.FC = () => {
     }
   });
 
-  const [levelProgress, setLevelProgress] = useState<LevelProgress>(() => {
-    try {
-      const saved = localStorage.getItem('blockfit-level-progress');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [levelProgress, setLevelProgress] = useState<LevelProgress>({});
   const [levelResult, setLevelResult] = useState<{
     success: boolean;
     crowns: number;
@@ -439,33 +433,12 @@ const App: React.FC = () => {
     coinsEarned?: number;
     moveBonus?: number;
   } | null>(null);
-  const [claimedLevelRewards, setClaimedLevelRewards] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('blockfit-claimed-rewards');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [claimedLevelRewards, setClaimedLevelRewards] = useState<string[]>([]);
 
-  // --- Meta State (Inventory: New accounts start with 3 of EVERY item!) ---
-  const [inventory, setInventory] = useState<Inventory>(() => {
-    try {
-      const saved = localStorage.getItem('blockfit-inventory');
-      if (!saved) return { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
-      const parsed = JSON.parse(saved);
-      return {
-        hints: parsed.hints ?? DEFAULT_NEW_ACCOUNT_INVENTORY.hints,
-        undos: parsed.undos ?? DEFAULT_NEW_ACCOUNT_INVENTORY.undos,
-        refreshes: parsed.refreshes ?? DEFAULT_NEW_ACCOUNT_INVENTORY.refreshes,
-        rotators: parsed.rotators ?? DEFAULT_NEW_ACCOUNT_INVENTORY.rotators,
-        revives: parsed.revives ?? DEFAULT_NEW_ACCOUNT_INVENTORY.revives,
-        coins: parsed.coins ?? DEFAULT_NEW_ACCOUNT_INVENTORY.coins,
-      };
-    } catch {
-      return { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
-    }
-  });
+  // --- Meta State (Guest Mode & New Accounts ALWAYS start cleanly at exact new-player starter quantities) ---
+  const [inventory, setInventory] = useState<Inventory>(() => ({
+    ...DEFAULT_NEW_ACCOUNT_INVENTORY,
+  }));
 
   const [infiniteInventory, setInfiniteInventory] = useState<Inventory>({
     hints: 3,
@@ -476,14 +449,7 @@ const App: React.FC = () => {
     revives: 0,
   });
 
-  const [unlockedSouvenirs, setUnlockedSouvenirs] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('blockfit-souvenirs');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [unlockedSouvenirs, setUnlockedSouvenirs] = useState<string[]>([]);
 
   const [lastCheckIn, setLastCheckIn] = useState<string>(() => {
     return localStorage.getItem('blockfit-last-checkin') || '';
@@ -789,12 +755,24 @@ const App: React.FC = () => {
       setAuthReady(true);
 
       if (!user) {
+        // Guest Mode: always start cleanly with exact new-player starter resources (500 coins, 3 of each item)
+        const guestStarter = { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
         setPlayerProfile(null);
         setMyAvatarUrl(null);
         setFriendships([]);
         setIncomingFriendRequests([]);
         setOutgoingFriendRequests([]);
         setIsOnboardingProfile(false);
+        setInventory(guestStarter);
+        setLevelProgress({});
+        setUnlockedSouvenirs([]);
+        setClaimedLevelRewards([]);
+        setWoodenFishAutoTap(false);
+        localStorage.setItem('blockfit-inventory', JSON.stringify(guestStarter));
+        localStorage.setItem('blockfit-level-progress', '{}');
+        localStorage.setItem('blockfit-souvenirs', '[]');
+        localStorage.setItem('blockfit-claimed-rewards', '[]');
+        localStorage.setItem('blockfit-wf-autotap', 'false');
         cloudLoadedRef.current = false;
         return;
       }
@@ -1017,7 +995,8 @@ const App: React.FC = () => {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in failed');
+      const friendly = formatFirebaseAuthError(err, lang);
+      if (friendly) setAuthError(friendly);
     } finally {
       setAuthBusy(false);
     }
@@ -1058,7 +1037,10 @@ const App: React.FC = () => {
       setIsOnboardingProfile(false);
       setShowAccountModal(false);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Could not create profile');
+      setAuthError(
+        formatFirebaseAuthError(err, lang) ||
+          (lang === 'zh' ? '建立檔案失敗，請稍後再試。' : 'Could not create profile.')
+      );
     } finally {
       setAuthBusy(false);
     }
@@ -1084,7 +1066,10 @@ const App: React.FC = () => {
       setPlayerProfile({ ...playerProfile, ...updated });
       setShowAccountModal(false);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Could not update profile');
+      setAuthError(
+        formatFirebaseAuthError(err, lang) ||
+          (lang === 'zh' ? '更新檔案失敗，請稍後再試。' : 'Could not update profile.')
+      );
     } finally {
       setAuthBusy(false);
     }
@@ -1135,13 +1120,18 @@ const App: React.FC = () => {
     }, 1600);
   };
 
-  const updateGlobalInventory = useCallback((type: keyof Inventory, amount: number) => {
-    setInventory((prev) => {
-      const next = { ...prev, [type]: Math.max(0, prev[type] + amount) };
-      localStorage.setItem('blockfit-inventory', JSON.stringify(next));
-      return next;
-    });
-  }, []);
+  const updateGlobalInventory = useCallback(
+    (type: keyof Inventory, amount: number) => {
+      setInventory((prev) => {
+        const next = { ...prev, [type]: Math.max(0, prev[type] + amount) };
+        if (firebaseUser) {
+          localStorage.setItem('blockfit-inventory', JSON.stringify(next));
+        }
+        return next;
+      });
+    },
+    [firebaseUser]
+  );
 
   const updateClaimedRewards = (levelId: string) => {
     setClaimedLevelRewards((prev) => {
@@ -3876,7 +3866,10 @@ const App: React.FC = () => {
         lang={lang}
         authBusy={authBusy}
         authError={authError}
-        onClose={() => setShowAccountModal(false)}
+        onClose={() => {
+          setShowAccountModal(false);
+          setAuthError(null);
+        }}
         onGoogleSignIn={handleGoogleSignIn}
         onCreateProfile={handleCreateProfile}
         onUpdateProfile={handleUpdateProfile}

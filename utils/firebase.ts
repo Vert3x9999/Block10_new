@@ -154,6 +154,62 @@ export async function signOutPlayer(): Promise<void> {
   await signOut(auth);
 }
 
+export function formatFirebaseAuthError(error: unknown, lang: 'zh' | 'en'): string | null {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const msg = error instanceof Error ? error.message : String(error || '');
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return null;
+  }
+
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    return lang === 'zh'
+      ? `此網址（${host || '目前網域'}）尚未加入 Firebase 授權網域。請至 Firebase Console → Authentication → Settings → Authorized domains 新增此網域後再重新登入。`
+      : `This domain (${host || 'current host'}) is not yet in Firebase Authorized Domains. Add it under Firebase Console → Authentication → Settings → Authorized domains, then sign in again.`;
+  }
+
+  if (code === 'auth/popup-blocked' || msg.includes('auth/popup-blocked')) {
+    return lang === 'zh'
+      ? '瀏覽器封鎖了 Google 登入彈出視窗，請允許此網站開啟彈出視窗後再試一次。'
+      : 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
+  }
+
+  if (
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    code === 'auth/web-storage-unsupported'
+  ) {
+    return lang === 'zh'
+      ? '目前瀏覽器環境不支援 Google 登入（例如內建瀏覽器或封鎖 Cookie），請改用 Chrome 或 Safari 開啟網址。'
+      : 'Google sign-in is not supported in this browser environment. Please open the link in Chrome or Safari.';
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return lang === 'zh'
+      ? '網路連線不穩，無法連線至 Google 登入服務，請確認網路狀態後再試。'
+      : 'Network error while connecting to Google sign-in. Please check your connection and try again.';
+  }
+
+  if (code === 'auth/too-many-requests') {
+    return lang === 'zh'
+      ? '登入嘗試過於頻繁，請稍候一分鐘後再試。'
+      : 'Too many sign-in attempts. Please wait a moment and try again.';
+  }
+
+  if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+    return lang === 'zh'
+      ? '帳號權限驗證失敗，請重新登入後再試一次。'
+      : 'Account permission check failed. Please sign in again and retry.';
+  }
+
+  return lang === 'zh'
+    ? `登入失敗，請稍後再試${code ? `（${code}）` : ''}。`
+    : `Sign-in failed. Please try again${code ? ` (${code})` : ''}.`;
+}
+
 // --- Player Profile & Unique Player ID ---
 export async function fetchPlayerProfile(uid: string): Promise<PlayerProfile | null> {
   const path = `players/${uid}`;
