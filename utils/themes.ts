@@ -146,7 +146,7 @@ const MATTE_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
     'bg-[#FAF8F4] dark:bg-[#191B1F] border-2 border-[#DDD6C9] dark:border-[#2E323A] shadow-[0_18px_45px_rgba(28,30,33,0.10)] dark:shadow-[0_22px_50px_rgba(0,0,0,0.55)]',
   cellRadius: 'rounded-[5px]',
   emptyCell:
-    'bg-[#EFECE4] dark:bg-[#111316] border-[#DFD8CA] dark:border-[#262930] shadow-[inset_0_1.5px_3px_rgba(28,30,33,0.08)] dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.45)]',
+    'bg-[#EFECE4] dark:bg-[#111316] border-[#DFD8CA] dark:border-[#262930]',
   iconBtn:
     'bg-[#FFFFFF] dark:bg-[#1F2227] border border-[#DDD6C9] dark:border-[#30343D] text-[#2A2D32] dark:text-[#E8E4DC] hover:bg-[#F5F1E9] dark:hover:bg-[#272B31] active:translate-y-[1px] shadow-[0_2px_0_rgba(28,30,33,0.08)] dark:shadow-[0_2px_0_rgba(0,0,0,0.45)]',
   primaryBtn:
@@ -178,7 +178,7 @@ const PRISM_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
     'bg-white/95 dark:bg-[#0B1224]/95 md:backdrop-blur-xl border border-sky-200/90 dark:border-sky-300/20 shadow-[0_18px_50px_rgba(56,189,248,0.14)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65),0_0_40px_rgba(56,189,248,0.12),inset_0_1px_0_rgba(255,255,255,0.14)]',
   cellRadius: 'rounded-[6px]',
   emptyCell:
-    'bg-slate-100/85 dark:bg-[#070C19]/90 border-sky-200/60 dark:border-white/[0.07] shadow-[inset_0_1px_4px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.6)]',
+    'bg-slate-100/85 dark:bg-[#070C19]/90 border-sky-200/60 dark:border-white/[0.07]',
   iconBtn:
     'bg-white/90 dark:bg-white/[0.08] border border-sky-200/80 dark:border-white/[0.14] text-slate-800 dark:text-slate-100 hover:bg-sky-50 dark:hover:bg-white/[0.12] hover:border-sky-400/60 active:scale-95',
   primaryBtn:
@@ -210,7 +210,7 @@ const TOYBOX_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
     'bg-white dark:bg-[#11192C] border-2 border-slate-200 dark:border-white/[0.12] shadow-[0_18px_46px_rgba(15,23,42,0.14),0_6px_0_rgba(148,163,184,0.35)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65),0_6px_0_#070B14,inset_0_1px_0_rgba(255,255,255,0.12)]',
   cellRadius: 'rounded-[7px]',
   emptyCell:
-    'bg-slate-100 dark:bg-[#0A101E] border-slate-200/90 dark:border-white/[0.06] shadow-[inset_0_2px_4px_rgba(15,23,42,0.10)] dark:shadow-[inset_0_2.5px_5px_rgba(0,0,0,0.65)]',
+    'bg-slate-100 dark:bg-[#0A101E] border-slate-200/90 dark:border-white/[0.06]',
   iconBtn:
     'bg-white dark:bg-[#1B253B] border border-slate-200 dark:border-white/[0.12] border-b-[3px] border-b-slate-300 dark:border-b-[#0A101E] text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#23304C] active:border-b active:translate-y-[2px] shadow-sm',
   primaryBtn:

@@ -92,6 +92,46 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
   touch-action: none;
 }
 
+.board-contain {
+  contain: layout style;
+}
+
+.grid-cell-opt {
+  contain: layout style paint;
+}
+
+/* Lighter single-gradient mobile canvas (cuts 5-layer GPU pixel fill-rate on phones while keeping full grid on tablet/PC) */
+@media (max-width: 767px) {
+  html[data-style-theme='toybox'].dark .app-canvas {
+    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 65%);
+    background-size: 100% 100%;
+  }
+  html[data-style-theme='toybox']:not(.dark) .app-canvas {
+    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 65%);
+    background-size: 100% 100%;
+  }
+  html[data-style-theme='matte'].dark .app-canvas {
+    background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(197, 155, 56, 0.07), transparent 65%);
+    background-size: 100% 100%;
+  }
+  html[data-style-theme='matte']:not(.dark) .app-canvas {
+    background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(197, 155, 56, 0.08), transparent 65%);
+    background-size: 100% 100%;
+  }
+  html[data-style-theme='prism'].dark .app-canvas {
+    background-image:
+      radial-gradient(ellipse 75% 45% at 25% 10%, rgba(56, 189, 248, 0.16), transparent 62%),
+      radial-gradient(ellipse 70% 45% at 80% 18%, rgba(168, 85, 247, 0.16), transparent 60%);
+    background-size: 100% 100%, 100% 100%;
+  }
+  html[data-style-theme='prism']:not(.dark) .app-canvas {
+    background-image:
+      radial-gradient(ellipse 75% 45% at 25% 10%, rgba(56, 189, 248, 0.15), transparent 62%),
+      radial-gradient(ellipse 70% 45% at 80% 18%, rgba(168, 85, 247, 0.13), transparent 60%);
+    background-size: 100% 100%, 100% 100%;
+  }
+}
+
 /* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC */
 .board-grid-size {
   width: min(92vw, 46dvh, 368px);
@@ -147,11 +187,11 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
 
 @keyframes place {
   0% {
-    transform: scale(0.62);
-    opacity: 0.25;
+    transform: scale(0.76);
+    opacity: 0.45;
   }
-  65% {
-    transform: scale(1.09);
+  70% {
+    transform: scale(1.06);
     opacity: 1;
   }
   100% {
@@ -160,27 +200,26 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
   }
 }
 .animate-place {
-  animation: place 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: place 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* 100% GPU compositor-only clear animation (zero filter/drop-shadow stalls across 20 cells!) */
 @keyframes clear-anim {
   0% {
     transform: scale(1);
-    filter: brightness(1);
+    opacity: 1;
   }
   35% {
-    transform: scale(1.18);
-    filter: brightness(2.1) drop-shadow(0 0 10px rgba(251, 191, 36, 0.85));
-    z-index: 20;
+    transform: scale(1.12);
+    opacity: 1;
   }
   100% {
-    transform: scale(0);
+    transform: scale(0.12);
     opacity: 0;
-    filter: brightness(2.8);
   }
 }
 .animate-clear {
-  animation: clear-anim 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: clear-anim 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes merit-float {

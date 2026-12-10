@@ -8,7 +8,6 @@ import {
   LevelConfig,
   LevelProgress,
   Inventory,
-  Souvenir,
   PlayerProfile,
   LocalScoreRecord,
   OnlineMilestoneConfig,
@@ -42,6 +41,7 @@ import {
   canPlaceShape,
   placeShapeOnGrid,
   findClearedLines,
+  findAnticipatedClearedLines,
   resolveClearedLines,
   checkGameOver,
   findBestMove,
@@ -136,11 +136,7 @@ import {
   Package,
   Gift,
   Hourglass,
-  Box,
-  Compass,
   Gem,
-  Scroll,
-  Key,
   Infinity as InfinityIcon,
   X,
   HelpCircle,
@@ -199,17 +195,23 @@ type ViewState =
   | 'souvenirs';
 type GameMode = 'infinite' | 'level';
 
-const IconMap: Record<string, React.ElementType> = {
-  box: Box,
-  compass: Compass,
-  gem: Gem,
-  scroll: Scroll,
-  star: Star,
-  key: Key,
-  hourglass: Hourglass,
-  trophy: Trophy,
-  infinity: InfinityIcon,
-  crown: Crown,
+const useMediaQuery = (query: string): boolean => {
+  const [matches, setMatches] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia(query);
+    setMatches(mql.matches);
+    const handler = (e: MediaQueryListEvent) => setMatches(e.matches);
+    mql.addEventListener('change', handler);
+    return () => mql.removeEventListener('change', handler);
+  }, [query]);
+
+  return matches;
 };
 
 const DEFAULT_PLACEMENT_SETTINGS: PlacementSettings = {
@@ -905,8 +907,9 @@ const App: React.FC = () => {
   const onlineSyncBucket = Math.floor(onlineActiveSeconds / 300); // Sync online seconds every 5 min
 
   // --- Modals & Local Leaderboard ---
+  const isMdUp = useMediaQuery('(min-width: 768px)');
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [showCalendar, setShowCalendar] = useState(false);
-  const [selectedSouvenir, setSelectedSouvenir] = useState<Souvenir | null>(null);
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [dailyRewardItems, setDailyRewardItems] = useState<string[]>([]);
   const [showShop, setShowShop] = useState(false);
@@ -954,8 +957,8 @@ const App: React.FC = () => {
   const lastDragEndTimeRef = useRef<number>(0);
   const lastHoverPosRef = useRef<Position | null>(null);
   const lastCancelHoverRef = useRef<boolean>(false);
-  const dragRafRef = useRef<number | null>(null);
-  const pendingDragStyleRef = useRef<{ x: number; y: number; opacity: string } | null>(null);
+  const lastDragStyleRef = useRef<{ x: number; y: number; opacity: string } | null>(null);
+  const sessionSaveTimerRef = useRef<number | null>(null);
   const specialToastTimerRef = useRef<number | null>(null);
   const placedAnimTimerRef = useRef<number | null>(null);
   const clearAnimTimerRef = useRef<number | null>(null);
@@ -965,13 +968,13 @@ const App: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const cloudLoadedRef = useRef(false);
 
-  // Clean up any pending animation/toast timeouts & rAF handles on unmount
+  // Clean up any pending animation/toast/save timeouts on unmount
   useEffect(() => {
     return () => {
+      if (sessionSaveTimerRef.current !== null) window.clearTimeout(sessionSaveTimerRef.current);
       if (specialToastTimerRef.current !== null) window.clearTimeout(specialToastTimerRef.current);
       if (placedAnimTimerRef.current !== null) window.clearTimeout(placedAnimTimerRef.current);
       if (clearAnimTimerRef.current !== null) window.clearTimeout(clearAnimTimerRef.current);
-      if (dragRafRef.current !== null) window.cancelAnimationFrame(dragRafRef.current);
     };
   }, []);
 
@@ -1862,10 +1865,21 @@ const App: React.FC = () => {
       movesLeft,
       linesClearedTotal,
       infiniteInventory,
-      history: history.slice(-10),
+      history: history.slice(-3),
     };
     activeSessionRef.current = snapshot;
-    saveActiveGameSession(snapshot);
+
+    // Defer JSON.stringify + localStorage.setItem off the active placement frame (zero drop stutter!);
+    // pagehide / visibilitychange still flushes activeSessionRef.current immediately if user swipes away!
+    if (sessionSaveTimerRef.current !== null) {
+      window.clearTimeout(sessionSaveTimerRef.current);
+    }
+    sessionSaveTimerRef.current = window.setTimeout(() => {
+      sessionSaveTimerRef.current = null;
+      if (activeSessionRef.current) {
+        saveActiveGameSession(activeSessionRef.current);
+      }
+    }, 450);
   }, [
     view,
     isGameOver,
@@ -1892,6 +1906,10 @@ const App: React.FC = () => {
   // Flush active match, batched online timer & merit immediately when user swipes away or closes mobile browser tab
   useEffect(() => {
     const flushNow = () => {
+      if (sessionSaveTimerRef.current !== null) {
+        window.clearTimeout(sessionSaveTimerRef.current);
+        sessionSaveTimerRef.current = null;
+      }
       try {
         localStorage.setItem(
           'blockfit-online-active-seconds',
@@ -2058,10 +2076,11 @@ const App: React.FC = () => {
       placedAnimTimerRef.current = window.setTimeout(() => {
         placedAnimTimerRef.current = null;
         setPlacedAnimationCells([]);
-      }, 320);
+      }, 170);
 
       const { rowIndices, colIndices } = findClearedLines(newGrid);
       const nextShapes = availableShapes.filter((_, idx) => idx !== shapeIdx);
+      const activeChapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
 
       if (rowIndices.length > 0 || colIndices.length > 0) {
         const newCombo = comboCount + 1;
@@ -2101,20 +2120,24 @@ const App: React.FC = () => {
         setClearingLines({ rows: rowIndices, cols: colIndices });
         setAvailableShapes(nextShapes);
 
-        // Eagerly persist resolved post-clear state in case user swipes away during the 360ms clear animation
+        // Keep resolved post-clear state ready in memory (zero sync disk stall during drop; pagehide flushes immediately!)
         const willHitThreeCrowns =
           gameMode === 'level' &&
           currentLevel &&
           calculateCrowns(finalNewScore, currentLevel.targetScore) === 3;
+        const postClearShapes =
+          nextShapes.length === 0 && !willHitThreeCrowns
+            ? generateSmartShapes(finalNewScore, resolution.grid, activeChapterIdx)
+            : nextShapes;
         if (!willHitThreeCrowns) {
-          const resolvedSnapshot: SavedActiveSession = {
+          activeSessionRef.current = {
             version: 1,
             savedAt: Date.now(),
             gameMode,
             levelId: gameMode === 'level' ? currentLevel?.id ?? null : null,
             grid: resolution.grid,
             score: finalNewScore,
-            availableShapes: nextShapes,
+            availableShapes: postClearShapes,
             comboCount: newCombo,
             comboGrace: 2,
             streak: newStreak,
@@ -2126,10 +2149,8 @@ const App: React.FC = () => {
             movesLeft: finalRemainingMoves,
             linesClearedTotal: nextLinesTotal,
             infiniteInventory,
-            history: nextHistory.slice(-10),
+            history: nextHistory.slice(-3),
           };
-          activeSessionRef.current = resolvedSnapshot;
-          saveActiveGameSession(resolvedSnapshot);
         }
 
         if (clearAnimTimerRef.current !== null) {
@@ -2138,6 +2159,9 @@ const App: React.FC = () => {
         clearAnimTimerRef.current = window.setTimeout(() => {
           clearAnimTimerRef.current = null;
           setGrid(resolution.grid);
+          if (nextShapes.length === 0 && !willHitThreeCrowns) {
+            setAvailableShapes(postClearShapes);
+          }
 
           if (resolution.bombsTriggered > 0) {
             playBombSound();
@@ -2175,7 +2199,7 @@ const App: React.FC = () => {
               processLevelWin(3, finalNewScore, finalRemainingMoves);
             }
           }
-        }, 360);
+        }, 250);
       } else {
         if (comboGrace > 0) {
           setComboGrace(comboGrace - 1);
@@ -2184,15 +2208,21 @@ const App: React.FC = () => {
           setStreak(0);
         }
         playPlaceSound();
+        const willHitThreeCrowns =
+          gameMode === 'level' &&
+          currentLevel &&
+          calculateCrowns(scoreAfterPlacement, currentLevel.targetScore) === 3;
+        // Atomic 3rd-piece refill in the SAME render batch (zero empty-tray flicker & zero double full-App render!)
+        const finalNextShapes =
+          nextShapes.length === 0 && !willHitThreeCrowns
+            ? generateSmartShapes(scoreAfterPlacement, newGrid, activeChapterIdx)
+            : nextShapes;
         setScore(scoreAfterPlacement);
         setGrid(newGrid);
-        setAvailableShapes(nextShapes);
+        setAvailableShapes(finalNextShapes);
 
-        if (gameMode === 'level' && currentLevel) {
-          const crowns = calculateCrowns(scoreAfterPlacement, currentLevel.targetScore);
-          if (crowns === 3) {
-            processLevelWin(3, scoreAfterPlacement, nextMovesAfterPlace);
-          }
+        if (willHitThreeCrowns) {
+          processLevelWin(3, scoreAfterPlacement, nextMovesAfterPlace);
         }
       }
     },
@@ -2341,17 +2371,30 @@ const App: React.FC = () => {
     ]
   );
 
+  // Permanently stable refs for GridCell props so React.memo(GridCell) skips 95-98 unchanged cells on EVERY hover & placement!
+  const handleClickCellRef = useRef(handleClickCell);
+  handleClickCellRef.current = handleClickCell;
+  const handleMouseEnterCellRef = useRef(handleMouseEnterCell);
+  handleMouseEnterCellRef.current = handleMouseEnterCell;
+
+  const stableCellClick = useCallback((r: number, c: number) => {
+    handleClickCellRef.current(r, c);
+  }, []);
+
+  const stableCellMouseEnter = useCallback((r: number, c: number) => {
+    handleMouseEnterCellRef.current(r, c);
+  }, []);
+
   const scheduleFloatingStyle = useCallback((x: number, y: number, opacity: string) => {
-    pendingDragStyleRef.current = { x, y, opacity };
-    if (dragRafRef.current !== null) return;
-    dragRafRef.current = window.requestAnimationFrame(() => {
-      dragRafRef.current = null;
-      const pending = pendingDragStyleRef.current;
-      if (pending && floatingShapeRef.current) {
-        floatingShapeRef.current.style.transform = `translate3d(${pending.x}px, ${pending.y}px, 0)`;
-        floatingShapeRef.current.style.opacity = pending.opacity;
-      }
-    });
+    const rx = Math.round(x * 2) / 2;
+    const ry = Math.round(y * 2) / 2;
+    const prev = lastDragStyleRef.current;
+    if (prev && prev.x === rx && prev.y === ry && prev.opacity === opacity) return;
+    lastDragStyleRef.current = { x: rx, y: ry, opacity };
+    if (floatingShapeRef.current) {
+      floatingShapeRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+      floatingShapeRef.current.style.opacity = opacity;
+    }
   }, []);
 
   // --- Native High-Precision Drag & Drop (1:1 Grid Snap + Hysteresis + Pre-Lift Jitter Filter + Zero-Reflow Caching) ---
@@ -2671,11 +2714,7 @@ const App: React.FC = () => {
         setSelectedShapeIdx(null);
       }
 
-      if (dragRafRef.current !== null) {
-        window.cancelAnimationFrame(dragRafRef.current);
-        dragRafRef.current = null;
-      }
-      pendingDragStyleRef.current = null;
+      lastDragStyleRef.current = null;
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
       }
@@ -3023,72 +3062,74 @@ const App: React.FC = () => {
         <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-7 items-start">
           {/* Left Showcase Stage (7 cols): Airy Mobile Bar / Full Desktop Hero + Play Cards + Online Track */}
           <section className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4">
-            {/* Mobile Clean Compact Brand & Telemetry Bar (Zero Hero Bloat — Ceremonial Hero lives on Landing!) */}
-            <div className="md:hidden flex items-center justify-between gap-2 px-1">
-              <Block10Logo
-                paletteIndex={logoPaletteIndex}
-                onCyclePalette={handleCycleLogoPalette}
-                variant="compact"
-                styleTheme={styleTheme}
-              />
-              <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-700 dark:text-amber-300 font-extrabold">
-                  <Crown size={14} className="text-amber-500 fill-amber-500" />
-                  {totalCrowns}/300
-                </span>
-                <button
-                  onClick={() => setShowInventory(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-700 dark:text-sky-300 font-extrabold active:scale-95 transition-transform"
-                  aria-label={t('myInventory', lang)}
-                >
-                  <Backpack size={14} />
-                  {isDeveloper ? '∞' : totalToolsCount}
-                </button>
-              </div>
-            </div>
-
-            {/* Desktop & Tablet Full WOW Hero Brand Stage */}
-            <div
-              className={`hidden md:flex relative overflow-hidden rounded-3xl p-5 sm:p-6 flex-col gap-3.5 ${themeCls.card}`}
-            >
-              <Block10Logo
-                paletteIndex={logoPaletteIndex}
-                onCyclePalette={handleCycleLogoPalette}
-                variant="hero"
-                styleTheme={styleTheme}
-                hintText={t('logoRandomHint', lang)}
-              />
-
-              <p className="text-sm text-slate-600 dark:text-slate-300/90 text-left leading-relaxed">
-                {lang === 'zh'
-                  ? '10×10 幾何策略消除 · 10 大創意主線章節 · 可解鎖全域主題與全服競技'
-                  : '10×10 tactical block puzzle · 10 creative chapters · Unlockable themes & global ranks'}
-              </p>
-
-              {/* Refined Telemetry Ribbon */}
-              <div className="flex flex-wrap items-center justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs sm:text-sm">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] text-slate-700 dark:text-slate-200 font-bold">
-                  <Trophy size={15} className="text-sky-500" />
-                  {isDeveloper
-                    ? t('devExcludedRank', lang)
-                    : `${t('best', lang)} ${bestScoreDisplay.toLocaleString()}`}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 font-bold">
-                  <Crown size={15} className="text-amber-500 fill-amber-500" />
-                  {totalCrowns} / 300
-                </span>
-                {playerProfile && (
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
-                    {playerProfile.playerCode}
-                    {isDeveloper && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[10px] font-black">
-                        DEV
-                      </span>
-                    )}
+            {/* Mobile Clean Compact Brand & Telemetry Bar (Mounted ONLY on Mobile!) */}
+            {!isMdUp ? (
+              <div className="flex items-center justify-between gap-2 px-1">
+                <Block10Logo
+                  paletteIndex={logoPaletteIndex}
+                  onCyclePalette={handleCycleLogoPalette}
+                  variant="compact"
+                  styleTheme={styleTheme}
+                />
+                <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-700 dark:text-amber-300 font-extrabold">
+                    <Crown size={14} className="text-amber-500 fill-amber-500" />
+                    {totalCrowns}/300
                   </span>
-                )}
+                  <button
+                    onClick={() => setShowInventory(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-700 dark:text-sky-300 font-extrabold active:scale-95 transition-transform"
+                    aria-label={t('myInventory', lang)}
+                  >
+                    <Backpack size={14} />
+                    {isDeveloper ? '∞' : totalToolsCount}
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              /* Desktop & Tablet Full WOW Hero Brand Stage (Not mounted on phones!) */
+              <div
+                className={`flex relative overflow-hidden rounded-3xl p-5 sm:p-6 flex-col gap-3.5 ${themeCls.card}`}
+              >
+                <Block10Logo
+                  paletteIndex={logoPaletteIndex}
+                  onCyclePalette={handleCycleLogoPalette}
+                  variant="hero"
+                  styleTheme={styleTheme}
+                  hintText={t('logoRandomHint', lang)}
+                />
+
+                <p className="text-sm text-slate-600 dark:text-slate-300/90 text-left leading-relaxed">
+                  {lang === 'zh'
+                    ? '10×10 幾何策略消除 · 10 大創意主線章節 · 可解鎖全域主題與全服競技'
+                    : '10×10 tactical block puzzle · 10 creative chapters · Unlockable themes & global ranks'}
+                </p>
+
+                {/* Refined Telemetry Ribbon */}
+                <div className="flex flex-wrap items-center justify-start gap-2 pt-0.5 font-mono tabular-nums text-xs sm:text-sm">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.09] text-slate-700 dark:text-slate-200 font-bold">
+                    <Trophy size={15} className="text-sky-500" />
+                    {isDeveloper
+                      ? t('devExcludedRank', lang)
+                      : `${t('best', lang)} ${bestScoreDisplay.toLocaleString()}`}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-700 dark:text-amber-300 font-bold">
+                    <Crown size={15} className="text-amber-500 fill-amber-500" />
+                    {totalCrowns} / 300
+                  </span>
+                  {playerProfile && (
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-700 dark:text-sky-300 font-bold">
+                      {playerProfile.playerCode}
+                      {isDeveloper && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 text-[10px] font-black">
+                          DEV
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Grand Sculpted 3D Primary Play Mode Banners */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -3149,126 +3190,129 @@ const App: React.FC = () => {
               </button>
             </div>
 
-            {/* Mobile Clean 1-Row Online Rewards Capsule (Tap to open spacious 6-reward sheet — zero mobile clutter!) */}
-            <button
-              type="button"
-              onClick={() => setShowOnlineRewardsModal(true)}
-              className={`md:hidden w-full text-left p-3.5 rounded-2xl flex flex-col gap-2.5 active:scale-[0.99] transition-all ${themeCls.card}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
-                    <Timer size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
-                      {t('onlineReward', lang)}
+            {/* Mobile Clean 1-Row Online Rewards Capsule + Inline Wooden Fish (Unmounted on Desktop!) */}
+            {!isMdUp ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowOnlineRewardsModal(true)}
+                  className={`w-full text-left p-3.5 rounded-2xl flex flex-col gap-2.5 active:scale-[0.99] transition-transform ${themeCls.card}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
+                        <Timer size={20} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                          {t('onlineReward', lang)}
+                        </div>
+                        <div className="text-xs font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                          <span>{formattedOnlineTimer} / 120:00</span>
+                          <span className={isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'}>
+                            · {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-xs font-mono font-bold tabular-nums text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <span>{formattedOnlineTimer} / 120:00</span>
-                      <span className={isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'}>
-                        · {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+
+                    {readyOnlineCount > 0 ? (
+                      <span className="gold-btn px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center gap-1">
+                        <span>{t('claimableCount', lang)} ({readyOnlineCount})</span>
+                        <ChevronRight size={14} />
                       </span>
-                    </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-900/5 dark:bg-white/[0.06] whitespace-nowrap shrink-0">
+                        <span>{t('viewAllRewards', lang)}</span>
+                        <ChevronRight size={14} />
+                      </span>
+                    )}
                   </div>
-                </div>
 
-                {readyOnlineCount > 0 ? (
-                  <span className="gold-btn px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center gap-1">
-                    <span>{t('claimableCount', lang)} ({readyOnlineCount})</span>
-                    <ChevronRight size={14} />
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-900/5 dark:bg-white/[0.06] whitespace-nowrap shrink-0">
-                    <span>{t('viewAllRewards', lang)}</span>
-                    <ChevronRight size={14} />
-                  </span>
-                )}
-              </div>
+                  <div className="h-2 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full"
+                      style={{ width: `${onlineProgressPercent}%` }}
+                    />
+                  </div>
+                </button>
 
-              <div className="h-2 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
-                  style={{ width: `${onlineProgressPercent}%` }}
+                {/* Mobile Inline Luxury Wooden Fish Card (Zero Floating Overlap!) */}
+                <WoodenFishWidget
+                  merit={merit}
+                  unconvertedMerit={unconvertedMerit}
+                  autoTap={woodenFishAutoTap}
+                  autoConvert={woodenFishAutoConvert}
+                  bgSound={woodenFishBgSound}
+                  isOnlineActive={isOnlineActive}
+                  isSignedIn={Boolean(firebaseUser)}
+                  lastAutoPulse={lastAutoPulse}
+                  lastCoinPulse={lastCoinPulse}
+                  onToggleAutoTap={() => {
+                    if (!firebaseUser) {
+                      setShowAccountModal(true);
+                      return;
+                    }
+                    setWoodenFishAutoTap((v) => !v);
+                  }}
+                  onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
+                  onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
+                  onAddMerit={handleAddMerit}
+                  onConvertAllMerit={handleConvertAllMerit}
+                  onOpenAccount={() => setShowAccountModal(true)}
+                  lang={lang}
+                  styleTheme={styleTheme}
+                  inlineCard={true}
+                  compactCorner={false}
                 />
-              </div>
-            </button>
-
-            {/* Mobile Inline Luxury Wooden Fish Card (Zero Floating Overlap!) */}
-            <div className="md:hidden">
-              <WoodenFishWidget
-                merit={merit}
-                unconvertedMerit={unconvertedMerit}
-                autoTap={woodenFishAutoTap}
-                autoConvert={woodenFishAutoConvert}
-                bgSound={woodenFishBgSound}
-                isOnlineActive={isOnlineActive}
-                isSignedIn={Boolean(firebaseUser)}
-                lastAutoPulse={lastAutoPulse}
-                lastCoinPulse={lastCoinPulse}
-                onToggleAutoTap={() => {
-                  if (!firebaseUser) {
-                    setShowAccountModal(true);
-                    return;
-                  }
-                  setWoodenFishAutoTap((v) => !v);
-                }}
-                onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
-                onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
-                onAddMerit={handleAddMerit}
-                onConvertAllMerit={handleConvertAllMerit}
-                onOpenAccount={() => setShowAccountModal(true)}
-                lang={lang}
-                styleTheme={styleTheme}
-                inlineCard={true}
-                compactCorner={false}
-              />
-            </div>
-
-            {/* Desktop & Tablet Full 120-Minute Active Online Item Rewards Track */}
-            <div className={`hidden md:flex p-5 rounded-3xl flex-col gap-3.5 ${themeCls.card}`}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
-                    <Timer size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
-                      {t('onlineReward', lang)}
+              </>
+            ) : (
+              /* Desktop & Tablet Full 120-Minute Active Online Item Rewards Track (Unmounted on phones!) */
+              <div className={`flex p-5 rounded-3xl flex-col gap-3.5 ${themeCls.card}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center shrink-0">
+                      <Timer size={20} />
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {t('onlineHint', lang)}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                        {t('onlineReward', lang)}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {t('onlineHint', lang)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right font-mono tabular-nums shrink-0">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      {formattedOnlineTimer} / 120:00
+                    </div>
+                    <div
+                      className={`text-xs font-bold ${
+                        isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
+                    </div>
                   </div>
                 </div>
 
-                <div className="text-right font-mono tabular-nums shrink-0">
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    {formattedOnlineTimer} / 120:00
-                  </div>
+                <div className="h-2.5 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
                   <div
-                    className={`text-xs font-bold ${
-                      isOnlineActive ? 'text-emerald-500 dark:text-emerald-400' : 'text-slate-400'
-                    }`}
-                  >
-                    {isOnlineActive ? t('onlineTracking', lang) : t('onlinePaused', lang)}
-                  </div>
+                    className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full"
+                    style={{ width: `${onlineProgressPercent}%` }}
+                  />
                 </div>
-              </div>
 
-              <div className="h-2.5 bg-slate-200/80 dark:bg-white/[0.08] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full transition-all duration-500"
-                  style={{ width: `${onlineProgressPercent}%` }}
-                />
+                {renderOnlineMilestoneGrid()}
               </div>
-
-              {renderOnlineMilestoneGrid()}
-            </div>
+            )}
           </section>
 
-          {/* Right Command Hub (5 cols on Desktop/Tablet; clean resource + portals; hidden duplicate portals on mobile where bottom dock lives) */}
-          <aside className="hidden md:flex lg:col-span-5 flex-col gap-4">
+          {/* Right Command Hub (Mounted ONLY on Tablet/Desktop — eliminates duplicate WoodenFish & 60+ hidden DOM nodes on phones!) */}
+          {isMdUp && (
+            <aside className="flex lg:col-span-5 flex-col gap-4">
             {/* Backpack Summary Card */}
             <button
               onClick={() => setShowInventory(true)}
@@ -3432,83 +3476,86 @@ const App: React.FC = () => {
               compactCorner={false}
             />
           </aside>
+          )}
         </main>
 
-        <footer className="hidden md:flex pt-5 text-xs text-slate-500 dark:text-slate-500 items-center justify-between">
-          <div className="flex items-center gap-4">
-            <span className="font-semibold">Block10 · XiaoMin</span>
+        {isMdUp ? (
+          <footer className="flex pt-5 text-xs text-slate-500 dark:text-slate-500 items-center justify-between">
+            <div className="flex items-center gap-4">
+              <span className="font-semibold">Block10 · XiaoMin</span>
+              <button
+                type="button"
+                onClick={handleOpenChangelogManually}
+                className="inline-flex items-center gap-1 hover:text-amber-500 dark:hover:text-amber-400 font-semibold transition-colors"
+              >
+                <ScrollText size={13} />
+                <span>{t('changelogBtn', lang)} {LATEST_CHANGELOG_VERSION}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('landing')}
+                className="hover:text-sky-500 dark:hover:text-sky-400 font-semibold transition-colors"
+              >
+                {t('backToLanding', lang)}
+              </button>
+            </div>
+            <span className="font-mono">10 Chapters · 100 Levels</span>
+          </footer>
+        ) : (
+          /* Mobile Exclusive Flagship Bottom 5-Icon Navigation Dock */
+          <nav
+            className={`fixed bottom-0 inset-x-0 z-40 px-2 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 ${themeCls.dockBar}`}
+          >
             <button
-              type="button"
-              onClick={handleOpenChangelogManually}
-              className="inline-flex items-center gap-1 hover:text-amber-500 dark:hover:text-amber-400 font-semibold transition-colors"
+              onClick={() => openShopOrWardrobe('themes')}
+              className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
             >
-              <ScrollText size={13} />
-              <span>{t('changelogBtn', lang)} {LATEST_CHANGELOG_VERSION}</span>
+              <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+              <ShoppingBag size={22} className="text-amber-500" />
+              <span className="text-xs font-bold truncate">{t('shop', lang)}</span>
             </button>
+
             <button
-              type="button"
-              onClick={() => setView('landing')}
-              className="hover:text-sky-500 dark:hover:text-sky-400 font-semibold transition-colors"
+              onClick={() => setView('souvenirs')}
+              className="flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
             >
-              {t('backToLanding', lang)}
+              <Gem size={22} className="text-violet-500 dark:text-violet-400" />
+              <span className="text-xs font-bold truncate">{t('souvenirs', lang)}</span>
             </button>
-          </div>
-          <span className="font-mono">10 Chapters · 100 Levels</span>
-        </footer>
 
-        {/* Mobile Exclusive Flagship Bottom 5-Icon Navigation Dock */}
-        <nav
-          className={`md:hidden fixed bottom-0 inset-x-0 z-40 px-2 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 ${themeCls.dockBar}`}
-        >
-          <button
-            onClick={() => openShopOrWardrobe('themes')}
-            className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
-          >
-            <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
-            <ShoppingBag size={22} className="text-amber-500" />
-            <span className="text-xs font-bold truncate">{t('shop', lang)}</span>
-          </button>
+            <button
+              onClick={() => setView('leaderboard')}
+              className="flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            >
+              <Trophy size={22} className="text-sky-500" />
+              <span className="text-xs font-bold truncate">{t('records', lang)}</span>
+            </button>
 
-          <button
-            onClick={() => setView('souvenirs')}
-            className="flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
-          >
-            <Gem size={22} className="text-violet-500 dark:text-violet-400" />
-            <span className="text-xs font-bold truncate">{t('souvenirs', lang)}</span>
-          </button>
+            <button
+              onClick={() => setView('friends')}
+              className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            >
+              {incomingFriendRequests.length > 0 && (
+                <span className="absolute top-0.5 right-2.5 min-w-[18px] h-5 px-1 rounded-full bg-sky-500 text-white text-[10px] font-mono font-black flex items-center justify-center">
+                  {incomingFriendRequests.length}
+                </span>
+              )}
+              <Users size={22} className="text-emerald-500" />
+              <span className="text-xs font-bold truncate">{t('friends', lang)}</span>
+            </button>
 
-          <button
-            onClick={() => setView('leaderboard')}
-            className="flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
-          >
-            <Trophy size={22} className="text-sky-500" />
-            <span className="text-xs font-bold truncate">{t('records', lang)}</span>
-          </button>
-
-          <button
-            onClick={() => setView('friends')}
-            className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
-          >
-            {incomingFriendRequests.length > 0 && (
-              <span className="absolute top-0.5 right-2.5 min-w-[18px] h-5 px-1 rounded-full bg-sky-500 text-white text-[10px] font-mono font-black flex items-center justify-center">
-                {incomingFriendRequests.length}
-              </span>
-            )}
-            <Users size={22} className="text-emerald-500" />
-            <span className="text-xs font-bold truncate">{t('friends', lang)}</span>
-          </button>
-
-          <button
-            onClick={() => setShowCalendar(true)}
-            className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
-          >
-            {!isCheckedIn && (
-              <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]" />
-            )}
-            <Calendar size={22} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
-            <span className="text-xs font-bold truncate">{t('dailyCheckIn', lang)}</span>
-          </button>
-        </nav>
+            <button
+              onClick={() => setShowCalendar(true)}
+              className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            >
+              {!isCheckedIn && (
+                <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]" />
+              )}
+              <Calendar size={22} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
+              <span className="text-xs font-bold truncate">{t('dailyCheckIn', lang)}</span>
+            </button>
+          </nav>
+        )}
 
         {/* Mobile Spacious Online Rewards Sheet Modal */}
         {showOnlineRewardsModal && (
@@ -4149,8 +4196,8 @@ const App: React.FC = () => {
       });
 
       if (isValid && placementSettings.showClearPreview) {
-        const simGrid = placeShapeOnGrid(grid, shape.matrix, activePreviewPos, shape.color);
-        const simClears = findClearedLines(simGrid);
+        // Zero-allocation anticipated clear check (avoids cloning 100 grid cells per hover frame!)
+        const simClears = findAnticipatedClearedLines(grid, shape.matrix, activePreviewPos);
         anticipatedClearRows = simClears.rowIndices;
         anticipatedClearCols = simClears.colIndices;
       }
@@ -4201,24 +4248,26 @@ const App: React.FC = () => {
         >
           {/* Left Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="hidden lg:block mr-1.5">
-              <Block10Logo
-                paletteIndex={logoPaletteIndex}
-                onCyclePalette={handleCycleLogoPalette}
-                variant="compact"
-                styleTheme={styleTheme}
-              />
-            </div>
+            {isDesktop && (
+              <div className="mr-1.5">
+                <Block10Logo
+                  paletteIndex={logoPaletteIndex}
+                  onCyclePalette={handleCycleLogoPalette}
+                  variant="compact"
+                  styleTheme={styleTheme}
+                />
+              </div>
+            )}
             <button
               onClick={() => setShowResetConfirm(true)}
-              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
               aria-label={t('quitGame', lang)}
             >
               <Home size={19} />
             </button>
             <button
               onClick={() => setShowSettingsModal(true)}
-              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-all ${themeCls.iconBtn}`}
+              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
               title={t('settingsTitle', lang)}
               aria-label={t('settingsTitle', lang)}
             >
@@ -4230,7 +4279,7 @@ const App: React.FC = () => {
                   setBriefingLevel(currentLevel);
                   setShowBriefingModal(true);
                 }}
-                className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-all ${themeCls.iconBtn}`}
+                className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-transform ${themeCls.iconBtn}`}
                 title={t('mechanicGuideTitle', lang)}
                 aria-label={t('mechanicGuideTitle', lang)}
               >
@@ -4238,80 +4287,89 @@ const App: React.FC = () => {
               </button>
             )}
             {/* Desktop Chapter / Mode Pill */}
-            <div className="hidden lg:inline-flex items-center gap-1.5 ml-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-700 dark:text-sky-300 text-xs font-extrabold">
-              <Sparkles size={13} className="text-amber-500" />
-              {isLevelMode
-                ? `${t(currentLevel.chapterId, lang)} · ${t('level', lang)} ${currentLevel.label}`
-                : t('infiniteMode', lang)}
-            </div>
+            {isDesktop && (
+              <div className="inline-flex items-center gap-1.5 ml-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-700 dark:text-sky-300 text-xs font-extrabold">
+                <Sparkles size={13} className="text-amber-500" />
+                {isLevelMode
+                  ? `${t(currentLevel.chapterId, lang)} · ${t('level', lang)} ${currentLevel.label}`
+                  : t('infiniteMode', lang)}
+              </div>
+            )}
           </div>
 
           {/* Mobile/Tablet Center Score Display */}
-          <div className="lg:hidden flex flex-col items-center min-w-[96px]">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {isLevelMode
-                ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${currentLevel.label}`
-                : t('score', lang)}
-            </span>
-            <div className="flex items-center gap-1">
-              <span className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
-                {score.toLocaleString()}
+          {!isDesktop && (
+            <div className="flex flex-col items-center min-w-[96px]">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                {isLevelMode
+                  ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${currentLevel.label}`
+                  : t('score', lang)}
               </span>
-              {comboCount > 1 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-xs font-mono font-black">
-                  ×{comboCount}
+              <div className="flex items-center gap-1">
+                <span className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
+                  {score.toLocaleString()}
                 </span>
-              )}
+                {comboCount > 1 && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-xs font-mono font-black">
+                    ×{comboCount}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Right Controls: Mobile Moves/Best + Theme Switcher | Desktop Gold Coins + Theme Switcher */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Desktop Gold Coins & Theme Switcher */}
-            <button
-              onClick={() => openShopOrWardrobe('items')}
-              className="hidden lg:flex gold-pill h-11 px-3.5 rounded-xl items-center gap-1.5 font-mono text-sm font-extrabold"
-            >
-              <GoldCoinIcon size={18} />
-              <span>{formatItemDisplay(inventory.coins)}</span>
-            </button>
-            <div className="hidden lg:block">{renderThemeSwitcherPill(false)}</div>
-            <div className="lg:hidden">{renderThemeSwitcherPill(true)}</div>
-
-            {/* Mobile/Tablet Moves or Best Pill */}
-            <div
-              className={`lg:hidden flex flex-col items-end px-3 py-1.5 rounded-xl min-w-[74px] ${themeCls.subSurface}`}
-            >
-              {isLevelMode ? (
-                <>
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {t('moves', lang)}
-                  </span>
-                  <span
-                    className={`text-lg font-mono font-black tabular-nums leading-tight ${
-                      movesLeft <= 4 ? 'text-rose-500 animate-pulse' : 'text-sky-600 dark:text-sky-400'
-                    }`}
-                  >
-                    {movesLeft}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
-                    <Crown size={11} className="fill-amber-500" /> {t('best', lang)}
-                  </span>
-                  <span className="text-base font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
-                    {currentBestScore.toLocaleString()}
-                  </span>
-                </>
-              )}
-            </div>
+            {isDesktop ? (
+              <>
+                <button
+                  onClick={() => openShopOrWardrobe('items')}
+                  className="gold-pill h-11 px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-sm font-extrabold"
+                >
+                  <GoldCoinIcon size={18} />
+                  <span>{formatItemDisplay(inventory.coins)}</span>
+                </button>
+                {renderThemeSwitcherPill(false)}
+              </>
+            ) : (
+              <>
+                {renderThemeSwitcherPill(true)}
+                {/* Mobile/Tablet Moves or Best Pill */}
+                <div
+                  className={`flex flex-col items-end px-3 py-1.5 rounded-xl min-w-[74px] ${themeCls.subSurface}`}
+                >
+                  {isLevelMode ? (
+                    <>
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        {t('moves', lang)}
+                      </span>
+                      <span
+                        className={`text-lg font-mono font-black tabular-nums leading-tight ${
+                          movesLeft <= 4 ? 'text-rose-500 animate-pulse' : 'text-sky-600 dark:text-sky-400'
+                        }`}
+                      >
+                        {movesLeft}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                        <Crown size={11} className="fill-amber-500" /> {t('best', lang)}
+                      </span>
+                      <span className="text-base font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
+                        {currentBestScore.toLocaleString()}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </header>
 
         {/* Mobile/Tablet Compact Level 3-Crown Progress Strip */}
-        {isLevelMode && (
-          <div className="lg:hidden w-full max-w-md mx-auto px-1 space-y-1.5">
+        {!isDesktop && isLevelMode && (
+          <div className="w-full max-w-md mx-auto px-1 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="truncate font-semibold text-sky-600 dark:text-sky-300">
                 {t(currentLevel.chapterId + '_rule', lang)}
@@ -4332,7 +4390,7 @@ const App: React.FC = () => {
             </div>
             <div className="relative h-2.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-300"
+                className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full"
                 style={{ width: `${progressPercent}%` }}
               />
               {[0.5, 0.75].map((marker, i) => (
@@ -4348,8 +4406,9 @@ const App: React.FC = () => {
 
         {/* Main Responsive 3-Column Arcade Workspace (Single Grid + Single Tray for 100% Exact Drag Refs!) */}
         <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-2.5 lg:gap-6 items-center">
-          {/* LEFT TELEMETRY COLUMN (Desktop ≥ 1024px) */}
-          <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3.5 self-center">
+          {/* LEFT TELEMETRY COLUMN (Mounted ONLY on Desktop ≥ 1024px — saves ~150 hidden DOM nodes on mobile!) */}
+          {isDesktop && (
+            <aside className="flex lg:col-span-3 flex-col gap-3.5 self-center">
             {/* Score & Combo Card */}
             <div className={`p-5 rounded-3xl flex flex-col gap-2.5 ${themeCls.card}`}>
               <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -4545,6 +4604,7 @@ const App: React.FC = () => {
               </div>
             )}
           </aside>
+          )}
 
           {/* CENTER PRIMARY STAGE: 100% CRISP SQUARE 10×10 BOARD */}
           <main className="lg:col-span-6 flex flex-col items-center justify-center">
@@ -4602,12 +4662,12 @@ const App: React.FC = () => {
 
             {/* 10x10 SQUARE BOARD CHASSIS */}
             <div
-              className={`relative p-2.5 sm:p-3.5 rounded-3xl touch-none transition-all ${themeCls.boardFrame}`}
+              className={`relative p-2.5 sm:p-3.5 rounded-3xl touch-none ${themeCls.boardFrame}`}
               onClick={(e) => e.stopPropagation()}
             >
               <div
                 ref={gridRef}
-                className="board-grid-size grid gap-[3px] sm:gap-[4.5px]"
+                className="board-grid-size board-contain grid gap-[3px] sm:gap-[4.5px]"
                 style={{
                   gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
                   gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
@@ -4658,29 +4718,24 @@ const App: React.FC = () => {
                     }
 
                     return (
-                      <div
+                      <GridCell
                         key={cellKey}
-                        className={`relative w-full h-full min-w-0 min-h-0 ${
-                          isClearing ? 'animate-clear z-10' : ''
-                        }`}
-                      >
-                        <GridCell
-                          row={r}
-                          col={c}
-                          color={displayColor}
-                          special={cell.special}
-                          hp={cell.hp}
-                          isGhost={isGhost}
-                          isPending={isPendingCell}
-                          isHint={isHint}
-                          isPlacement={isPlacement}
-                          isValid={isValid}
-                          willClear={willClear}
-                          styleTheme={styleTheme}
-                          onCellClick={handleClickCell}
-                          onCellMouseEnter={handleMouseEnterCell}
-                        />
-                      </div>
+                        row={r}
+                        col={c}
+                        color={displayColor}
+                        special={cell.special}
+                        hp={cell.hp}
+                        isGhost={isGhost}
+                        isPending={isPendingCell}
+                        isHint={isHint}
+                        isPlacement={isPlacement}
+                        isClearing={isClearing}
+                        isValid={isValid}
+                        willClear={willClear}
+                        styleTheme={styleTheme}
+                        onCellClick={stableCellClick}
+                        onCellMouseEnter={stableCellMouseEnter}
+                      />
                     );
                   })
                 )}
@@ -4905,13 +4960,15 @@ const App: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             {/* Shape Tray (Order-2 on Mobile below tools, Order-1 on Desktop at top of right sidebar) */}
-            <div className={`order-2 lg:order-1 rounded-3xl p-1 lg:p-3 ${themeCls.card}`}>
-              <div className="hidden lg:flex items-center justify-between px-2 pb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
-                <span>{lang === 'zh' ? '方塊托盤' : 'Piece Tray'}</span>
-                <span className="text-[10px] font-semibold text-slate-400">
-                  {lang === 'zh' ? '拖曳或點擊放置' : 'Drag or tap'}
-                </span>
-              </div>
+            <div className={`order-2 lg:order-1 rounded-2xl lg:rounded-3xl p-0.5 lg:p-3 ${isDesktop ? themeCls.card : ''}`}>
+              {isDesktop && (
+                <div className="flex items-center justify-between px-2 pb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  <span>{lang === 'zh' ? '方塊托盤' : 'Piece Tray'}</span>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {lang === 'zh' ? '拖曳或點擊放置' : 'Drag or tap'}
+                  </span>
+                </div>
+              )}
               <ShapeTray
                 shapes={availableShapes}
                 selectedIndex={selectedShapeIdx}
@@ -4927,17 +4984,19 @@ const App: React.FC = () => {
               />
             </div>
 
-            {/* 4 Tactical Power-Up Tools (Row on Mobile, Chunky 2x2 Arcade Grid on Desktop) */}
-            <div className={`order-1 lg:order-2 p-2 lg:p-4 rounded-2xl lg:rounded-3xl ${themeCls.card}`}>
-              <div className="hidden lg:flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
-                <span>{lang === 'zh' ? '戰術道具' : 'Power-Ups'}</span>
-                <button
-                  onClick={() => openShopOrWardrobe('items')}
-                  className="text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:underline"
-                >
-                  +{t('shop', lang)}
-                </button>
-              </div>
+            {/* 4 Tactical Power-Up Tools (Clean borderless strip on Mobile, Chunky 2x2 Card on Desktop) */}
+            <div className={`order-1 lg:order-2 lg:p-4 lg:rounded-3xl ${isDesktop ? themeCls.card : ''}`}>
+              {isDesktop && (
+                <div className="flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  <span>{lang === 'zh' ? '戰術道具' : 'Power-Ups'}</span>
+                  <button
+                    onClick={() => openShopOrWardrobe('items')}
+                    className="text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:underline"
+                  >
+                    +{t('shop', lang)}
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-4 lg:grid-cols-2 gap-2 lg:gap-2.5">
                 {/* Undo */}
                 <button
@@ -5027,40 +5086,42 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            {/* Desktop Inline Luxury Carved Rosewood Wooden Fish Mini Dock */}
-            <div className="hidden lg:block order-3">
-              <WoodenFishWidget
-                merit={merit}
-                unconvertedMerit={unconvertedMerit}
-                autoTap={woodenFishAutoTap}
-                autoConvert={woodenFishAutoConvert}
-                bgSound={woodenFishBgSound}
-                isOnlineActive={isOnlineActive}
-                isSignedIn={Boolean(firebaseUser)}
-                lastAutoPulse={lastAutoPulse}
-                lastCoinPulse={lastCoinPulse}
-                onToggleAutoTap={() => {
-                  if (!firebaseUser) {
-                    setShowAccountModal(true);
-                    return;
-                  }
-                  setWoodenFishAutoTap((v) => !v);
-                }}
-                onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
-                onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
-                onAddMerit={handleAddMerit}
-                onConvertAllMerit={handleConvertAllMerit}
-                onOpenAccount={() => setShowAccountModal(true)}
-                lang={lang}
-                styleTheme={styleTheme}
-                inlineCard={true}
-                compactCorner={false}
-              />
-            </div>
+            {/* Desktop Inline Luxury Carved Rosewood Wooden Fish Mini Dock (Mounted ONLY on Desktop!) */}
+            {isDesktop && (
+              <div className="order-3">
+                <WoodenFishWidget
+                  merit={merit}
+                  unconvertedMerit={unconvertedMerit}
+                  autoTap={woodenFishAutoTap}
+                  autoConvert={woodenFishAutoConvert}
+                  bgSound={woodenFishBgSound}
+                  isOnlineActive={isOnlineActive}
+                  isSignedIn={Boolean(firebaseUser)}
+                  lastAutoPulse={lastAutoPulse}
+                  lastCoinPulse={lastCoinPulse}
+                  onToggleAutoTap={() => {
+                    if (!firebaseUser) {
+                      setShowAccountModal(true);
+                      return;
+                    }
+                    setWoodenFishAutoTap((v) => !v);
+                  }}
+                  onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
+                  onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
+                  onAddMerit={handleAddMerit}
+                  onConvertAllMerit={handleConvertAllMerit}
+                  onOpenAccount={() => setShowAccountModal(true)}
+                  lang={lang}
+                  styleTheme={styleTheme}
+                  inlineCard={true}
+                  compactCorner={false}
+                />
+              </div>
+            )}
           </aside>
         </div>
 
-        {/* Floating Dragged Shape (100% Unified Square Theme Material!) */}
+        {/* Floating Dragged Shape (Zero drop-shadow filter blur -> silky 60-120fps drag on mobile!) */}
         <div
           ref={floatingShapeRef}
           style={{
@@ -5068,6 +5129,7 @@ const App: React.FC = () => {
             left: 0,
             top: 0,
             transform: 'translate3d(0,0,0)',
+            willChange: isDragging ? 'transform' : 'auto',
             pointerEvents: 'none',
             zIndex: 50,
             opacity: 0,
@@ -5081,7 +5143,6 @@ const App: React.FC = () => {
                 color={availableShapes[dragInfoRef.current.shapeIdx].color}
                 cellSize={dragInfoRef.current.gridCellSize}
                 styleTheme={styleTheme}
-                className="drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
               />
             )}
         </div>

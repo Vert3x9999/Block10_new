@@ -1,6 +1,6 @@
 let audioCtx: AudioContext | null = null;
 let idleSuspendTimer: number | null = null;
-const AUDIO_IDLE_SUSPEND_MS = 5000;
+const AUDIO_IDLE_SUSPEND_MS = 15000;
 
 const suspendAudioIfRunning = () => {
   if (idleSuspendTimer !== null && typeof window !== 'undefined') {

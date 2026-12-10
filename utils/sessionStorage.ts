@@ -91,11 +91,12 @@ export const findLevelById = (
 export const saveActiveGameSession = (session: SavedActiveSession): void => {
   if (typeof window === 'undefined') return;
   try {
+    // Persist at most 3 recent undo snapshots (keeps JSON compact & fast on mobile Flash storage)
     const compact: SavedActiveSession = {
       ...session,
       version: 1,
       savedAt: Date.now(),
-      history: session.history.slice(-10),
+      history: session.history.slice(-3),
     };
     localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(compact));
   } catch {

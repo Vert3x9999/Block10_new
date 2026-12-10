@@ -102,6 +102,56 @@ export const findClearedLines = (grid: GridType): { rowIndices: number[]; colInd
   return { rowIndices, colIndices };
 };
 
+// Zero-allocation anticipated line-clear check for hover/drag preview (avoids cloning 100 cells per hover frame!)
+export const findAnticipatedClearedLines = (
+  grid: GridType,
+  shape: ShapeDefinition,
+  pos: Position
+): { rowIndices: number[]; colIndices: number[] } => {
+  const rowIndices: number[] = [];
+  const colIndices: number[] = [];
+  const shapeRows = shape.length;
+  const shapeCols = shape[0].length;
+  const { r: startR, c: startC } = pos;
+
+  const isFilledWithShape = (r: number, c: number): boolean => {
+    if (isCellFilled(grid[r][c])) return true;
+    const dr = r - startR;
+    const dc = c - startC;
+    return dr >= 0 && dr < shapeRows && dc >= 0 && dc < shapeCols && shape[dr][dc] === 1;
+  };
+
+  // Only rows touched by the shape can newly become full
+  const minR = Math.max(0, startR);
+  const maxR = Math.min(BOARD_SIZE - 1, startR + shapeRows - 1);
+  for (let r = minR; r <= maxR; r++) {
+    let full = true;
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (!isFilledWithShape(r, c)) {
+        full = false;
+        break;
+      }
+    }
+    if (full) rowIndices.push(r);
+  }
+
+  // Only columns touched by the shape can newly become full
+  const minC = Math.max(0, startC);
+  const maxC = Math.min(BOARD_SIZE - 1, startC + shapeCols - 1);
+  for (let c = minC; c <= maxC; c++) {
+    let full = true;
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      if (!isFilledWithShape(r, c)) {
+        full = false;
+        break;
+      }
+    }
+    if (full) colIndices.push(c);
+  }
+
+  return { rowIndices, colIndices };
+};
+
 export interface ClearResolution {
   grid: GridType;
   bonusScore: number;

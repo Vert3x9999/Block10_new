@@ -41,7 +41,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
       }`}
     >
       {isCancelHover && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-rose-500/15 backdrop-blur-[2px]">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-rose-500/20">
           <span className="text-xs font-bold text-rose-500 dark:text-rose-300 whitespace-nowrap">
             {t('releaseToCancel')}
           </span>
@@ -77,7 +77,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
             }}
             className={`
               relative flex items-center justify-center flex-1 max-w-[104px] aspect-square
-              rounded-xl transition-all duration-150 cursor-grab active:cursor-grabbing border
+              rounded-xl transition-transform duration-100 cursor-grab active:cursor-grabbing border
               ${isSelected ? themeCls.traySlotSelected : themeCls.traySlot}
               ${isDragging ? 'opacity-20 scale-95' : 'opacity-100'}
             `}

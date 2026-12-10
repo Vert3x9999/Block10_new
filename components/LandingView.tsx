@@ -150,8 +150,8 @@ const LandingView: React.FC<LandingViewProps> = ({
             {t('landingTagline', lang)}
           </p>
 
-          {/* Minimal 3-Pill Craft Highlights */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {/* Minimal 3-Pill Craft Highlights (Tablet/Desktop only — keeps Mobile Landing extra clean & airy!) */}
+          <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 pt-1">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/75 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200">
               <Layers size={13} className="text-sky-500" />
               {lang === 'zh' ? '100 主線關卡' : '100 Stages'}
