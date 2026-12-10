@@ -4,6 +4,8 @@ import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
 import { getThemeClasses, mapThemeBlockColor, shadeHex } from '../utils/themes';
 
 interface GridCellProps {
+  row?: number;
+  col?: number;
   color: string | null;
   special?: SpecialCellType;
   hp?: number;
@@ -14,8 +16,10 @@ interface GridCellProps {
   isValid?: boolean;
   willClear?: boolean;
   styleTheme?: StyleThemeId;
-  onClick: () => void;
-  onMouseEnter: () => void;
+  onCellClick?: (r: number, c: number) => void;
+  onCellMouseEnter?: (r: number, c: number) => void;
+  onClick?: () => void;
+  onMouseEnter?: () => void;
 }
 
 /**
@@ -25,6 +29,8 @@ interface GridCellProps {
  * and Cyber-Glass Prism (faceted refractive crystal).
  */
 const GridCell: React.FC<GridCellProps> = ({
+  row,
+  col,
   color,
   special,
   hp,
@@ -35,6 +41,8 @@ const GridCell: React.FC<GridCellProps> = ({
   isValid,
   willClear,
   styleTheme = 'toybox',
+  onCellClick,
+  onCellMouseEnter,
   onClick,
   onMouseEnter,
 }) => {
@@ -298,25 +306,39 @@ const GridCell: React.FC<GridCellProps> = ({
     return null;
   };
 
+  const hasOverlay = Boolean(special || (isGhost && !isValid));
+
+  const handleMouseEnter =
+    onCellMouseEnter && row !== undefined && col !== undefined
+      ? () => onCellMouseEnter(row, col)
+      : onMouseEnter;
+
+  const handleClick =
+    onCellClick && row !== undefined && col !== undefined
+      ? () => onCellClick(row, col)
+      : onClick;
+
   return (
     <div
       className={`
         relative w-full h-full min-w-0 min-h-0 overflow-hidden ${themeCls.cellRadius} border
         flex items-center justify-center
-        transition-all duration-150
+        transition-opacity duration-100
         ${tailwindBgClass}
         ${clearPreviewRing}
         ${opacity}
         ${animation}
       `}
       style={cellStyle}
-      onMouseEnter={onMouseEnter}
-      onClick={onClick}
+      onMouseEnter={handleMouseEnter}
+      onClick={handleClick}
     >
       {renderGlossLayer()}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        {renderSpecialOverlay()}
-      </div>
+      {hasOverlay && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          {renderSpecialOverlay()}
+        </div>
+      )}
     </div>
   );
 };

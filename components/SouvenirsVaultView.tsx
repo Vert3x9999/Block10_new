@@ -142,10 +142,12 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
 
   const renderPedestalContent = (souvenir: Souvenir, isUnlocked: boolean, chapterId?: string, idx = 0) => (
     <div className="relative flex flex-col items-center text-center h-full justify-between gap-4">
-      {/* Overhead Volumetric Museum Spotlight Cone */}
+      {/* Overhead Volumetric Museum Spotlight Cone (pure radial-gradient, zero GPU blur cost) */}
       <div
-        className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-35 transition-colors duration-500"
-        style={{ backgroundColor: isUnlocked ? souvenir.color : '#64748b' }}
+        className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full opacity-40 transition-opacity duration-500"
+        style={{
+          background: `radial-gradient(circle, ${isUnlocked ? souvenir.color : '#64748b'} 0%, transparent 68%)`,
+        }}
       />
 
       {/* Chapter Source Engraved Gold Ribbon */}
@@ -315,11 +317,13 @@ const SouvenirsVaultView: React.FC<SouvenirsVaultViewProps> = ({
                     : `${themeCls.subSurface} opacity-75 hover:opacity-95`
                 }`}
               >
-                {/* Top overhead vitrine spotlight */}
+                {/* Top overhead vitrine spotlight (pure radial-gradient, zero GPU blur cost across 10 cards) */}
                 {isUnlocked && (
                   <div
-                    className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 w-24 h-20 rounded-full blur-2xl opacity-30 group-hover:opacity-50 transition-opacity"
-                    style={{ backgroundColor: souvenir.color }}
+                    className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-32 h-28 rounded-full opacity-35 group-hover:opacity-55 transition-opacity"
+                    style={{
+                      background: `radial-gradient(circle, ${souvenir.color} 0%, transparent 70%)`,
+                    }}
                   />
                 )}
 

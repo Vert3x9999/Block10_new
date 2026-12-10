@@ -13,10 +13,13 @@ import {
 import { StyleThemeId } from '../types';
 import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
+import {
+  LATEST_CHANGELOG_VERSION,
+  CHANGELOG_SKIP_KEY,
+  CHANGELOG_SESSION_KEY,
+} from '../constants';
 
-export const LATEST_CHANGELOG_VERSION = 'v2.2.0';
-export const CHANGELOG_SKIP_KEY = `blockfit-changelog-skip-${LATEST_CHANGELOG_VERSION}`;
-export const CHANGELOG_SESSION_KEY = `blockfit-changelog-seen-${LATEST_CHANGELOG_VERSION}`;
+export { LATEST_CHANGELOG_VERSION, CHANGELOG_SKIP_KEY, CHANGELOG_SESSION_KEY };
 
 interface ChangelogModalProps {
   isOpen: boolean;

@@ -18,7 +18,7 @@ import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
 import Block10Logo from './Block10Logo';
 import PlayerAvatar from './PlayerAvatar';
-import { LATEST_CHANGELOG_VERSION } from './ChangelogModal';
+import { LATEST_CHANGELOG_VERSION } from '../constants';
 
 interface LandingViewProps {
   lang: 'zh' | 'en';
@@ -86,7 +86,13 @@ const LandingView: React.FC<LandingViewProps> = ({
     <div className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-hidden px-5 sm:px-8 pt-4 sm:pt-6 pb-6 sm:pb-8">
       {/* Ambient Ceremonial Spotlight & Subtle Floating Geometric Toy Blocks */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-[14%] left-1/2 -translate-x-1/2 w-[360px] sm:w-[540px] h-[360px] sm:h-[540px] rounded-full bg-gradient-to-tr from-sky-500/20 via-indigo-500/15 to-amber-400/20 blur-3xl" />
+        <div
+          className="absolute top-[8%] left-1/2 -translate-x-1/2 w-[440px] sm:w-[660px] h-[440px] sm:h-[660px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(56,189,248,0.18) 0%, rgba(99,102,241,0.10) 40%, rgba(251,191,36,0.06) 58%, transparent 72%)',
+          }}
+        />
 
         {/* Decorative drifting 3D square toy blocks in corners (pure atmosphere, zero clutter) */}
         <div className="hidden sm:grid grid-cols-2 gap-1.5 opacity-25 dark:opacity-20 absolute top-24 left-[10%] rotate-[-12deg] animate-cube-a">

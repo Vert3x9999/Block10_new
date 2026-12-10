@@ -11,7 +11,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  getDocFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -95,18 +94,6 @@ export function handleFirestoreError(
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
-
-// Startup connectivity check
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
-testConnection();
 
 // --- Developer Identity (Strictly Scoped to Verified Developer Email) ---
 export const DEVELOPER_EMAIL = 'henry80717630@gmail.com';
@@ -772,10 +759,21 @@ export async function saveUserCloudSave(uid: string, data: Omit<CloudSavePayload
   }
 }
 
-// --- Custom Player Avatars (Compact, Cached, Reactive) ---
+// --- Custom Player Avatars (Compact, LRU-Bounded, Reactive) ---
+const MAX_AVATAR_CACHE_ENTRIES = 40;
 const avatarCache = new Map<string, string | null>();
 const inflightAvatarFetches = new Map<string, Promise<string | null>>();
 const avatarListeners = new Map<string, Set<(url: string | null) => void>>();
+
+function setCachedAvatar(uid: string, url: string | null) {
+  if (avatarCache.has(uid)) {
+    avatarCache.delete(uid);
+  } else if (avatarCache.size >= MAX_AVATAR_CACHE_ENTRIES) {
+    const oldestKey = avatarCache.keys().next().value;
+    if (oldestKey !== undefined) avatarCache.delete(oldestKey);
+  }
+  avatarCache.set(uid, url);
+}
 
 function notifyAvatarListeners(uid: string, url: string | null) {
   const listeners = avatarListeners.get(uid);
@@ -790,7 +788,12 @@ function notifyAvatarListeners(uid: string, url: string | null) {
 }
 
 export function getCachedPlayerAvatar(uid: string): string | null | undefined {
-  return avatarCache.get(uid);
+  if (!avatarCache.has(uid)) return undefined;
+  const val = avatarCache.get(uid);
+  // Refresh LRU recency
+  avatarCache.delete(uid);
+  avatarCache.set(uid, val ?? null);
+  return val;
 }
 
 export function subscribeAvatarUpdate(
@@ -814,7 +817,7 @@ export function subscribeAvatarUpdate(
 export async function fetchPlayerAvatar(uid: string, forceRefresh = false): Promise<string | null> {
   if (!uid) return null;
   if (!forceRefresh && avatarCache.has(uid)) {
-    return avatarCache.get(uid) ?? null;
+    return getCachedPlayerAvatar(uid) ?? null;
   }
   const existingPromise = inflightAvatarFetches.get(uid);
   if (existingPromise) return existingPromise;
@@ -827,13 +830,13 @@ export async function fetchPlayerAvatar(uid: string, forceRefresh = false): Prom
         ? (snap.data() as { avatarDataUrl?: string }).avatarDataUrl ?? null
         : null;
       const safeUrl = isValidAvatarDataUrl(dataUrl) ? dataUrl : null;
-      avatarCache.set(uid, safeUrl);
+      setCachedAvatar(uid, safeUrl);
       notifyAvatarListeners(uid, safeUrl);
       return safeUrl;
     } catch (error) {
       // Treat missing/unreadable avatar gracefully without crashing UI
       console.warn(`Avatar load skipped for ${path}:`, error);
-      avatarCache.set(uid, null);
+      setCachedAvatar(uid, null);
       return null;
     } finally {
       inflightAvatarFetches.delete(uid);
@@ -855,7 +858,7 @@ export async function savePlayerAvatar(uid: string, avatarDataUrl: string): Prom
       avatarDataUrl,
       updatedAt: serverTimestamp(),
     });
-    avatarCache.set(uid, avatarDataUrl);
+    setCachedAvatar(uid, avatarDataUrl);
     notifyAvatarListeners(uid, avatarDataUrl);
     return avatarDataUrl;
   } catch (error) {
@@ -867,7 +870,7 @@ export async function deletePlayerAvatar(uid: string): Promise<void> {
   const path = `playerAvatars/${uid}`;
   try {
     await deleteDoc(doc(db, 'playerAvatars', uid));
-    avatarCache.set(uid, null);
+    setCachedAvatar(uid, null);
     notifyAvatarListeners(uid, null);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);

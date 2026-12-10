@@ -1,4 +1,29 @@
 let audioCtx: AudioContext | null = null;
+let idleSuspendTimer: number | null = null;
+const AUDIO_IDLE_SUSPEND_MS = 5000;
+
+const suspendAudioIfRunning = () => {
+  if (idleSuspendTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(idleSuspendTimer);
+    idleSuspendTimer = null;
+  }
+  if (audioCtx && audioCtx.state === 'running') {
+    audioCtx.suspend().catch(() => {});
+  }
+};
+
+const scheduleIdleSuspend = () => {
+  if (typeof window === 'undefined') return;
+  if (idleSuspendTimer !== null) {
+    window.clearTimeout(idleSuspendTimer);
+  }
+  idleSuspendTimer = window.setTimeout(() => {
+    idleSuspendTimer = null;
+    if (audioCtx && audioCtx.state === 'running') {
+      audioCtx.suspend().catch(() => {});
+    }
+  }, AUDIO_IDLE_SUSPEND_MS);
+};
 
 // Persisted master audio settings
 let masterVolume = 0.8;
@@ -17,6 +42,13 @@ if (typeof window !== 'undefined') {
   } catch {
     // Ignore storage errors
   }
+
+  // Immediately put mobile audio hardware to sleep when app goes into background
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      suspendAudioIfRunning();
+    }
+  });
 }
 
 export const getMasterVolume = (): number => masterVolume;
@@ -24,6 +56,9 @@ export const getSoundMuted = (): boolean => isMuted;
 
 export const setMasterVolume = (vol: number): void => {
   masterVolume = Math.max(0, Math.min(1, vol));
+  if (masterVolume <= 0.001) {
+    suspendAudioIfRunning();
+  }
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem('blockfit-sfx-volume', String(masterVolume));
@@ -35,6 +70,9 @@ export const setMasterVolume = (vol: number): void => {
 
 export const setSoundMuted = (muted: boolean): void => {
   isMuted = muted;
+  if (muted) {
+    suspendAudioIfRunning();
+  }
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem('blockfit-sfx-muted', String(muted));
@@ -58,8 +96,11 @@ const getAudioContext = () => {
       audioCtx = new AudioContextClass();
     }
   }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    scheduleIdleSuspend();
   }
   return audioCtx;
 };

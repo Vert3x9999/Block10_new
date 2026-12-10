@@ -235,7 +235,18 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
     }
   });
   const floaterIdRef = useRef(0);
+  const strikeTimerRef = useRef<number | null>(null);
+  const floaterTimersRef = useRef<Set<number>>(new Set());
   const themeCls = getThemeClasses(styleTheme);
+
+  useEffect(() => {
+    const timers = floaterTimersRef.current;
+    return () => {
+      if (strikeTimerRef.current !== null) window.clearTimeout(strikeTimerRef.current);
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -259,7 +270,11 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
     onAddMerit(1);
     setManualStriking(true);
     setRippleKey((k) => k + 1);
-    setTimeout(() => setManualStriking(false), 110);
+    if (strikeTimerRef.current !== null) window.clearTimeout(strikeTimerRef.current);
+    strikeTimerRef.current = window.setTimeout(() => {
+      strikeTimerRef.current = null;
+      setManualStriking(false);
+    }, 110);
 
     const phrases = lang === 'zh' ? MERIT_PHRASES_ZH : MERIT_PHRASES_EN;
     const text = phrases[Math.floor(Math.random() * phrases.length)];
@@ -267,9 +282,11 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
     const offsetX = Math.floor(Math.random() * 44) - 22;
 
     setFloaters((prev) => [...prev.slice(-6), { id, text, offsetX }]);
-    setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      floaterTimersRef.current.delete(timerId);
       setFloaters((prev) => prev.filter((f) => f.id !== id));
     }, 850);
+    floaterTimersRef.current.add(timerId);
   }, [lang, onAddMerit]);
 
   const handleConvertAll = () => {
@@ -282,7 +299,7 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
     styleTheme === 'matte'
       ? 'bg-[#FAF8F4]/95 dark:bg-[#1E1C1A]/95 border border-[#D8C5A0]/70 dark:border-[#C59B38]/35 shadow-[0_12px_30px_rgba(28,30,33,0.16)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6)]'
       : styleTheme === 'prism'
-      ? 'bg-white/85 dark:bg-[#13182B]/85 backdrop-blur-xl border border-amber-400/45 shadow-[0_12px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(245,158,11,0.18)]'
+      ? 'bg-white/90 dark:bg-[#13182B]/90 md:backdrop-blur-lg border border-amber-400/45 shadow-[0_12px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(245,158,11,0.18)]'
       : 'bg-gradient-to-r from-[#FFFDF7] to-[#FEF7E6] dark:from-[#211812]/95 dark:to-[#16121C]/95 border border-amber-400/55 dark:border-amber-500/35 border-b-[3px] border-b-amber-500/60 dark:border-b-[#0A0806] shadow-[0_12px_30px_rgba(180,83,9,0.22)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.62)]';
 
   const renderDockContent = (fullWidth = false) => (
@@ -363,10 +380,6 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
             className={`fixed z-30 flex items-center transition-all ${
               dockSide === 'left' ? 'left-3.5 sm:left-4' : 'right-3.5 sm:right-4'
             } ${elevateOnMobile ? 'bottom-[82px] md:bottom-4' : 'bottom-4'}`}
-            style={{
-              transform: 'translate3d(0, 0, 0)',
-              willChange: 'transform',
-            }}
           >
             {renderDockContent(false)}
           </div>,
@@ -387,8 +400,13 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
             className={`animate-modal-enter relative w-full max-w-sm rounded-3xl p-6 flex flex-col items-center gap-4 overflow-hidden ${themeCls.modal}`}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Warm Zen Spotlight Halo */}
-            <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-36 rounded-full bg-amber-500/20 blur-3xl" />
+            {/* Warm Zen Spotlight Halo (pure radial-gradient, zero GPU blur cost) */}
+            <div
+              className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-72 h-48 rounded-full"
+              style={{
+                background: 'radial-gradient(circle, rgba(245,158,11,0.24) 0%, transparent 70%)',
+              }}
+            />
 
             <div className="relative w-full flex items-center justify-between">
               <div>
@@ -566,4 +584,4 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
   );
 };
 
-export default WoodenFishWidget;
+export default React.memo(WoodenFishWidget);

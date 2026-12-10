@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
 import { StyleThemeId } from '../types';
 import { getThemeClasses } from '../utils/themes';
@@ -95,11 +95,8 @@ const ToyCube: React.FC<{ color: string; size: number; className?: string; radiu
       boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 -4px 0 rgba(0,0,0,0.28), 0 8px 18px -4px ${color}88`,
     }}
   >
-    {/* Crisp glossy top-left corner sheen */}
-    <div
-      className="pointer-events-none absolute top-[12%] left-[14%] w-[48%] h-[22%] rounded-full bg-white/40"
-      style={{ filter: 'blur(0.5px)' }}
-    />
+    {/* Crisp glossy top-left corner sheen (compositor-friendly, zero blur filter pass) */}
+    <div className="pointer-events-none absolute top-[12%] left-[14%] w-[48%] h-[22%] rounded-full bg-white/40" />
   </div>
 );
 
@@ -131,14 +128,25 @@ const Block10Logo: React.FC<Block10LogoProps> = ({
   hintText,
 }) => {
   const [morphing, setMorphing] = useState(false);
+  const morphTimerRef = useRef<number | null>(null);
   const palette = LOGO_PALETTES[paletteIndex % LOGO_PALETTES.length];
   const themeCls = getThemeClasses(styleTheme);
+
+  useEffect(() => {
+    return () => {
+      if (morphTimerRef.current !== null) window.clearTimeout(morphTimerRef.current);
+    };
+  }, []);
 
   const handleClick = () => {
     if (!onCyclePalette) return;
     setMorphing(true);
     onCyclePalette();
-    setTimeout(() => setMorphing(false), 380);
+    if (morphTimerRef.current !== null) window.clearTimeout(morphTimerRef.current);
+    morphTimerRef.current = window.setTimeout(() => {
+      morphTimerRef.current = null;
+      setMorphing(false);
+    }, 380);
   };
 
   if (variant === 'compact') {
@@ -194,10 +202,10 @@ const Block10Logo: React.FC<Block10LogoProps> = ({
         morphing ? 'animate-logo-morph' : ''
       }`}
     >
-      {/* Ambient radial studio halo behind 3D cube cluster */}
+      {/* Ambient radial studio halo behind 3D cube cluster (pure radial-gradient, zero GPU blur cost) */}
       <div
-        className="pointer-events-none absolute -left-4 top-1/2 -translate-y-1/2 w-36 h-36 rounded-full blur-3xl opacity-55 transition-colors duration-700"
-        style={{ backgroundColor: palette.glow }}
+        className="pointer-events-none absolute -left-8 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full opacity-75 transition-opacity duration-500"
+        style={{ background: `radial-gradient(circle, ${palette.glow} 0%, transparent 70%)` }}
       />
 
       {/* Sculpted 3D Floating 2x2 Glossy Square-Cube Cluster */}

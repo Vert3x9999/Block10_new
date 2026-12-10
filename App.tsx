@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   GridType,
@@ -32,6 +32,9 @@ import {
   DEVELOPER_INVENTORY,
   buildDeveloperFullProgress,
   ONLINE_REWARD_MILESTONES,
+  CHANGELOG_SKIP_KEY,
+  CHANGELOG_SESSION_KEY,
+  LATEST_CHANGELOG_VERSION,
 } from './constants';
 import {
   createEmptyGrid,
@@ -96,23 +99,21 @@ import GridCell from './components/GridCell';
 import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
 import WoodenFishWidget from './components/WoodenFishWidget';
-import AccountModal from './components/AccountModal';
-import LeaderboardView from './components/LeaderboardView';
-import FriendsView from './components/FriendsView';
 import PlayerAvatar from './components/PlayerAvatar';
-import ChapterBriefingModal from './components/ChapterBriefingModal';
-import SettingsModal from './components/SettingsModal';
 import Block10Logo, { LOGO_PALETTES } from './components/Block10Logo';
 import GoldCoinIcon from './components/GoldCoinIcon';
-import SouvenirArt from './components/SouvenirArt';
-import SouvenirsVaultView from './components/SouvenirsVaultView';
-import ThemeWardrobeModal from './components/ThemeWardrobeModal';
 import LandingView from './components/LandingView';
-import ChangelogModal, {
-  CHANGELOG_SKIP_KEY,
-  CHANGELOG_SESSION_KEY,
-  LATEST_CHANGELOG_VERSION,
-} from './components/ChangelogModal';
+
+// Lazy-loaded heavy views & modals to keep initial JS RAM & parse cost lean on mobile
+const AccountModal = lazy(() => import('./components/AccountModal'));
+const LeaderboardView = lazy(() => import('./components/LeaderboardView'));
+const FriendsView = lazy(() => import('./components/FriendsView'));
+const ChapterBriefingModal = lazy(() => import('./components/ChapterBriefingModal'));
+const SettingsModal = lazy(() => import('./components/SettingsModal'));
+const SouvenirArt = lazy(() => import('./components/SouvenirArt'));
+const SouvenirsVaultView = lazy(() => import('./components/SouvenirsVaultView'));
+const ThemeWardrobeModal = lazy(() => import('./components/ThemeWardrobeModal'));
+const ChangelogModal = lazy(() => import('./components/ChangelogModal'));
 import {
   Trophy,
   RefreshCw,
@@ -173,7 +174,11 @@ interface DragInfo {
   startX: number;
   startY: number;
   hasDragged: boolean;
+  gridRect: DOMRect | null;
+  trayTop: number | null;
 }
+
+const NOOP = () => {};
 
 interface PointerSample {
   r: number;
@@ -522,9 +527,7 @@ const App: React.FC = () => {
   );
   const [movesPlayed, setMovesPlayed] = useState<number>(() => initialSession?.movesPlayed ?? 0);
   const [blocksPlaced, setBlocksPlaced] = useState<number>(() => initialSession?.blocksPlaced ?? 0);
-  const [runElapsedSeconds, setRunElapsedSeconds] = useState<number>(
-    () => initialSession?.elapsedSeconds ?? 0
-  );
+  const runElapsedSecondsRef = useRef<number>(initialSession?.elapsedSeconds ?? 0);
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
   const [movesLeft, setMovesLeft] = useState<number>(() => initialSession?.movesLeft ?? 0);
   const [specialToast, setSpecialToast] = useState<string | null>(null);
@@ -661,6 +664,34 @@ const App: React.FC = () => {
       return 0;
     }
   });
+  const onlineActiveSecondsRef = useRef<number>(onlineActiveSeconds);
+  const latestMeritRef = useRef<number>(merit);
+  const latestUnconvertedMeritRef = useRef<number>(unconvertedMerit);
+  const meritDirtyTicksRef = useRef<number>(0);
+  const pendingHiddenMeritRef = useRef<number>(0);
+  const viewRef = useRef<ViewState>(view);
+  const showOnlineRewardsModalRef = useRef<boolean>(showOnlineRewardsModal);
+  const onlineRewardDateRef = useRef<string>(onlineRewardDate);
+
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+
+  useEffect(() => {
+    showOnlineRewardsModalRef.current = showOnlineRewardsModal;
+  }, [showOnlineRewardsModal]);
+
+  useEffect(() => {
+    onlineRewardDateRef.current = onlineRewardDate;
+  }, [onlineRewardDate]);
+
+  useEffect(() => {
+    latestMeritRef.current = merit;
+  }, [merit]);
+
+  useEffect(() => {
+    latestUnconvertedMeritRef.current = unconvertedMerit;
+  }, [unconvertedMerit]);
 
   const [onlineClaimedMilestones, setOnlineClaimedMilestones] = useState<number[]>(() => {
     try {
@@ -678,18 +709,23 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const syncPresence = () => {
-      const active = document.visibilityState === 'visible' && navigator.onLine;
+      const isHidden = document.visibilityState === 'hidden';
+      document.documentElement.classList.toggle('app-paused', isHidden);
+      const active = !isHidden && navigator.onLine;
       setIsOnlineActive(active);
     };
     const handlePageHide = () => {
+      document.documentElement.classList.add('app-paused');
       setIsOnlineActive(false);
     };
+    syncPresence();
     document.addEventListener('visibilitychange', syncPresence);
     window.addEventListener('online', syncPresence);
     window.addEventListener('offline', syncPresence);
     window.addEventListener('pageshow', syncPresence);
     window.addEventListener('pagehide', handlePageHide);
     return () => {
+      document.documentElement.classList.remove('app-paused');
       document.removeEventListener('visibilitychange', syncPresence);
       window.removeEventListener('online', syncPresence);
       window.removeEventListener('offline', syncPresence);
@@ -698,7 +734,14 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // 1-second active online timer (caps at 120m, resets cleanly on new day, pauses automatically offline/hidden)
+  // Immediately sync live timer state when opening Home or the Online Rewards modal
+  useEffect(() => {
+    if (view === 'home' || showOnlineRewardsModal) {
+      setOnlineActiveSeconds(onlineActiveSecondsRef.current);
+    }
+  }, [view, showOnlineRewardsModal]);
+
+  // 1-second active online timer (low-power: silent ref tick off-home, batched storage writes every 10s + pagehide)
   useEffect(() => {
     if (!isOnlineActive) return;
     const timer = window.setInterval(() => {
@@ -707,7 +750,9 @@ const App: React.FC = () => {
         return;
       }
       const today = new Date().toDateString();
-      if (today !== onlineRewardDate) {
+      if (today !== onlineRewardDateRef.current) {
+        onlineRewardDateRef.current = today;
+        onlineActiveSecondsRef.current = 0;
         setOnlineRewardDate(today);
         setOnlineActiveSeconds(0);
         setOnlineClaimedMilestones([]);
@@ -716,49 +761,87 @@ const App: React.FC = () => {
         localStorage.setItem('blockfit-online-claimed-milestones', '[]');
         return;
       }
-      setOnlineActiveSeconds((prev) => {
-        if (prev >= MAX_ONLINE_REWARD_SECONDS) return prev;
-        const next = Math.min(prev + 1, MAX_ONLINE_REWARD_SECONDS);
+      const prev = onlineActiveSecondsRef.current;
+      if (prev >= MAX_ONLINE_REWARD_SECONDS) return;
+      const next = Math.min(prev + 1, MAX_ONLINE_REWARD_SECONDS);
+      onlineActiveSecondsRef.current = next;
+
+      // Batch disk persistence every 10 seconds (also flushed on pagehide/visibilitychange)
+      if (next % 10 === 0 || next === MAX_ONLINE_REWARD_SECONDS) {
         localStorage.setItem('blockfit-online-active-seconds', String(next));
-        return next;
-      });
+      }
+
+      // Only trigger React re-render every 1s when timer is actually visible on screen;
+      // otherwise sync cleanly once per minute so milestone readiness & 5m cloud bucket stay exact.
+      if (
+        viewRef.current === 'home' ||
+        showOnlineRewardsModalRef.current ||
+        next % 60 === 0 ||
+        next === MAX_ONLINE_REWARD_SECONDS
+      ) {
+        setOnlineActiveSeconds(next);
+      }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isOnlineActive, onlineRewardDate]);
+  }, [isOnlineActive]);
 
   const handleAddMerit = useCallback(
-    (amount: number) => {
-      setMerit((prev) => {
-        const next = prev + amount;
-        localStorage.setItem('blockfit-merit', String(next));
-        return next;
-      });
-      setUnconvertedMerit((prev) => {
-        const total = prev + amount;
-        if (woodenFishAutoConvert && total >= MERIT_PER_COIN) {
-          const coinsEarned = Math.floor(total / MERIT_PER_COIN);
-          const remainder = total % MERIT_PER_COIN;
-          localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
-          setInventory((inv) => {
-            const nextInv = { ...inv, coins: inv.coins + coinsEarned };
-            localStorage.setItem('blockfit-inventory', JSON.stringify(nextInv));
-            return nextInv;
-          });
-          setLastCoinPulse(Date.now());
-          return remainder;
+    (amount: number, batchStorage = false) => {
+      if (amount <= 0) return;
+      const nextMerit = latestMeritRef.current + amount;
+      latestMeritRef.current = nextMerit;
+      setMerit(nextMerit);
+
+      const totalUnconverted = latestUnconvertedMeritRef.current + amount;
+      if (woodenFishAutoConvert && totalUnconverted >= MERIT_PER_COIN) {
+        const coinsEarned = Math.floor(totalUnconverted / MERIT_PER_COIN);
+        const remainder = totalUnconverted % MERIT_PER_COIN;
+        latestUnconvertedMeritRef.current = remainder;
+        setUnconvertedMerit(remainder);
+        meritDirtyTicksRef.current = 0;
+        localStorage.setItem('blockfit-merit', String(nextMerit));
+        localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+        setInventory((inv) => {
+          const nextInv = { ...inv, coins: inv.coins + coinsEarned };
+          localStorage.setItem('blockfit-inventory', JSON.stringify(nextInv));
+          return nextInv;
+        });
+        setLastCoinPulse(Date.now());
+      } else {
+        latestUnconvertedMeritRef.current = totalUnconverted;
+        setUnconvertedMerit(totalUnconverted);
+        if (!batchStorage) {
+          meritDirtyTicksRef.current = 0;
+          localStorage.setItem('blockfit-merit', String(nextMerit));
+          localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconverted));
+        } else {
+          meritDirtyTicksRef.current += 1;
+          if (meritDirtyTicksRef.current >= 5) {
+            meritDirtyTicksRef.current = 0;
+            localStorage.setItem('blockfit-merit', String(nextMerit));
+            localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconverted));
+          }
         }
-        localStorage.setItem('blockfit-wf-unconverted-merit', String(total));
-        return total;
-      });
+      }
     },
     [woodenFishAutoConvert]
   );
+
+  // Flush any silently accumulated auto-tap merit when returning to a view where Wooden Fish is visible
+  useEffect(() => {
+    if (pendingHiddenMeritRef.current > 0 && view !== 'game' && view !== 'landing') {
+      const pending = pendingHiddenMeritRef.current;
+      pendingHiddenMeritRef.current = 0;
+      handleAddMerit(pending, false);
+    }
+  }, [view, handleAddMerit]);
 
   // Immediately convert any backlog when Auto-Convert is turned ON
   useEffect(() => {
     if (!woodenFishAutoConvert || unconvertedMerit < MERIT_PER_COIN) return;
     const coinsEarned = Math.floor(unconvertedMerit / MERIT_PER_COIN);
     const remainder = unconvertedMerit % MERIT_PER_COIN;
+    latestUnconvertedMeritRef.current = remainder;
     setUnconvertedMerit(remainder);
     localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
     setInventory((inv) => {
@@ -769,7 +852,7 @@ const App: React.FC = () => {
     setLastCoinPulse(Date.now());
   }, [woodenFishAutoConvert, unconvertedMerit]);
 
-  // Background Auto-Tap Wooden Fish loop (signed-in accounts ONLY; runs while online & app visible; pauses offline/swiped away)
+  // Background Auto-Tap Wooden Fish loop (signed-in accounts ONLY; silent accumulation when hidden on mobile gameplay!)
   useEffect(() => {
     if (!firebaseUser || !woodenFishAutoTap || !isOnlineActive) return;
     const id = window.setInterval(() => {
@@ -777,13 +860,37 @@ const App: React.FC = () => {
         setIsOnlineActive(false);
         return;
       }
-      handleAddMerit(1);
-      setLastAutoPulse(Date.now());
+      const isWidgetVisible =
+        viewRef.current !== 'landing' &&
+        !(viewRef.current === 'game' && typeof window !== 'undefined' && window.innerWidth < 1024);
+
       if (woodenFishBgSound) {
         playWoodenFishSound();
       }
+
+      if (isWidgetVisible) {
+        const carry = pendingHiddenMeritRef.current;
+        pendingHiddenMeritRef.current = 0;
+        handleAddMerit(1 + carry, true);
+        setLastAutoPulse(Date.now());
+      } else {
+        // Zero React re-renders while playing on mobile; flush every 14 taps (~10s) or on view change / pagehide
+        pendingHiddenMeritRef.current += 1;
+        if (pendingHiddenMeritRef.current >= 14) {
+          const batch = pendingHiddenMeritRef.current;
+          pendingHiddenMeritRef.current = 0;
+          handleAddMerit(batch, false);
+        }
+      }
     }, 720);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (pendingHiddenMeritRef.current > 0) {
+        const pending = pendingHiddenMeritRef.current;
+        pendingHiddenMeritRef.current = 0;
+        handleAddMerit(pending, false);
+      }
+    };
   }, [firebaseUser, woodenFishAutoTap, isOnlineActive, woodenFishBgSound, handleAddMerit]);
 
   const activeMinutes = Math.floor(onlineActiveSeconds / 60);
@@ -845,11 +952,28 @@ const App: React.FC = () => {
   const lockedCellRef = useRef<{ r: number; c: number; enteredAt: number } | null>(null);
   const pointerSamplesRef = useRef<PointerSample[]>([]);
   const lastDragEndTimeRef = useRef<number>(0);
+  const lastHoverPosRef = useRef<Position | null>(null);
+  const lastCancelHoverRef = useRef<boolean>(false);
+  const dragRafRef = useRef<number | null>(null);
+  const pendingDragStyleRef = useRef<{ x: number; y: number; opacity: string } | null>(null);
+  const specialToastTimerRef = useRef<number | null>(null);
+  const placedAnimTimerRef = useRef<number | null>(null);
+  const clearAnimTimerRef = useRef<number | null>(null);
   const floatingShapeRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const cloudLoadedRef = useRef(false);
+
+  // Clean up any pending animation/toast timeouts & rAF handles on unmount
+  useEffect(() => {
+    return () => {
+      if (specialToastTimerRef.current !== null) window.clearTimeout(specialToastTimerRef.current);
+      if (placedAnimTimerRef.current !== null) window.clearTimeout(placedAnimTimerRef.current);
+      if (clearAnimTimerRef.current !== null) window.clearTimeout(clearAnimTimerRef.current);
+      if (dragRafRef.current !== null) window.cancelAnimationFrame(dragRafRef.current);
+    };
+  }, []);
 
   // --- Campaign Sequential Unlock Helpers (Developer Account Bypasses Locks Exclusively) ---
   const isChapterUnlocked = useCallback(
@@ -999,6 +1123,7 @@ const App: React.FC = () => {
           localStorage.setItem('blockfit-claimed-rewards', JSON.stringify(cleanClaimed));
 
           const cleanMerit = cloudSave.totalMerit || 0;
+          latestMeritRef.current = cleanMerit;
           setMerit(cleanMerit);
           localStorage.setItem('blockfit-merit', String(cleanMerit));
 
@@ -1008,6 +1133,7 @@ const App: React.FC = () => {
               MAX_ONLINE_REWARD_SECONDS,
               cloudSave.onlineActiveSeconds || 0
             );
+            onlineActiveSecondsRef.current = cleanSec;
             setOnlineActiveSeconds(cleanSec);
             localStorage.setItem('blockfit-online-active-seconds', String(cleanSec));
             const cleanMilestones = cloudSave.onlineClaimedMilestones || [];
@@ -1037,7 +1163,7 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
-  // --- Live Subscriptions for Friends & Friend Requests (Signed-in Verified Accounts Only) ---
+  // --- Live Subscriptions for Friends & Friend Requests (Auto-Pauses When Tab Hidden / Offline to Save Radio Battery) ---
   useEffect(() => {
     if (!firebaseUser || !playerProfile) {
       setFriendships([]);
@@ -1045,6 +1171,7 @@ const App: React.FC = () => {
       setOutgoingFriendRequests([]);
       return;
     }
+    if (!isOnlineActive) return;
 
     const unsubFriends = subscribeFriendships(
       firebaseUser.uid,
@@ -1067,7 +1194,7 @@ const App: React.FC = () => {
       unsubIncoming();
       unsubOutgoing();
     };
-  }, [firebaseUser?.uid, playerProfile?.uid]);
+  }, [firebaseUser?.uid, playerProfile?.uid, isOnlineActive]);
 
   // --- Debounced Cloud Save (Quota-Safe; Developer account strictly excluded from all records) ---
   useEffect(() => {
@@ -1080,7 +1207,7 @@ const App: React.FC = () => {
         refreshes: inventory.refreshes,
         rotators: inventory.rotators,
         revives: inventory.revives,
-        onlineActiveSeconds,
+        onlineActiveSeconds: onlineActiveSecondsRef.current,
         onlineClaimedMilestones,
         onlineRewardDate,
         totalMerit: merit,
@@ -1257,7 +1384,12 @@ const App: React.FC = () => {
       setClaimedLevelRewards([]);
       setMerit(0);
       setUnconvertedMerit(0);
+      latestMeritRef.current = 0;
+      latestUnconvertedMeritRef.current = 0;
+      pendingHiddenMeritRef.current = 0;
+      meritDirtyTicksRef.current = 0;
       setWoodenFishAutoTap(false);
+      onlineActiveSecondsRef.current = 0;
       setOnlineActiveSeconds(0);
       setOnlineClaimedMilestones([]);
       localStorage.setItem('blockfit-inventory', JSON.stringify(freshStarter));
@@ -1285,12 +1417,16 @@ const App: React.FC = () => {
     return 0;
   };
 
-  const triggerSpecialToast = (msg: string) => {
+  const triggerSpecialToast = useCallback((msg: string) => {
     setSpecialToast(msg);
-    setTimeout(() => {
+    if (specialToastTimerRef.current !== null) {
+      window.clearTimeout(specialToastTimerRef.current);
+    }
+    specialToastTimerRef.current = window.setTimeout(() => {
+      specialToastTimerRef.current = null;
       setSpecialToast((prev) => (prev === msg ? null : prev));
     }, 1600);
-  };
+  }, []);
 
   const updateGlobalInventory = useCallback(
     (type: keyof Inventory, amount: number) => {
@@ -1559,7 +1695,7 @@ const App: React.FC = () => {
     setMaxSingleClear(0);
     setMovesPlayed(0);
     setBlocksPlaced(0);
-    setRunElapsedSeconds(0);
+    runElapsedSecondsRef.current = 0;
     setIsGameOver(false);
     setLevelResult(null);
     setIsNewHighScore(false);
@@ -1684,13 +1820,14 @@ const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Low-power active match clock: increments ref silently every 1s with ZERO React re-renders or disk writes
   useEffect(() => {
     if (view !== 'game' || isGameOver || levelResult || showResetConfirm || showBriefingModal) {
       return;
     }
     const timer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      setRunElapsedSeconds((s) => s + 1);
+      runElapsedSecondsRef.current += 1;
     }, 1000);
     return () => window.clearInterval(timer);
   }, [view, isGameOver, levelResult, showResetConfirm, showBriefingModal]);
@@ -1721,7 +1858,7 @@ const App: React.FC = () => {
       maxSingleClear,
       movesPlayed,
       blocksPlaced,
-      elapsedSeconds: runElapsedSeconds,
+      elapsedSeconds: runElapsedSecondsRef.current,
       movesLeft,
       linesClearedTotal,
       infiniteInventory,
@@ -1746,17 +1883,31 @@ const App: React.FC = () => {
     maxSingleClear,
     movesPlayed,
     blocksPlaced,
-    runElapsedSeconds,
     movesLeft,
     linesClearedTotal,
     infiniteInventory,
     history,
   ]);
 
-  // Flush active match immediately when user swipes away or closes mobile browser tab
+  // Flush active match, batched online timer & merit immediately when user swipes away or closes mobile browser tab
   useEffect(() => {
     const flushNow = () => {
+      try {
+        localStorage.setItem(
+          'blockfit-online-active-seconds',
+          String(onlineActiveSecondsRef.current)
+        );
+        const totalMeritToSave = latestMeritRef.current + pendingHiddenMeritRef.current;
+        const totalUnconvertedToSave =
+          latestUnconvertedMeritRef.current + pendingHiddenMeritRef.current;
+        localStorage.setItem('blockfit-merit', String(totalMeritToSave));
+        localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconvertedToSave));
+      } catch {
+        // Ignore storage error
+      }
       if (activeSessionRef.current) {
+        activeSessionRef.current.elapsedSeconds = runElapsedSecondsRef.current;
+        activeSessionRef.current.savedAt = Date.now();
         saveActiveGameSession(activeSessionRef.current);
       }
     };
@@ -1812,7 +1963,7 @@ const App: React.FC = () => {
             maxSingleClear,
             movesPlayed,
             blocksPlaced,
-            durationSec: runElapsedSeconds,
+            durationSec: runElapsedSecondsRef.current,
             styleTheme,
           });
           playGameOverSound();
@@ -1835,7 +1986,6 @@ const App: React.FC = () => {
     maxSingleClear,
     movesPlayed,
     blocksPlaced,
-    runElapsedSeconds,
     styleTheme,
     gameMode,
     currentLevel,
@@ -1873,7 +2023,7 @@ const App: React.FC = () => {
         movesLeft,
         linesClearedTotal,
       };
-      const nextHistory = [...history.slice(-15), currentState];
+      const nextHistory = [...history.slice(-9), currentState];
       setHistory(nextHistory);
       setHint(null);
       setTapPreviewPos(null);
@@ -1902,7 +2052,13 @@ const App: React.FC = () => {
       setBlocksPlaced(nextBlocksPlaced);
 
       setPlacedAnimationCells(justPlaced);
-      setTimeout(() => setPlacedAnimationCells([]), 320);
+      if (placedAnimTimerRef.current !== null) {
+        window.clearTimeout(placedAnimTimerRef.current);
+      }
+      placedAnimTimerRef.current = window.setTimeout(() => {
+        placedAnimTimerRef.current = null;
+        setPlacedAnimationCells([]);
+      }, 320);
 
       const { rowIndices, colIndices } = findClearedLines(newGrid);
       const nextShapes = availableShapes.filter((_, idx) => idx !== shapeIdx);
@@ -1966,7 +2122,7 @@ const App: React.FC = () => {
             maxSingleClear: nextMaxSingle,
             movesPlayed: nextMovesPlayed,
             blocksPlaced: nextBlocksPlaced,
-            elapsedSeconds: runElapsedSeconds,
+            elapsedSeconds: runElapsedSecondsRef.current,
             movesLeft: finalRemainingMoves,
             linesClearedTotal: nextLinesTotal,
             infiniteInventory,
@@ -1976,7 +2132,11 @@ const App: React.FC = () => {
           saveActiveGameSession(resolvedSnapshot);
         }
 
-        setTimeout(() => {
+        if (clearAnimTimerRef.current !== null) {
+          window.clearTimeout(clearAnimTimerRef.current);
+        }
+        clearAnimTimerRef.current = window.setTimeout(() => {
+          clearAnimTimerRef.current = null;
           setGrid(resolution.grid);
 
           if (resolution.bombsTriggered > 0) {
@@ -2048,7 +2208,6 @@ const App: React.FC = () => {
       maxSingleClear,
       movesPlayed,
       blocksPlaced,
-      runElapsedSeconds,
       infiniteInventory,
       history,
       isGameOver,
@@ -2061,35 +2220,48 @@ const App: React.FC = () => {
       showBriefingModal,
       lang,
       processLevelWin,
+      triggerSpecialToast,
       vibrateIfEnabled,
     ]
   );
 
   // --- Tap / Click Two-Step Intuitive Placement (Tap to Preview -> Tap Same Spot to Place) ---
-  const handleSelectShape = (index: number) => {
-    if (Date.now() - lastDragEndTimeRef.current < 160) return;
-    if (
-      isGameOver ||
-      showResetConfirm ||
-      clearingLines ||
-      levelResult ||
-      showRevivePrompt ||
-      showBriefingModal
-    )
-      return;
-    setHint(null);
-    setTapPreviewPos(null);
-    setSelectedShapeIdx((prev) => (prev === index ? null : index));
-  };
+  const handleSelectShape = useCallback(
+    (index: number) => {
+      if (Date.now() - lastDragEndTimeRef.current < 160) return;
+      if (
+        isGameOver ||
+        showResetConfirm ||
+        clearingLines ||
+        levelResult ||
+        showRevivePrompt ||
+        showBriefingModal
+      )
+        return;
+      setHint(null);
+      setTapPreviewPos(null);
+      setSelectedShapeIdx((prev) => (prev === index ? null : index));
+    },
+    [isGameOver, showResetConfirm, clearingLines, levelResult, showRevivePrompt, showBriefingModal]
+  );
 
-  const handleMouseEnterCell = (r: number, c: number) => {
-    if (isDragging) return;
-    if (selectedShapeIdx === null || tapPreviewPos) {
-      setHoverPos(null);
-      return;
-    }
-    setHoverPos({ r, c });
-  };
+  const handleMouseEnterCell = useCallback(
+    (r: number, c: number) => {
+      if (isDragging) return;
+      if (selectedShapeIdx === null || tapPreviewPos) {
+        if (lastHoverPosRef.current !== null) {
+          lastHoverPosRef.current = null;
+          setHoverPos(null);
+        }
+        return;
+      }
+      if (lastHoverPosRef.current?.r === r && lastHoverPosRef.current?.c === c) return;
+      const nextPos = { r, c };
+      lastHoverPosRef.current = nextPos;
+      setHoverPos(nextPos);
+    },
+    [isDragging, selectedShapeIdx, tapPreviewPos]
+  );
 
   const handleClickCell = useCallback(
     (r: number, c: number) => {
@@ -2169,72 +2341,103 @@ const App: React.FC = () => {
     ]
   );
 
-  // --- Native High-Precision Drag & Drop (1:1 Grid Snap + Hysteresis + Pre-Lift Jitter Filter) ---
-  const handleDragStart = (index: number, e: React.PointerEvent, trayCellSize: number) => {
-    if (
-      isGameOver ||
-      showResetConfirm ||
-      clearingLines ||
-      levelResult ||
-      showRevivePrompt ||
-      showBriefingModal
-    )
-      return;
+  const scheduleFloatingStyle = useCallback((x: number, y: number, opacity: string) => {
+    pendingDragStyleRef.current = { x, y, opacity };
+    if (dragRafRef.current !== null) return;
+    dragRafRef.current = window.requestAnimationFrame(() => {
+      dragRafRef.current = null;
+      const pending = pendingDragStyleRef.current;
+      if (pending && floatingShapeRef.current) {
+        floatingShapeRef.current.style.transform = `translate3d(${pending.x}px, ${pending.y}px, 0)`;
+        floatingShapeRef.current.style.opacity = pending.opacity;
+      }
+    });
+  }, []);
 
-    const gridCellSize = gridRef.current
-      ? gridRef.current.getBoundingClientRect().width / BOARD_SIZE
-      : 35;
+  // --- Native High-Precision Drag & Drop (1:1 Grid Snap + Hysteresis + Pre-Lift Jitter Filter + Zero-Reflow Caching) ---
+  const handleDragStart = useCallback(
+    (index: number, e: React.PointerEvent, trayCellSize: number) => {
+      if (
+        isGameOver ||
+        showResetConfirm ||
+        clearingLines ||
+        levelResult ||
+        showRevivePrompt ||
+        showBriefingModal
+      )
+        return;
 
-    const isTouch = e.pointerType === 'touch';
-    const shape = availableShapes[index];
-    const shapeCols = shape.matrix[0].length;
-    const shapeRows = shape.matrix.length;
-    const shapePixelWidth = shapeCols * trayCellSize;
-    const shapePixelHeight = shapeRows * trayCellSize;
+      // Measure grid & tray rects ONCE at drag start to eliminate 60-120Hz forced layout reflows during drag!
+      const gridRect = gridRef.current ? gridRef.current.getBoundingClientRect() : null;
+      const trayRect = trayRef.current ? trayRef.current.getBoundingClientRect() : null;
+      const gridCellSize = gridRect ? gridRect.width / BOARD_SIZE : 35;
 
-    // Configurable finger clearance above thumb so target cells stay unobstructed on mobile
-    const touchOffset = isTouch ? placementSettings.touchOffsetPx : 0;
+      const isTouch = e.pointerType === 'touch';
+      const shape = availableShapes[index];
+      if (!shape) return;
+      const shapeCols = shape.matrix[0].length;
+      const shapeRows = shape.matrix.length;
+      const shapePixelWidth = shapeCols * trayCellSize;
+      const shapePixelHeight = shapeRows * trayCellSize;
 
-    let grabOffsetX: number;
-    let grabOffsetY: number;
+      // Configurable finger clearance above thumb so target cells stay unobstructed on mobile
+      const touchOffset = isTouch ? placementSettings.touchOffsetPx : 0;
 
-    if (isTouch) {
-      grabOffsetX = shapePixelWidth / 2;
-      grabOffsetY = shapePixelHeight * 0.68;
-    } else {
-      const target = e.currentTarget as HTMLElement;
-      const rect = target.getBoundingClientRect();
-      const offsetLeft = (rect.width - shapePixelWidth) / 2;
-      const offsetTop = (rect.height - shapePixelHeight) / 2;
-      grabOffsetX = e.clientX - (rect.left + offsetLeft);
-      grabOffsetY = e.clientY - (rect.top + offsetTop);
-    }
+      let grabOffsetX: number;
+      let grabOffsetY: number;
 
-    dragInfoRef.current = {
-      shapeIdx: index,
-      gridCellSize,
-      trayCellSize,
-      touchOffset,
-      pointerId: e.pointerId,
-      grabOffsetX,
-      grabOffsetY,
-      isTouch,
-      startX: e.clientX,
-      startY: e.clientY,
-      hasDragged: false,
-    };
-    lockedCellRef.current = null;
-    pointerSamplesRef.current = [];
+      if (isTouch) {
+        grabOffsetX = shapePixelWidth / 2;
+        grabOffsetY = shapePixelHeight * 0.68;
+      } else {
+        const target = e.currentTarget as HTMLElement;
+        const rect = target.getBoundingClientRect();
+        const offsetLeft = (rect.width - shapePixelWidth) / 2;
+        const offsetTop = (rect.height - shapePixelHeight) / 2;
+        grabOffsetX = e.clientX - (rect.left + offsetLeft);
+        grabOffsetY = e.clientY - (rect.top + offsetTop);
+      }
 
-    setTapPreviewPos(null);
-    setIsDragging(true);
-    setIsCancelHover(false);
-    setHint(null);
+      dragInfoRef.current = {
+        shapeIdx: index,
+        gridCellSize,
+        trayCellSize,
+        touchOffset,
+        pointerId: e.pointerId,
+        grabOffsetX,
+        grabOffsetY,
+        isTouch,
+        startX: e.clientX,
+        startY: e.clientY,
+        hasDragged: false,
+        gridRect,
+        trayTop: trayRect ? trayRect.top : null,
+      };
+      lockedCellRef.current = null;
+      pointerSamplesRef.current = [];
+      lastHoverPosRef.current = null;
+      lastCancelHoverRef.current = false;
 
-    if (floatingShapeRef.current) {
-      floatingShapeRef.current.style.opacity = '0';
-    }
-  };
+      setTapPreviewPos(null);
+      setIsDragging(true);
+      setIsCancelHover(false);
+      setHint(null);
+
+      if (floatingShapeRef.current) {
+        floatingShapeRef.current.style.opacity = '0';
+      }
+    },
+    [
+      isGameOver,
+      showResetConfirm,
+      clearingLines,
+      levelResult,
+      showRevivePrompt,
+      showBriefingModal,
+      availableShapes,
+      placementSettings.touchOffsetPx,
+    ]
+  );
 
   const handlePointerMove = useCallback(
     (e: PointerEvent) => {
@@ -2254,21 +2457,18 @@ const App: React.FC = () => {
       const visualX = e.clientX - dragInfo.grabOffsetX * scale;
       const visualY = e.clientY - dragInfo.grabOffsetY * scale - dragInfo.touchOffset;
 
-      // Cancel zone when dragged back over or below the tray
-      let inCancelZone = false;
-      if (trayRef.current) {
-        const trayRect = trayRef.current.getBoundingClientRect();
-        if (e.clientY >= trayRect.top + 8) {
-          inCancelZone = true;
-        }
+      // Cancel zone check using cached trayTop (zero reflow!)
+      const inCancelZone = dragInfo.trayTop !== null && e.clientY >= dragInfo.trayTop + 8;
+      if (inCancelZone !== lastCancelHoverRef.current) {
+        lastCancelHoverRef.current = inCancelZone;
+        setIsCancelHover(inCancelZone);
       }
-      setIsCancelHover(inCancelZone);
 
       const now = Date.now();
+      const rect = dragInfo.gridRect;
 
-      if (gridRef.current && !inCancelZone) {
-        const rect = gridRef.current.getBoundingClientRect();
-        const cellSize = rect.width / BOARD_SIZE;
+      if (rect && !inCancelZone) {
+        const cellSize = dragInfo.gridCellSize;
         const rawC = (visualX - rect.left) / cellSize;
         const rawR = (visualY - rect.top) / cellSize;
 
@@ -2310,8 +2510,11 @@ const App: React.FC = () => {
 
           if (inRange) {
             // Record rolling pointer sample (last 180ms) for pre-lift jitter filtering
-            pointerSamplesRef.current.push({ r: targetR, c: targetC, valid, time: now });
-            pointerSamplesRef.current = pointerSamplesRef.current.filter((s) => now - s.time <= 180);
+            const samples = pointerSamplesRef.current;
+            samples.push({ r: targetR, c: targetC, valid, time: now });
+            while (samples.length > 0 && now - samples[0].time > 180) {
+              samples.shift();
+            }
 
             if (valid) {
               const changedCell =
@@ -2323,37 +2526,33 @@ const App: React.FC = () => {
                 if (dragInfo.isTouch) vibrateIfEnabled(6);
               }
 
-              // 1:1 Visual Grid-Slot Snap: what you see is 100% where it drops!
-              if (floatingShapeRef.current) {
-                const snapX = rect.left + targetC * cellSize;
-                const snapY = rect.top + targetR * cellSize;
-                floatingShapeRef.current.style.transform = `translate3d(${snapX}px, ${snapY}px, 0)`;
-                floatingShapeRef.current.style.opacity = '1';
-              }
+              // 1:1 Visual Grid-Slot Snap coalesced via rAF
+              const snapX = rect.left + targetC * cellSize;
+              const snapY = rect.top + targetR * cellSize;
+              scheduleFloatingStyle(snapX, snapY, '1');
             } else {
               lockedCellRef.current = null;
-              if (floatingShapeRef.current) {
-                floatingShapeRef.current.style.transform = `translate3d(${visualX}px, ${visualY}px, 0)`;
-                floatingShapeRef.current.style.opacity = '0.88';
-              }
+              scheduleFloatingStyle(visualX, visualY, '0.88');
             }
 
-            setHoverPos((prev) =>
-              prev?.r === targetR && prev?.c === targetC ? prev : { r: targetR, c: targetC }
-            );
+            if (lastHoverPosRef.current?.r !== targetR || lastHoverPosRef.current?.c !== targetC) {
+              const nextHover = { r: targetR, c: targetC };
+              lastHoverPosRef.current = nextHover;
+              setHoverPos(nextHover);
+            }
             return;
           }
         }
       }
 
       lockedCellRef.current = null;
-      if (floatingShapeRef.current) {
-        floatingShapeRef.current.style.transform = `translate3d(${visualX}px, ${visualY}px, 0)`;
-        floatingShapeRef.current.style.opacity = inCancelZone ? '0.45' : '0.95';
+      scheduleFloatingStyle(visualX, visualY, inCancelZone ? '0.45' : '0.95');
+      if (lastHoverPosRef.current !== null) {
+        lastHoverPosRef.current = null;
+        setHoverPos(null);
       }
-      setHoverPos(null);
     },
-    [availableShapes, grid, placementSettings.magneticSnap, vibrateIfEnabled]
+    [availableShapes, grid, placementSettings.magneticSnap, vibrateIfEnabled, scheduleFloatingStyle]
   );
 
   const handlePointerUp = useCallback(
@@ -2472,12 +2671,19 @@ const App: React.FC = () => {
         setSelectedShapeIdx(null);
       }
 
+      if (dragRafRef.current !== null) {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
+      }
+      pendingDragStyleRef.current = null;
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
       }
       dragInfoRef.current = null;
       lockedCellRef.current = null;
       pointerSamplesRef.current = [];
+      lastHoverPosRef.current = null;
+      lastCancelHoverRef.current = false;
       setIsDragging(false);
       setIsCancelHover(false);
       setHoverPos(null);
@@ -3297,7 +3503,7 @@ const App: React.FC = () => {
             className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
           >
             {!isCheckedIn && (
-              <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+              <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]" />
             )}
             <Calendar size={22} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
             <span className="text-xs font-bold truncate">{t('dailyCheckIn', lang)}</span>
@@ -3591,8 +3797,10 @@ const App: React.FC = () => {
             >
               {unlocked && (
                 <div
-                  className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full blur-3xl opacity-20 group-hover:opacity-35 transition-opacity"
-                  style={{ backgroundColor: world.accentColor }}
+                  className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full opacity-30 group-hover:opacity-45 transition-opacity"
+                  style={{
+                    background: `radial-gradient(circle, ${world.accentColor} 0%, transparent 70%)`,
+                  }}
                 />
               )}
               <div className="relative z-10 flex items-start justify-between gap-3">
@@ -3704,7 +3912,9 @@ const App: React.FC = () => {
                   </div>
                   <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 bg-slate-900/5 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/10">
                     {unlocked ? (
-                      <SouvenirArt souvenirId={chapter.souvenirId} unlocked={true} size={46} />
+                      <Suspense fallback={<div className="w-[46px] h-[46px]" />}>
+                        <SouvenirArt souvenirId={chapter.souvenirId} unlocked={true} size={46} />
+                      </Suspense>
                     ) : (
                       <Lock size={20} className="text-slate-400 dark:text-slate-500" />
                     )}
@@ -3837,14 +4047,22 @@ const App: React.FC = () => {
   };
 
   const renderSouvenirs = () => (
-    <SouvenirsVaultView
-      lang={lang}
-      styleTheme={styleTheme}
-      unlockedSouvenirs={unlockedSouvenirs}
-      coinsDisplay={formatItemDisplay(inventory.coins)}
-      onBack={() => setView('home')}
-      onOpenThemes={() => openShopOrWardrobe('themes')}
-    />
+    <Suspense
+      fallback={
+        <div className="min-h-[100dvh] flex items-center justify-center text-sm font-bold text-slate-500 dark:text-slate-400">
+          {lang === 'zh' ? '載入典藏室...' : 'Loading Vault...'}
+        </div>
+      }
+    >
+      <SouvenirsVaultView
+        lang={lang}
+        styleTheme={styleTheme}
+        unlockedSouvenirs={unlockedSouvenirs}
+        coinsDisplay={formatItemDisplay(inventory.coins)}
+        onBack={() => setView('home')}
+        onOpenThemes={() => openShopOrWardrobe('themes')}
+      />
+    </Suspense>
   );
 
   // --- Gameplay Screen: Balanced 3-Column Centered PC Arcade Stage + 1-Screen Mobile Ergonomics ---
@@ -3904,7 +4122,7 @@ const App: React.FC = () => {
     const activePreviewShapeIdx = selectedShapeIdx;
     const activePreviewPos = tapPreviewPos || hoverPos;
 
-    const previewCells: { r: number; c: number; color: string; valid: boolean }[] = [];
+    const previewMap = new Map<number, { color: string; valid: boolean }>();
     let anticipatedClearRows: number[] = [];
     let anticipatedClearCols: number[] = [];
 
@@ -3918,12 +4136,14 @@ const App: React.FC = () => {
       shape.matrix.forEach((row, dr) => {
         row.forEach((val, dc) => {
           if (val === 1) {
-            previewCells.push({
-              r: activePreviewPos.r + dr,
-              c: activePreviewPos.c + dc,
-              color: shape.color,
-              valid: isValid,
-            });
+            const pr = activePreviewPos.r + dr;
+            const pc = activePreviewPos.c + dc;
+            if (pr >= 0 && pr < BOARD_SIZE && pc >= 0 && pc < BOARD_SIZE) {
+              previewMap.set(pr * BOARD_SIZE + pc, {
+                color: shape.color,
+                valid: isValid,
+              });
+            }
           }
         });
       });
@@ -3937,21 +4157,32 @@ const App: React.FC = () => {
     }
 
     const totalAnticipatedLines = anticipatedClearRows.length + anticipatedClearCols.length;
+    const anticipatedRowSet = anticipatedClearRows.length > 0 ? new Set(anticipatedClearRows) : null;
+    const anticipatedColSet = anticipatedClearCols.length > 0 ? new Set(anticipatedClearCols) : null;
+    const clearingRowSet = clearingLines ? new Set(clearingLines.rows) : null;
+    const clearingColSet = clearingLines ? new Set(clearingLines.cols) : null;
+    const placedSet =
+      placedAnimationCells.length > 0
+        ? new Set(placedAnimationCells.map((p) => p.r * BOARD_SIZE + p.c))
+        : null;
 
-    const hintCells: { r: number; c: number; color: string }[] = [];
+    const hintMap = new Map<number, string>();
     if (hint && availableShapes[hint.shapeIdx]) {
       const shape = availableShapes[hint.shapeIdx];
       shape.matrix.forEach((row, dr) => {
         row.forEach((val, dc) => {
           if (val === 1) {
-            hintCells.push({ r: hint.r + dr, c: hint.c + dc, color: shape.color });
+            const hr = hint.r + dr;
+            const hc = hint.c + dc;
+            if (hr >= 0 && hr < BOARD_SIZE && hc >= 0 && hc < BOARD_SIZE) {
+              hintMap.set(hr * BOARD_SIZE + hc, shape.color);
+            }
           }
         });
       });
     }
 
     const nextLevelConfig = isLevelMode ? getNextLevelConfig() : null;
-    const noop = () => {};
 
     return (
       <div
@@ -4300,8 +4531,8 @@ const App: React.FC = () => {
                             special={s.special}
                             hp={s.hp}
                             styleTheme={styleTheme}
-                            onClick={noop}
-                            onMouseEnter={noop}
+                            onClick={NOOP}
+                            onMouseEnter={NOOP}
                           />
                         </div>
                         <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 leading-tight line-clamp-2">
@@ -4385,14 +4616,16 @@ const App: React.FC = () => {
               >
                 {grid.map((row, r) =>
                   row.map((cell, c) => {
-                    const isClearing =
-                      clearingLines &&
-                      (clearingLines.rows.includes(r) || clearingLines.cols.includes(c));
-                    const isPlacement = placedAnimationCells.some((p) => p.r === r && p.c === c);
-                    const preview = previewCells.find((g) => g.r === r && g.c === c);
-                    const hintCell = hintCells.find((h) => h.r === r && h.c === c);
-                    const willClear =
-                      anticipatedClearRows.includes(r) || anticipatedClearCols.includes(c);
+                    const cellKey = r * BOARD_SIZE + c;
+                    const isClearing = Boolean(
+                      clearingRowSet?.has(r) || clearingColSet?.has(c)
+                    );
+                    const isPlacement = Boolean(placedSet?.has(cellKey));
+                    const preview = previewMap.size > 0 ? previewMap.get(cellKey) : undefined;
+                    const hintColor = hintMap.size > 0 ? hintMap.get(cellKey) : undefined;
+                    const willClear = Boolean(
+                      anticipatedRowSet?.has(r) || anticipatedColSet?.has(c)
+                    );
 
                     let displayColor = cell.color;
                     let isGhost = false;
@@ -4414,24 +4647,26 @@ const App: React.FC = () => {
                         isValid = false;
                       }
                     } else if (
-                      hintCell &&
+                      hintColor &&
                       !cell.color &&
                       cell.special !== 'stone' &&
                       selectedShapeIdx === null &&
                       !isDragging
                     ) {
-                      displayColor = hintCell.color;
+                      displayColor = hintColor;
                       isHint = true;
                     }
 
                     return (
                       <div
-                        key={`${r}-${c}`}
+                        key={cellKey}
                         className={`relative w-full h-full min-w-0 min-h-0 ${
                           isClearing ? 'animate-clear z-10' : ''
                         }`}
                       >
                         <GridCell
+                          row={r}
+                          col={c}
                           color={displayColor}
                           special={cell.special}
                           hp={cell.hp}
@@ -4442,8 +4677,8 @@ const App: React.FC = () => {
                           isValid={isValid}
                           willClear={willClear}
                           styleTheme={styleTheme}
-                          onClick={() => handleClickCell(r, c)}
-                          onMouseEnter={() => handleMouseEnterCell(r, c)}
+                          onCellClick={handleClickCell}
+                          onCellMouseEnter={handleMouseEnterCell}
                         />
                       </div>
                     );
@@ -4882,29 +5117,45 @@ const App: React.FC = () => {
       )}
       {view === 'home' && renderHome()}
       {view === 'leaderboard' && (
-        <LeaderboardView
-          lang={lang}
-          profile={playerProfile}
-          isDeveloper={isDeveloper}
-          localScores={isDeveloper ? [] : localLeaderboard}
-          friendships={friendships}
-          incomingRequests={incomingFriendRequests}
-          outgoingRequests={outgoingFriendRequests}
-          onBack={() => setView('home')}
-          onOpenAccount={() => setShowAccountModal(true)}
-          onClearLocalScores={clearLocalLeaderboard}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-[100dvh] flex items-center justify-center text-sm font-bold text-slate-500 dark:text-slate-400">
+              {lang === 'zh' ? '載入排行榜...' : 'Loading Leaderboard...'}
+            </div>
+          }
+        >
+          <LeaderboardView
+            lang={lang}
+            profile={playerProfile}
+            isDeveloper={isDeveloper}
+            localScores={isDeveloper ? [] : localLeaderboard}
+            friendships={friendships}
+            incomingRequests={incomingFriendRequests}
+            outgoingRequests={outgoingFriendRequests}
+            onBack={() => setView('home')}
+            onOpenAccount={() => setShowAccountModal(true)}
+            onClearLocalScores={clearLocalLeaderboard}
+          />
+        </Suspense>
       )}
       {view === 'friends' && (
-        <FriendsView
-          lang={lang}
-          profile={playerProfile}
-          friendships={friendships}
-          incomingRequests={incomingFriendRequests}
-          outgoingRequests={outgoingFriendRequests}
-          onBack={() => setView('home')}
-          onOpenAccount={() => setShowAccountModal(true)}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-[100dvh] flex items-center justify-center text-sm font-bold text-slate-500 dark:text-slate-400">
+              {lang === 'zh' ? '載入好友名單...' : 'Loading Friends...'}
+            </div>
+          }
+        >
+          <FriendsView
+            lang={lang}
+            profile={playerProfile}
+            friendships={friendships}
+            incomingRequests={incomingFriendRequests}
+            outgoingRequests={outgoingFriendRequests}
+            onBack={() => setView('home')}
+            onOpenAccount={() => setShowAccountModal(true)}
+          />
+        </Suspense>
       )}
       {view === 'world-select' && renderWorldSelect()}
       {view === 'chapter-select' && renderChapterSelect()}
@@ -4912,109 +5163,131 @@ const App: React.FC = () => {
       {view === 'souvenirs' && renderSouvenirs()}
       {view === 'game' && renderGame()}
 
-      {/* Pinned Corner Wooden Fish Merit Mini-Game (hidden during gameplay where PC has inline dock & mobile stays unobstructed) */}
-      <WoodenFishWidget
-        merit={merit}
-        unconvertedMerit={unconvertedMerit}
-        autoTap={woodenFishAutoTap}
-        autoConvert={woodenFishAutoConvert}
-        bgSound={woodenFishBgSound}
-        isOnlineActive={isOnlineActive}
-        isSignedIn={Boolean(firebaseUser)}
-        lastAutoPulse={lastAutoPulse}
-        lastCoinPulse={lastCoinPulse}
-        onToggleAutoTap={() => {
-          if (!firebaseUser) {
-            setShowAccountModal(true);
-            return;
-          }
-          setWoodenFishAutoTap((v) => !v);
-        }}
-        onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
-        onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
-        onAddMerit={handleAddMerit}
-        onConvertAllMerit={handleConvertAllMerit}
-        onOpenAccount={() => setShowAccountModal(true)}
-        lang={lang}
-        styleTheme={styleTheme}
-        elevateOnMobile={false}
-        compactCorner={view !== 'landing' && view !== 'game' && view !== 'home'}
-      />
+      {/* Pinned Corner Wooden Fish Merit Mini-Game (only mounted on screens where corner dock is visible!) */}
+      {view !== 'landing' && view !== 'game' && view !== 'home' && (
+        <WoodenFishWidget
+          merit={merit}
+          unconvertedMerit={unconvertedMerit}
+          autoTap={woodenFishAutoTap}
+          autoConvert={woodenFishAutoConvert}
+          bgSound={woodenFishBgSound}
+          isOnlineActive={isOnlineActive}
+          isSignedIn={Boolean(firebaseUser)}
+          lastAutoPulse={lastAutoPulse}
+          lastCoinPulse={lastCoinPulse}
+          onToggleAutoTap={() => {
+            if (!firebaseUser) {
+              setShowAccountModal(true);
+              return;
+            }
+            setWoodenFishAutoTap((v) => !v);
+          }}
+          onToggleAutoConvert={() => setWoodenFishAutoConvert((v) => !v)}
+          onToggleBgSound={() => setWoodenFishBgSound((v) => !v)}
+          onAddMerit={handleAddMerit}
+          onConvertAllMerit={handleConvertAllMerit}
+          onOpenAccount={() => setShowAccountModal(true)}
+          lang={lang}
+          styleTheme={styleTheme}
+          elevateOnMobile={false}
+          compactCorner={true}
+        />
+      )}
 
-      {/* Global Theme Wardrobe & Premium Shop Modal */}
-      <ThemeWardrobeModal
-        isOpen={showShop}
-        initialTab={shopModalTab}
-        onClose={() => setShowShop(false)}
-        lang={lang}
-        activeStyleTheme={styleTheme}
-        ownedThemes={ownedThemes}
-        isDeveloper={isDeveloper}
-        inventory={inventory}
-        onSelectTheme={handleSelectStyleTheme}
-        onBuyTheme={handleBuyStyleTheme}
-        onBuyItem={handleBuyItem}
-        formatItemDisplay={formatItemDisplay}
-      />
+      {/* Global Theme Wardrobe & Premium Shop Modal (Lazy-loaded & mounted only when open) */}
+      {showShop && (
+        <Suspense fallback={null}>
+          <ThemeWardrobeModal
+            isOpen={showShop}
+            initialTab={shopModalTab}
+            onClose={() => setShowShop(false)}
+            lang={lang}
+            activeStyleTheme={styleTheme}
+            ownedThemes={ownedThemes}
+            isDeveloper={isDeveloper}
+            inventory={inventory}
+            onSelectTheme={handleSelectStyleTheme}
+            onBuyTheme={handleBuyStyleTheme}
+            onBuyItem={handleBuyItem}
+            formatItemDisplay={formatItemDisplay}
+          />
+        </Suspense>
+      )}
 
       {/* Pre-Level Chapter Mechanic Briefing Modal */}
-      <ChapterBriefingModal
-        level={briefingLevel}
-        isOpen={showBriefingModal}
-        lang={lang}
-        styleTheme={styleTheme}
-        onStart={handleCloseBriefing}
-      />
+      {showBriefingModal && (
+        <Suspense fallback={null}>
+          <ChapterBriefingModal
+            level={briefingLevel}
+            isOpen={showBriefingModal}
+            lang={lang}
+            styleTheme={styleTheme}
+            onStart={handleCloseBriefing}
+          />
+        </Suspense>
+      )}
 
       {/* Account & Sequential Player ID Modal */}
-      <AccountModal
-        isOpen={showAccountModal}
-        isOnboarding={isOnboardingProfile}
-        isSignedIn={Boolean(firebaseUser)}
-        isDeveloper={isDeveloper}
-        profile={playerProfile}
-        currentAvatarUrl={myAvatarUrl}
-        lang={lang}
-        authBusy={authBusy}
-        authError={authError}
-        onClose={() => {
-          setShowAccountModal(false);
-          setAuthError(null);
-        }}
-        onGoogleSignIn={() => handleGoogleSignIn(false)}
-        onCreateProfile={handleCreateProfile}
-        onUpdateProfile={handleUpdateProfile}
-        onSignOut={handleSignOut}
-      />
+      {showAccountModal && (
+        <Suspense fallback={null}>
+          <AccountModal
+            isOpen={showAccountModal}
+            isOnboarding={isOnboardingProfile}
+            isSignedIn={Boolean(firebaseUser)}
+            isDeveloper={isDeveloper}
+            profile={playerProfile}
+            currentAvatarUrl={myAvatarUrl}
+            lang={lang}
+            authBusy={authBusy}
+            authError={authError}
+            onClose={() => {
+              setShowAccountModal(false);
+              setAuthError(null);
+            }}
+            onGoogleSignIn={() => handleGoogleSignIn(false)}
+            onCreateProfile={handleCreateProfile}
+            onUpdateProfile={handleUpdateProfile}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
+      )}
 
       {/* Audio Volume & Placement Settings Modal (Zero Duplicate Theme Shortcut) */}
-      <SettingsModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-        lang={lang}
-        theme={theme}
-        styleTheme={styleTheme}
-        onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
-        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-        volume={sfxVolume}
-        muted={sfxMuted}
-        onChangeVolume={handleChangeVolume}
-        onToggleMute={handleToggleMute}
-        woodenFishBgSound={woodenFishBgSound}
-        onToggleWoodenFishBgSound={() => setWoodenFishBgSound((v) => !v)}
-        placementSettings={placementSettings}
-        onUpdatePlacementSettings={handleUpdatePlacementSettings}
-        onResetPlacementSettings={handleResetPlacementSettings}
-      />
+      {showSettingsModal && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={showSettingsModal}
+            onClose={() => setShowSettingsModal(false)}
+            lang={lang}
+            theme={theme}
+            styleTheme={styleTheme}
+            onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
+            onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+            volume={sfxVolume}
+            muted={sfxMuted}
+            onChangeVolume={handleChangeVolume}
+            onToggleMute={handleToggleMute}
+            woodenFishBgSound={woodenFishBgSound}
+            onToggleWoodenFishBgSound={() => setWoodenFishBgSound((v) => !v)}
+            placementSettings={placementSettings}
+            onUpdatePlacementSettings={handleUpdatePlacementSettings}
+            onResetPlacementSettings={handleResetPlacementSettings}
+          />
+        </Suspense>
+      )}
 
       {/* Auto-Popup & Corner-Accessible Update Changelog Modal */}
-      <ChangelogModal
-        isOpen={showChangelog}
-        onClose={handleCloseChangelog}
-        lang={lang}
-        styleTheme={styleTheme}
-        showDontShowOption={changelogAutoMode}
-      />
+      {showChangelog && (
+        <Suspense fallback={null}>
+          <ChangelogModal
+            isOpen={showChangelog}
+            onClose={handleCloseChangelog}
+            lang={lang}
+            styleTheme={styleTheme}
+            showDontShowOption={changelogAutoMode}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
