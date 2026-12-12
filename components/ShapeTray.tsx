@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowLeftRight, Lock } from 'lucide-react';
 import { ShapeObj, StyleThemeId } from '../types';
 import ShapeRenderer from './ShapeRenderer';
 import { getThemeClasses } from '../utils/themes';
@@ -14,6 +15,10 @@ interface ShapeTrayProps {
   onDragStart: (index: number, e: React.PointerEvent, cellSize: number) => void;
   trayRef?: React.RefObject<HTMLDivElement>;
   compactDesktop?: boolean;
+  heldShape?: ShapeObj | null;
+  holdUsed?: boolean;
+  onHoldSwap?: () => void;
+  holdLabel?: string;
 }
 
 const ShapeTray: React.FC<ShapeTrayProps> = ({
@@ -26,19 +31,24 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   onDragStart,
   trayRef,
   compactDesktop = false,
+  heldShape = null,
+  holdUsed = false,
+  onHoldSwap,
+  holdLabel,
 }) => {
   const themeCls = getThemeClasses(styleTheme);
+
+  const heldMaxDim = heldShape
+    ? Math.max(heldShape.matrix.length, heldShape.matrix[0].length)
+    : 1;
+  const heldCellSize = heldMaxDim >= 5 ? 8 : heldMaxDim === 4 ? 10 : heldMaxDim === 3 ? 11.5 : 13;
 
   return (
     <div
       ref={trayRef}
-      className={`relative flex justify-center items-center gap-2.5 sm:gap-3 w-full px-2.5 py-2.5 touch-none select-none rounded-2xl transition-colors duration-150 ${
-        compactDesktop ? 'min-h-[108px]' : 'h-[108px] sm:h-[112px]'
-      } ${
-        isCancelHover
-          ? 'bg-rose-500/15 ring-2 ring-rose-400/75'
-          : ''
-      }`}
+      className={`relative flex justify-center items-center gap-2 sm:gap-2.5 w-full px-2 py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
+        compactDesktop ? 'min-h-[104px]' : 'h-[104px] sm:h-[110px]'
+      } ${isCancelHover ? 'bg-rose-500/15 ring-2 ring-rose-400/75' : ''}`}
     >
       {isCancelHover && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-rose-500/20">
@@ -48,21 +58,64 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
         </div>
       )}
 
+      {/* Tactical Hold Vault Slot (Swap/Stash 1 block per turn — key differentiator vs original 1010!) */}
+      {onHoldSwap && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onHoldSwap();
+          }}
+          disabled={holdUsed || (selectedIndex === null && !heldShape)}
+          aria-label={holdLabel || t('holdAction')}
+          title={holdUsed ? t('holdLocked') : t('holdHint')}
+          className={`relative flex flex-col items-center justify-center w-[62px] sm:w-[70px] h-[82px] sm:h-[88px] shrink-0 rounded-xl border-2 transition-transform active:scale-95 ${
+            heldShape
+              ? 'border-amber-400/75 dark:border-amber-400/55 bg-amber-500/10 dark:bg-amber-500/10'
+              : 'border-dashed border-slate-300/90 dark:border-white/20 bg-slate-900/5 dark:bg-white/[0.04]'
+          } ${
+            holdUsed
+              ? 'opacity-45 cursor-not-allowed'
+              : selectedIndex !== null || heldShape
+              ? 'cursor-pointer hover:border-amber-400'
+              : 'opacity-70 cursor-default'
+          }`}
+        >
+          <span className="absolute top-1 inset-x-1 text-center text-[9px] font-mono font-extrabold tracking-wider uppercase text-amber-600 dark:text-amber-300 flex items-center justify-center gap-0.5">
+            {holdUsed && <Lock size={8} />}
+            <span>{holdLabel || t('holdSlot')}</span>
+          </span>
+          <div className="mt-2.5 flex items-center justify-center">
+            {heldShape ? (
+              <ShapeRenderer
+                matrix={heldShape.matrix}
+                color={heldShape.color}
+                cellSize={heldCellSize}
+                styleTheme={styleTheme}
+              />
+            ) : (
+              <ArrowLeftRight size={17} className="text-slate-400 dark:text-slate-500" />
+            )}
+          </div>
+        </button>
+      )}
+
       {shapes.map((shape, idx) => {
         const isSelected = selectedIndex === idx;
         const isDragging = draggingIndex === idx;
         const maxDim = Math.max(shape.matrix.length, shape.matrix[0].length);
         const trayCellSize = compactDesktop
           ? maxDim >= 5
-            ? 13
+            ? 12
             : maxDim === 4
-            ? 15
-            : 17
+            ? 14
+            : 16
           : maxDim >= 5
-          ? 14
+          ? 13
           : maxDim === 4
-          ? 16
-          : 19;
+          ? 15
+          : 18;
 
         return (
           <div
@@ -76,7 +129,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
               onSelectShape(idx);
             }}
             className={`
-              relative flex items-center justify-center flex-1 max-w-[104px] aspect-square
+              relative flex items-center justify-center flex-1 max-w-[96px] aspect-square
               rounded-xl transition-transform duration-100 cursor-grab active:cursor-grabbing border
               ${isSelected ? themeCls.traySlotSelected : themeCls.traySlot}
               ${isDragging ? 'opacity-20 scale-95' : 'opacity-100'}

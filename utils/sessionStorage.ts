@@ -1,16 +1,23 @@
 import { BOARD_SIZE, CHAPTERS } from '../constants';
 import { GameState, GridType, Inventory, LevelConfig, ShapeObj } from '../types';
+import { getTodayDateKey } from './dailyChallenge';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'blockfit-active-session-v1';
 
 export interface SavedActiveSession {
   version: 1;
   savedAt: number;
-  gameMode: 'infinite' | 'level';
+  gameMode: 'infinite' | 'level' | 'daily';
+  dailyDateKey?: string | null;
+  dailyDealIndex?: number;
   levelId: string | null;
   grid: GridType;
   score: number;
   availableShapes: ShapeObj[];
+  heldShape?: ShapeObj | null;
+  holdUsedThisTurn?: boolean;
+  feverCharge?: number;
+  feverTurnsLeft?: number;
   comboCount: number;
   comboGrace: number;
   streak: number;
@@ -47,18 +54,20 @@ const isValidGrid = (grid: unknown): grid is GridType => {
   );
 };
 
+const isValidShapeObj = (s: unknown): s is ShapeObj =>
+  Boolean(
+    s &&
+      typeof s === 'object' &&
+      typeof (s as ShapeObj).id === 'string' &&
+      typeof (s as ShapeObj).color === 'string' &&
+      Array.isArray((s as ShapeObj).matrix) &&
+      (s as ShapeObj).matrix.length > 0 &&
+      (s as ShapeObj).matrix.every((r: unknown) => Array.isArray(r) && r.length > 0)
+  );
+
 const isValidShapes = (shapes: unknown): shapes is ShapeObj[] => {
   if (!Array.isArray(shapes) || shapes.length > 3) return false;
-  return shapes.every(
-    (s) =>
-      s &&
-      typeof s === 'object' &&
-      typeof s.id === 'string' &&
-      typeof s.color === 'string' &&
-      Array.isArray(s.matrix) &&
-      s.matrix.length > 0 &&
-      s.matrix.every((r: unknown) => Array.isArray(r) && r.length > 0)
-  );
+  return shapes.every(isValidShapeObj);
 };
 
 const sanitizeInventory = (inv: unknown): Inventory => {
@@ -131,7 +140,12 @@ export const loadActiveGameSession = (): RestoredActiveSession | null => {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedActiveSession>;
     if (parsed.version !== 1) return null;
-    if (parsed.gameMode !== 'infinite' && parsed.gameMode !== 'level') return null;
+    if (parsed.gameMode !== 'infinite' && parsed.gameMode !== 'level' && parsed.gameMode !== 'daily') {
+      return null;
+    }
+    if (parsed.gameMode === 'daily' && parsed.dailyDateKey !== getTodayDateKey()) {
+      return null;
+    }
     if (!isValidGrid(parsed.grid)) return null;
     if (!isValidShapes(parsed.availableShapes)) return null;
     if (typeof parsed.score !== 'number' || !Number.isFinite(parsed.score) || parsed.score < 0) {
@@ -156,10 +170,16 @@ export const loadActiveGameSession = (): RestoredActiveSession | null => {
       version: 1,
       savedAt: safeNonNeg(parsed.savedAt, Date.now()),
       gameMode: parsed.gameMode,
+      dailyDateKey: typeof parsed.dailyDateKey === 'string' ? parsed.dailyDateKey : null,
+      dailyDealIndex: safeNonNeg(parsed.dailyDealIndex, 0),
       levelId: parsed.levelId ?? null,
       grid: parsed.grid,
       score: safeNonNeg(parsed.score),
       availableShapes: parsed.availableShapes,
+      heldShape: isValidShapeObj(parsed.heldShape) ? parsed.heldShape : null,
+      holdUsedThisTurn: Boolean(parsed.holdUsedThisTurn),
+      feverCharge: Math.min(100, safeNonNeg(parsed.feverCharge, 0)),
+      feverTurnsLeft: Math.min(5, safeNonNeg(parsed.feverTurnsLeft, 0)),
       comboCount: safeNonNeg(parsed.comboCount),
       comboGrace: safeNonNeg(parsed.comboGrace),
       streak: safeNonNeg(parsed.streak),
@@ -171,7 +191,7 @@ export const loadActiveGameSession = (): RestoredActiveSession | null => {
       movesLeft: safeNonNeg(parsed.movesLeft),
       linesClearedTotal: safeNonNeg(parsed.linesClearedTotal),
       infiniteInventory: sanitizeInventory(parsed.infiniteInventory),
-      history: Array.isArray(parsed.history) ? parsed.history.slice(-10) : [],
+      history: Array.isArray(parsed.history) ? parsed.history.slice(-3) : [],
       levelConfig,
       chapterId,
       worldId,

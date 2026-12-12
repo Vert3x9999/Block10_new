@@ -14,6 +14,7 @@ import {
   Languages,
   Check,
   ShieldCheck,
+  Layers,
 } from 'lucide-react';
 import { PlacementSettings, PlacementMode, MagneticSnapLevel, StyleThemeId } from '../types';
 import { playVolumeTestSound } from '../utils/soundEffects';
@@ -382,6 +383,34 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     placementSettings.hapticsEnabled ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-200/70 dark:border-white/5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Layers size={15} className="text-sky-500 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    {t('boardViewLabel', lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {t('boardViewHint', lang)}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() =>
+                  onUpdatePlacementSettings({
+                    boardViewMode: placementSettings.boardViewMode === '2.5d' ? '2d' : '2.5d',
+                  })
+                }
+                className={`h-8 px-3 rounded-xl text-xs font-extrabold shrink-0 transition-all border ${
+                  placementSettings.boardViewMode === '2.5d'
+                    ? 'bg-indigo-600 border-indigo-500 text-white shadow-sm'
+                    : 'bg-white dark:bg-[#131722] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {placementSettings.boardViewMode === '2.5d' ? '2.5D' : '2D'}
               </button>
             </div>
           </div>

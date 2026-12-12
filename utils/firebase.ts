@@ -36,6 +36,7 @@ import {
   FriendProfileEntry,
 } from '../types';
 import { isValidAvatarDataUrl } from './avatarUtils';
+import { isValidStyleTheme } from './themes';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -516,10 +517,9 @@ export async function submitGlobalScore(
   const safeMoves = clampInt(stats.movesPlayed, 0, 100000);
   const safeBlocks = clampInt(stats.blocksPlaced, 0, 500000);
   const safeDuration = clampInt(stats.durationSec, 0, 86400);
-  const safeTheme: StyleThemeId | undefined =
-    stats.styleTheme === 'toybox' || stats.styleTheme === 'matte' || stats.styleTheme === 'prism'
-      ? stats.styleTheme
-      : undefined;
+  const safeTheme: StyleThemeId | undefined = isValidStyleTheme(stats.styleTheme)
+    ? stats.styleTheme
+    : undefined;
 
   const timestampMs = Date.now();
   const scoreId = `${profile.uid.slice(0, 12)}_${timestampMs}_${Math.random().toString(36).slice(2, 6)}`;

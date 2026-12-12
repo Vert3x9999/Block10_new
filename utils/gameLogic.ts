@@ -560,6 +560,37 @@ export const checkGameOver = (grid: GridType, shapes: ShapeDefinition[]): boolea
   return true;
 };
 
+// Check if game over accounting for an unused Tactical Hold Vault piece
+export const checkGameOverWithHold = (
+  grid: GridType,
+  shapes: ShapeDefinition[],
+  heldShape: ShapeDefinition | null,
+  holdUsedThisTurn: boolean
+): boolean => {
+  if (shapes.length === 0) return false;
+  for (const shape of shapes) {
+    if (canShapeFitAnywhere(grid, shape)) {
+      return false;
+    }
+  }
+  if (!holdUsedThisTurn && heldShape && canShapeFitAnywhere(grid, heldShape)) {
+    return false;
+  }
+  return true;
+};
+
+// Check if every non-stone cell on the 10x10 board is completely empty (Perfect Clear!)
+export const isBoardPerfectClear = (grid: GridType): boolean => {
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = grid[r][c];
+      if (cell.special === 'stone') continue;
+      if (cell.color !== null) return false;
+    }
+  }
+  return true;
+};
+
 // Rotate Matrix 90 degrees clockwise
 export const rotateShapeMatrix = (matrix: ShapeDefinition): ShapeDefinition => {
   const rows = matrix.length;

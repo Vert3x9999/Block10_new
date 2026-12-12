@@ -1,6 +1,15 @@
 export type SpecialCellType = 'stone' | 'frost' | 'prism' | 'void' | 'hourglass' | 'bomb';
 
-export type StyleThemeId = 'toybox' | 'matte' | 'prism';
+export type StyleThemeId =
+  | 'toybox'
+  | 'matte'
+  | 'prism'
+  | 'sakura'
+  | 'cyber'
+  | 'imperial'
+  | 'pixel';
+
+export type BoardViewMode = '2.5d' | '2d';
 
 export interface StyleThemeConfig {
   id: StyleThemeId;
@@ -46,6 +55,25 @@ export interface GameState {
   blocksPlaced?: number;
   movesLeft: number;
   linesClearedTotal: number;
+  heldShape?: ShapeObj | null;
+  holdUsedThisTurn?: boolean;
+  feverCharge?: number;
+  feverTurnsLeft?: number;
+  dailyDealIndex?: number;
+}
+
+export interface DailyChallengeRecord {
+  dateKey: string;
+  bestScore: number;
+  medal: 0 | 1 | 2 | 3;
+  claimedMedals: number[];
+  completed: boolean;
+}
+
+export interface DailyChallengeStore {
+  streak: number;
+  lastCompletedDate: string | null;
+  records: Record<string, DailyChallengeRecord>;
 }
 
 // --- Level & Campaign Mode Types ---
@@ -210,6 +238,7 @@ export interface PlacementSettings {
   touchOffsetPx: number;
   showClearPreview: boolean;
   hapticsEnabled: boolean;
+  boardViewMode: BoardViewMode;
 }
 
 // --- Friends & Custom Avatar Types ---

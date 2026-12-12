@@ -44,17 +44,17 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
-      icon: Smartphone,
+      icon: Sparkles,
       accent: 'text-sky-500',
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '全新儀式感登入頁與手機簡潔排版'
-          : 'Ceremonial Login Screen & Airy Mobile Layout',
+          ? '2.5D 立體桌遊視角 × 四大全新精品主題'
+          : '2.5D Tabletop Depth & 7 Unified Artisan Themes',
       desc:
         lang === 'zh'
-          ? '獨立啟動登入大廳搭配更新日誌入口；手機主畫面精簡收斂為一屏直覺操作，告別擁擠感。'
-          : 'Dedicated entry hall with quick changelog access and a spacious one-screen mobile home hub.',
+          ? '新增一鍵切換「2.5D 立體積木盤面」，同步推出京都櫻花漆器、霓虹賽博、紫禁黑金、復古 8-Bit 像素共 7 款全域換裝！'
+          : 'New 1-tap 2.5D tabletop depth mode plus 4 new themes (Sakura Lacquer, Neon Cyber, Imperial Gold, 8-Bit Pixel)!',
     },
     {
       icon: Crown,
@@ -62,38 +62,38 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '主線 100 關無道具三星循序漸進重構'
-          : '100-Level Fair Itemless 3-Crown Rebalance',
+          ? '戰術暫存格 Hold・Fever ×1.5 超載爆發・完美清盤獎'
+          : 'Tactical Hold Vault · Fever ×1.5 · Perfect Clear Bonus',
       desc:
         lang === 'zh'
-          ? '新增放置得分（每格 +30）、2 步連擊寬限節奏、炸彈／虛空重生與第 9 章重力連鎖，全關卡無道具皆可三星。'
-          : 'Added placement points (+30/cell), 2-move rhythm combo grace, dynamic tile respawns, and gravity cascades.',
+          ? '盤面放不下時可用 HOLD 暫存方塊；連消蓄滿能量進入 5 步 1.5 倍 Fever 狀態；清空全盤額外狂拿 +5,000 分與 +20 金幣！'
+          : 'Stash awkward blocks in the Hold Vault, charge 5-turn ×1.5 Fever overdrive, and earn +5,000 pts + 20 coins for a full board clear!',
     },
     {
       icon: Compass,
-      accent: 'text-violet-500',
-      bg: 'bg-violet-500/15 border-violet-400/30',
-      title:
-        lang === 'zh'
-          ? '10 件互動式博物館紀念品'
-          : '10 Interactive Kinetic Museum Souvenirs',
-      desc:
-        lang === 'zh'
-          ? '輕觸展台文物觸發專屬動畫與音效——黃金羅盤磁針慣性旋轉、時光沙漏 180° 翻轉、大師皇冠金芒綻放！'
-          : 'Tap unlocked relics for custom physics & audio—magnetic compass needle spin, 180° hourglass flip, and more!',
-    },
-    {
-      icon: Palette,
       accent: 'text-emerald-500',
       bg: 'bg-emerald-500/15 border-emerald-400/30',
       title:
         lang === 'zh'
-          ? '玩具盒街機風與三大全域換裝主題'
-          : 'Toybox Arcade Style & 3 Unified Themes',
+          ? '每日全球統一種子挑戰 · 銅銀金獎牌與每日連勝'
+          : 'Daily Seeded Global Challenge & Streak Medals',
       desc:
         lang === 'zh'
-          ? '每次進入隨機炫彩 Block10 Logo、24K 純金金幣，購買切換主題將同步更換所有方形積木與介面材質。'
-          : 'Random prism Block10 logo on every visit, 24K gold coins, and unified square-tile material themes.',
+          ? '每天同步生成一局 25 步全球相同開局與發牌順序！突破分數線領取銅銀金三階金幣獎勵與連勝紀錄。'
+          : 'Compete on the same seeded 25-move daily puzzle worldwide, unlocking Bronze/Silver/Gold coin rewards and daily streaks.',
+    },
+    {
+      icon: Smartphone,
+      accent: 'text-violet-500',
+      bg: 'bg-violet-500/15 border-violet-400/30',
+      title:
+        lang === 'zh'
+          ? '60fps 零卡頓引擎・五聲音階連擊音效・微震回饋'
+          : 'Zero-Stutter 60fps Engine, Pentatonic Combos & Impact Polish',
+      desc:
+        lang === 'zh'
+          ? '徹底移除落子寫盤卡頓與拖曳模糊，加入浮空連擊字效、微震衝擊、音樂音階升調與桌機快捷鍵（1/2/3、H、R、Z）。'
+          : 'Smooth 60fps placement, floating callouts, subtle impact bump, escalating combo pitch, and desktop hotkeys (1/2/3, H, R, Z).',
     },
   ];
 
@@ -166,10 +166,10 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
           <div className="pt-2 px-1 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
             <History size={14} className="shrink-0 mt-0.5 opacity-70" />
             <span>
-              <strong className="font-mono text-slate-700 dark:text-slate-300">v2.1.0</strong> ·{' '}
+              <strong className="font-mono text-slate-700 dark:text-slate-300">v2.2.0</strong> ·{' '}
               {lang === 'zh'
-                ? '全服跨裝置排行榜、專屬 ID 好友系統、禪意敲木魚與在線 120 分鐘道具獎勵。'
-                : 'Global cross-device leaderboard, Player ID friends system, Zen Wooden Fish & 120-min online rewards.'}
+                ? '儀式感登入頁、10 件互動式博物館文物、100 關無道具三星平衡重構與全域紀錄統計。'
+                : 'Ceremonial login hall, 10 interactive museum relics, 100-level fair rebalance & detailed telemetry.'}
             </span>
           </div>
         </div>

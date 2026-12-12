@@ -88,6 +88,83 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
   background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
 }
 
+/* 4. KYOTO SAKURA LACQUER */
+html[data-style-theme='sakura'].dark .app-canvas {
+  background-color: #160c16;
+  background-image:
+    radial-gradient(ellipse 70% 50% at 18% 10%, rgba(232, 106, 135, 0.18), transparent 62%),
+    radial-gradient(ellipse 65% 48% at 84% 16%, rgba(229, 185, 76, 0.11), transparent 58%),
+    linear-gradient(rgba(249, 168, 212, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(249, 168, 212, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
+}
+html[data-style-theme='sakura']:not(.dark) .app-canvas {
+  background-color: #fdf4f6;
+  background-image:
+    radial-gradient(ellipse 72% 48% at 20% 8%, rgba(244, 114, 182, 0.16), transparent 60%),
+    radial-gradient(ellipse 62% 45% at 85% 12%, rgba(92, 163, 125, 0.12), transparent 58%),
+    linear-gradient(rgba(217, 78, 114, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(217, 78, 114, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
+}
+
+/* 5. NEON CYBERPUNK MATRIX */
+html[data-style-theme='cyber'].dark .app-canvas {
+  background-color: #050812;
+  background-image:
+    radial-gradient(ellipse 70% 48% at 22% 10%, rgba(0, 229, 255, 0.16), transparent 60%),
+    radial-gradient(ellipse 65% 46% at 80% 14%, rgba(255, 42, 109, 0.15), transparent 58%),
+    linear-gradient(rgba(0, 229, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 42, 109, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+}
+html[data-style-theme='cyber']:not(.dark) .app-canvas {
+  background-color: #eef8ff;
+  background-image:
+    radial-gradient(ellipse 70% 48% at 20% 8%, rgba(0, 200, 255, 0.16), transparent 60%),
+    radial-gradient(ellipse 60% 44% at 82% 14%, rgba(184, 41, 255, 0.12), transparent 58%),
+    linear-gradient(rgba(0, 180, 216, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 180, 216, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+}
+
+/* 6. IMPERIAL BLACK-GOLD PALACE */
+html[data-style-theme='imperial'].dark .app-canvas {
+  background-color: #0c0906;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 50% 4%, rgba(234, 179, 8, 0.14), transparent 62%),
+    radial-gradient(ellipse 60% 45% at 15% 85%, rgba(200, 55, 55, 0.10), transparent 58%),
+    linear-gradient(rgba(234, 179, 8, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(234, 179, 8, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+}
+html[data-style-theme='imperial']:not(.dark) .app-canvas {
+  background-color: #f6f0e4;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 50% 4%, rgba(217, 119, 6, 0.14), transparent 62%),
+    linear-gradient(rgba(146, 64, 14, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(146, 64, 14, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 42px 42px, 42px 42px;
+}
+
+/* 7. RETRO 8-BIT PIXEL ARCADE */
+html[data-style-theme='pixel'].dark .app-canvas {
+  background-color: #0d101d;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(37, 104, 239, 0.16), transparent 60%),
+    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+html[data-style-theme='pixel']:not(.dark) .app-canvas {
+  background-color: #e8eef7;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(37, 104, 239, 0.13), transparent 60%),
+    linear-gradient(rgba(51, 65, 85, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(51, 65, 85, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+
 .no-touch-action {
   touch-action: none;
 }
@@ -130,6 +207,56 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
       radial-gradient(ellipse 70% 45% at 80% 18%, rgba(168, 85, 247, 0.13), transparent 60%);
     background-size: 100% 100%, 100% 100%;
   }
+  html[data-style-theme='sakura'].dark .app-canvas,
+  html[data-style-theme='sakura']:not(.dark) .app-canvas {
+    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(232, 106, 135, 0.15), transparent 65%);
+    background-size: 100% 100%;
+  }
+  html[data-style-theme='cyber'].dark .app-canvas,
+  html[data-style-theme='cyber']:not(.dark) .app-canvas {
+    background-image:
+      radial-gradient(ellipse 75% 45% at 25% 8%, rgba(0, 229, 255, 0.14), transparent 60%),
+      radial-gradient(ellipse 70% 45% at 80% 16%, rgba(255, 42, 109, 0.12), transparent 60%);
+    background-size: 100% 100%, 100% 100%;
+  }
+  html[data-style-theme='imperial'].dark .app-canvas,
+  html[data-style-theme='imperial']:not(.dark) .app-canvas {
+    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(234, 179, 8, 0.13), transparent 65%);
+    background-size: 100% 100%;
+  }
+  html[data-style-theme='pixel'].dark .app-canvas,
+  html[data-style-theme='pixel']:not(.dark) .app-canvas {
+    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(37, 104, 239, 0.13), transparent 65%);
+    background-size: 100% 100%;
+  }
+}
+
+/* =========================================================
+   2.5D TABLETOP PERSPECTIVE STAGE & OVERDRIVE FEVER GLOW
+   ========================================================= */
+.board-stage-25d {
+  perspective: 1150px;
+  perspective-origin: 50% 40%;
+}
+
+.board-chassis-25d {
+  transform: rotateX(7.5deg);
+  border-bottom-width: 7px;
+  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.34);
+}
+.dark .board-chassis-25d {
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.68);
+}
+
+.cell-25d-raised {
+  transform: translateY(-2px);
+}
+
+.fever-board-glow {
+  border-color: #fbbf24 !important;
+  box-shadow:
+    0 0 0 2px rgba(251, 191, 36, 0.65),
+    0 18px 46px rgba(245, 158, 11, 0.32) !important;
 }
 
 /* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC */
@@ -313,6 +440,39 @@ html[data-style-theme='prism']:not(.dark) .app-canvas {
   0% { transform: scale(0.75); opacity: 0.85; }
   100% { transform: scale(1.75); opacity: 0; }
 }
+@keyframes board-bump {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-2px, 1.5px, 0); }
+  55% { transform: translate3d(2px, -1px, 0); }
+  80% { transform: translate3d(-1px, 1px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+.animate-board-bump {
+  animation: board-bump 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes callout-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1.08);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(0.94);
+  }
+}
+.animate-callout-pop {
+  animation: callout-pop 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @keyframes modal-enter {
   0% { opacity: 0; transform: scale(0.95) translateY(8px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
@@ -438,6 +598,8 @@ html.app-paused *::after {
   .animate-gold-glint,
   .animate-relic-float,
   .animate-zen-ripple,
+  .animate-board-bump,
+  .animate-callout-pop,
   .animate-modal-enter,
   .animate-relic-cube-pop,
   .animate-relic-core-pulse,

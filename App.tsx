@@ -18,6 +18,7 @@ import {
   StyleThemeId,
   SpecialCellType,
   RunTelemetry,
+  DailyChallengeStore,
 } from './types';
 import {
   BOARD_SIZE,
@@ -34,6 +35,8 @@ import {
   CHANGELOG_SKIP_KEY,
   CHANGELOG_SESSION_KEY,
   LATEST_CHANGELOG_VERSION,
+  DAILY_CHALLENGE_MAX_MOVES,
+  DAILY_MEDAL_TARGETS,
 } from './constants';
 import {
   createEmptyGrid,
@@ -43,15 +46,28 @@ import {
   findClearedLines,
   findAnticipatedClearedLines,
   resolveClearedLines,
-  checkGameOver,
+  checkGameOverWithHold,
+  isBoardPerfectClear,
   findBestMove,
   rotateShapeMatrix,
   generateSmartShapes,
 } from './utils/gameLogic';
 import {
+  getTodayDateKey,
+  formatShortDateLabel,
+  createDailyGrid,
+  generateDailyDeal,
+  loadDailyChallengeStore,
+  recordDailyChallengeResult,
+  getDailyMedalForScore,
+} from './utils/dailyChallenge';
+import {
   playPlaceSound,
   playLockPreviewSound,
   playClearSound,
+  playHoldSound,
+  playFeverSound,
+  playPerfectClearSound,
   playBombSound,
   playBonusMoveSound,
   playGameOverSound,
@@ -87,7 +103,7 @@ import {
   subscribeOutgoingFriendRequests,
 } from './utils/firebase';
 import { t } from './utils/translations';
-import { STYLE_THEMES, DEFAULT_OWNED_THEMES, getThemeClasses } from './utils/themes';
+import { STYLE_THEMES, DEFAULT_OWNED_THEMES, getThemeClasses, isValidStyleTheme } from './utils/themes';
 import {
   loadActiveGameSession,
   saveActiveGameSession,
@@ -156,11 +172,16 @@ import {
   ArrowDown,
   ChevronRight,
   ScrollText,
+  Flame,
+  Award,
+  Layers,
 } from 'lucide-react';
 
 interface DragInfo {
   shapeIdx: number;
   gridCellSize: number;
+  gridCellSizeX: number;
+  gridCellSizeY: number;
   trayCellSize: number;
   touchOffset: number;
   pointerId: number;
@@ -193,7 +214,7 @@ type ViewState =
   | 'chapter-select'
   | 'level-select'
   | 'souvenirs';
-type GameMode = 'infinite' | 'level';
+type GameMode = 'infinite' | 'level' | 'daily';
 
 const useMediaQuery = (query: string): boolean => {
   const [matches, setMatches] = useState<boolean>(() =>
@@ -220,6 +241,7 @@ const DEFAULT_PLACEMENT_SETTINGS: PlacementSettings = {
   touchOffsetPx: 72,
   showClearPreview: true,
   hapticsEnabled: true,
+  boardViewMode: '2.5d',
 };
 
 const triggerHaptic = (ms: number) => {
@@ -362,7 +384,7 @@ const App: React.FC = () => {
   });
   const [styleTheme, setStyleTheme] = useState<StyleThemeId>(() => {
     const saved = localStorage.getItem('blockfit-style-theme');
-    return saved === 'matte' || saved === 'prism' || saved === 'toybox' ? saved : 'toybox';
+    return isValidStyleTheme(saved) ? saved : 'toybox';
   });
   const [ownedThemes, setOwnedThemes] = useState<StyleThemeId[]>(() => {
     try {
@@ -372,7 +394,7 @@ const App: React.FC = () => {
       if (Array.isArray(parsed)) {
         const set = new Set<StyleThemeId>(['toybox']);
         parsed.forEach((id) => {
-          if (id === 'toybox' || id === 'matte' || id === 'prism') set.add(id);
+          if (isValidStyleTheme(id)) set.add(id);
         });
         return Array.from(set);
       }
@@ -451,6 +473,7 @@ const App: React.FC = () => {
           typeof parsed.hapticsEnabled === 'boolean'
             ? parsed.hapticsEnabled
             : DEFAULT_PLACEMENT_SETTINGS.hapticsEnabled,
+        boardViewMode: parsed.boardViewMode === '2d' ? '2d' : '2.5d',
       };
     } catch {
       return { ...DEFAULT_PLACEMENT_SETTINGS };
@@ -533,6 +556,37 @@ const App: React.FC = () => {
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
   const [movesLeft, setMovesLeft] = useState<number>(() => initialSession?.movesLeft ?? 0);
   const [specialToast, setSpecialToast] = useState<string | null>(null);
+  const [heldShape, setHeldShape] = useState<ShapeObj | null>(
+    () => initialSession?.heldShape ?? null
+  );
+  const [holdUsedThisTurn, setHoldUsedThisTurn] = useState<boolean>(
+    () => initialSession?.holdUsedThisTurn ?? false
+  );
+  const [feverCharge, setFeverCharge] = useState<number>(() => initialSession?.feverCharge ?? 0);
+  const [feverTurnsLeft, setFeverTurnsLeft] = useState<number>(
+    () => initialSession?.feverTurnsLeft ?? 0
+  );
+  const [dailyStore, setDailyStore] = useState<DailyChallengeStore>(() =>
+    loadDailyChallengeStore()
+  );
+  const [dailyDateKey, setDailyDateKey] = useState<string>(
+    () => initialSession?.dailyDateKey || getTodayDateKey()
+  );
+  const dailyDealIndexRef = useRef<number>(initialSession?.dailyDealIndex ?? 0);
+  const [dailyResult, setDailyResult] = useState<{
+    score: number;
+    medal: 0 | 1 | 2 | 3;
+    coinsEarned: number;
+    isNewBest: boolean;
+    streak: number;
+  } | null>(null);
+  const [callout, setCallout] = useState<{
+    id: number;
+    title: string;
+    subtitle?: string;
+    tone: 'gold' | 'violet' | 'emerald' | 'sky';
+  } | null>(null);
+  const [isBoardBumping, setIsBoardBumping] = useState<boolean>(false);
 
   // --- Campaign Level State ---
   const [currentWorldId, setCurrentWorldId] = useState<string>(
@@ -962,6 +1016,9 @@ const App: React.FC = () => {
   const specialToastTimerRef = useRef<number | null>(null);
   const placedAnimTimerRef = useRef<number | null>(null);
   const clearAnimTimerRef = useRef<number | null>(null);
+  const calloutTimerRef = useRef<number | null>(null);
+  const boardBumpTimerRef = useRef<number | null>(null);
+  const calloutIdRef = useRef<number>(0);
   const floatingShapeRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -975,6 +1032,8 @@ const App: React.FC = () => {
       if (specialToastTimerRef.current !== null) window.clearTimeout(specialToastTimerRef.current);
       if (placedAnimTimerRef.current !== null) window.clearTimeout(placedAnimTimerRef.current);
       if (clearAnimTimerRef.current !== null) window.clearTimeout(clearAnimTimerRef.current);
+      if (calloutTimerRef.current !== null) window.clearTimeout(calloutTimerRef.current);
+      if (boardBumpTimerRef.current !== null) window.clearTimeout(boardBumpTimerRef.current);
     };
   }, []);
 
@@ -1431,6 +1490,32 @@ const App: React.FC = () => {
     }, 1600);
   }, []);
 
+  const triggerCallout = useCallback(
+    (title: string, subtitle?: string, tone: 'gold' | 'violet' | 'emerald' | 'sky' = 'gold') => {
+      const id = ++calloutIdRef.current;
+      setCallout({ id, title, subtitle, tone });
+      if (calloutTimerRef.current !== null) {
+        window.clearTimeout(calloutTimerRef.current);
+      }
+      calloutTimerRef.current = window.setTimeout(() => {
+        calloutTimerRef.current = null;
+        setCallout((prev) => (prev?.id === id ? null : prev));
+      }, 780);
+    },
+    []
+  );
+
+  const triggerBoardBump = useCallback(() => {
+    setIsBoardBumping(true);
+    if (boardBumpTimerRef.current !== null) {
+      window.clearTimeout(boardBumpTimerRef.current);
+    }
+    boardBumpTimerRef.current = window.setTimeout(() => {
+      boardBumpTimerRef.current = null;
+      setIsBoardBumping(false);
+    }, 170);
+  }, []);
+
   const updateGlobalInventory = useCallback(
     (type: keyof Inventory, amount: number) => {
       setInventory((prev) => {
@@ -1459,12 +1544,12 @@ const App: React.FC = () => {
   const useInventoryItem = (type: keyof Inventory) => {
     // Developer account has infinite items & coins—never deduct!
     if (isDeveloper) return;
-    if (gameMode === 'infinite') updateInfiniteInventory(type, -1);
+    if (gameMode !== 'level') updateInfiniteInventory(type, -1);
     else updateGlobalInventory(type, -1);
   };
 
   const getCurrentInventory = (type: keyof Inventory) => {
-    return gameMode === 'infinite' ? infiniteInventory[type] : inventory[type];
+    return gameMode !== 'level' ? infiniteInventory[type] : inventory[type];
   };
 
   const hasCurrentItem = (type: keyof Inventory): boolean => {
@@ -1596,14 +1681,20 @@ const App: React.FC = () => {
     }
   };
 
-  // --- Shape Generation ---
+  // --- Shape Generation (Unified for Infinite / Level / Daily Seeded Challenge) ---
   const generateNewShapes = useCallback(() => {
-    const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
-    const newShapes = generateSmartShapes(score, grid, chapterIdx);
-    setAvailableShapes(newShapes);
+    if (gameMode === 'daily') {
+      const nextDeal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, grid);
+      dailyDealIndexRef.current += 1;
+      setAvailableShapes(nextDeal);
+    } else {
+      const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
+      const newShapes = generateSmartShapes(score, grid, chapterIdx);
+      setAvailableShapes(newShapes);
+    }
     setHint(null);
     setTapPreviewPos(null);
-  }, [gameMode, score, grid, currentLevel]);
+  }, [gameMode, dailyDateKey, score, grid, currentLevel]);
 
   // --- Score Persistence (Local + Cross-Device Firestore; Developer Account Strictly Excluded) ---
   const saveScoreToLeaderboard = useCallback(
@@ -1673,24 +1764,36 @@ const App: React.FC = () => {
     localStorage.removeItem('blockfit-leaderboard');
   };
 
-  // --- Start New Game (with Automatic First-Time Chapter Mechanic Briefing) ---
+  // --- Start New Game (Campaign / Infinite / Daily Seeded Challenge) ---
   const startNewGame = (mode: GameMode, level?: LevelConfig | null) => {
     clearActiveGameSession();
     activeSessionRef.current = null;
+    const todayKey = getTodayDateKey();
     setGameMode(mode);
-    setCurrentLevel(level || null);
+    setCurrentLevel(mode === 'level' ? level || null : null);
     if (mode === 'level' && level) {
       setCurrentChapterId(level.chapterId);
       const chapterObj = CHAPTERS.find((c) => c.id === level.chapterId);
       if (chapterObj) setCurrentWorldId(chapterObj.worldId);
     }
-    setMovesLeft(level ? level.maxMoves : 0);
+    setMovesLeft(
+      mode === 'level' && level
+        ? level.maxMoves
+        : mode === 'daily'
+        ? DAILY_CHALLENGE_MAX_MOVES
+        : 0
+    );
     setInfiniteInventory(
       isDeveloper
         ? { hints: 999, undos: 999, refreshes: 999, rotators: 999, coins: 0, revives: 999 }
         : { hints: 3, undos: 3, refreshes: 3, rotators: 3, coins: 0, revives: 0 }
     );
-    const initialGrid = mode === 'level' && level ? createLevelGrid(level) : createEmptyGrid();
+    const initialGrid =
+      mode === 'level' && level
+        ? createLevelGrid(level)
+        : mode === 'daily'
+        ? createDailyGrid(todayKey)
+        : createEmptyGrid();
     setGrid(initialGrid);
     setScore(0);
     setLinesClearedTotal(0);
@@ -1701,6 +1804,7 @@ const App: React.FC = () => {
     runElapsedSecondsRef.current = 0;
     setIsGameOver(false);
     setLevelResult(null);
+    setDailyResult(null);
     setIsNewHighScore(false);
     setSelectedShapeIdx(null);
     setTapPreviewPos(null);
@@ -1709,7 +1813,19 @@ const App: React.FC = () => {
     setPlacedAnimationCells([]);
     setHint(null);
     setSpecialToast(null);
-    setAvailableShapes([]);
+    setCallout(null);
+    setHeldShape(null);
+    setHoldUsedThisTurn(false);
+    setFeverCharge(0);
+    setFeverTurnsLeft(0);
+    if (mode === 'daily') {
+      setDailyDateKey(todayKey);
+      dailyDealIndexRef.current = 1;
+      setAvailableShapes(generateDailyDeal(todayKey, 0, initialGrid));
+    } else {
+      dailyDealIndexRef.current = 0;
+      setAvailableShapes([]);
+    }
     setHistory([]);
     setComboCount(0);
     setComboGrace(0);
@@ -1814,6 +1930,31 @@ const App: React.FC = () => {
     [currentLevel, claimedLevelRewards, lang, levelProgress, updateGlobalInventory]
   );
 
+  const finishDailyChallenge = useCallback(
+    (finalScore: number) => {
+      clearActiveGameSession();
+      activeSessionRef.current = null;
+      const res = recordDailyChallengeResult(dailyDateKey, finalScore);
+      setDailyStore(res.store);
+      if (!isDeveloper && res.newlyEarnedCoins > 0) {
+        updateGlobalInventory('coins', res.newlyEarnedCoins);
+      }
+      setDailyResult({
+        score: finalScore,
+        medal: res.medal,
+        coinsEarned: isDeveloper ? 0 : res.newlyEarnedCoins,
+        isNewBest: res.isNewBest,
+        streak: res.store.streak,
+      });
+      if (res.medal >= 1) {
+        playLevelWinSound();
+      } else {
+        playGameOverSound();
+      }
+    },
+    [dailyDateKey, isDeveloper, updateGlobalInventory]
+  );
+
   // --- Auto-Resume Feedback, Active Match Clock & Mobile Swipe-Away Persistence ---
   useEffect(() => {
     if (restoredSessionRef.current) {
@@ -1825,7 +1966,14 @@ const App: React.FC = () => {
 
   // Low-power active match clock: increments ref silently every 1s with ZERO React re-renders or disk writes
   useEffect(() => {
-    if (view !== 'game' || isGameOver || levelResult || showResetConfirm || showBriefingModal) {
+    if (
+      view !== 'game' ||
+      isGameOver ||
+      levelResult ||
+      dailyResult ||
+      showResetConfirm ||
+      showBriefingModal
+    ) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -1833,12 +1981,12 @@ const App: React.FC = () => {
       runElapsedSecondsRef.current += 1;
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [view, isGameOver, levelResult, showResetConfirm, showBriefingModal]);
+  }, [view, isGameOver, levelResult, dailyResult, showResetConfirm, showBriefingModal]);
 
   useEffect(() => {
-    if (view !== 'game' || isGameOver || levelResult) {
+    if (view !== 'game' || isGameOver || levelResult || dailyResult) {
       activeSessionRef.current = null;
-      if (isGameOver || levelResult) {
+      if (isGameOver || levelResult || dailyResult) {
         clearActiveGameSession();
       }
       return;
@@ -1850,10 +1998,16 @@ const App: React.FC = () => {
       version: 1,
       savedAt: Date.now(),
       gameMode,
+      dailyDateKey: gameMode === 'daily' ? dailyDateKey : null,
+      dailyDealIndex: gameMode === 'daily' ? dailyDealIndexRef.current : 0,
       levelId: gameMode === 'level' ? currentLevel?.id ?? null : null,
       grid,
       score,
       availableShapes,
+      heldShape,
+      holdUsedThisTurn,
+      feverCharge,
+      feverTurnsLeft,
       comboCount,
       comboGrace,
       streak,
@@ -1884,12 +2038,18 @@ const App: React.FC = () => {
     view,
     isGameOver,
     levelResult,
+    dailyResult,
     clearingLines,
     gameMode,
+    dailyDateKey,
     currentLevel?.id,
     grid,
     score,
     availableShapes,
+    heldShape,
+    holdUsedThisTurn,
+    feverCharge,
+    feverTurnsLeft,
     comboCount,
     comboGrace,
     streak,
@@ -1949,14 +2109,23 @@ const App: React.FC = () => {
       availableShapes.length === 0 &&
       !isGameOver &&
       !levelResult &&
+      !dailyResult &&
       !showRevivePrompt
     ) {
       generateNewShapes();
     }
-  }, [view, availableShapes, isGameOver, levelResult, showRevivePrompt, generateNewShapes]);
+  }, [view, availableShapes, isGameOver, levelResult, dailyResult, showRevivePrompt, generateNewShapes]);
 
   useEffect(() => {
-    if (view !== 'game' || isGameOver || levelResult || showRevivePrompt || showBriefingModal) return;
+    if (
+      view !== 'game' ||
+      isGameOver ||
+      levelResult ||
+      dailyResult ||
+      showRevivePrompt ||
+      showBriefingModal
+    )
+      return;
 
     if (gameMode === 'level' && currentLevel && movesLeft <= 0 && !clearingLines) {
       const crowns = calculateCrowns(score, currentLevel.targetScore);
@@ -1965,11 +2134,21 @@ const App: React.FC = () => {
       return;
     }
 
+    if (gameMode === 'daily' && movesLeft <= 0 && !clearingLines) {
+      finishDailyChallenge(score);
+      return;
+    }
+
     if (availableShapes.length === 0 && !clearingLines) return;
 
     if (availableShapes.length > 0 && !clearingLines) {
       const matrices = availableShapes.map((s) => s.matrix);
-      const over = checkGameOver(grid, matrices);
+      const over = checkGameOverWithHold(
+        grid,
+        matrices,
+        heldShape?.matrix ?? null,
+        holdUsedThisTurn
+      );
       if (over) {
         if (gameMode === 'infinite') {
           clearActiveGameSession();
@@ -1985,6 +2164,8 @@ const App: React.FC = () => {
             styleTheme,
           });
           playGameOverSound();
+        } else if (gameMode === 'daily') {
+          finishDailyChallenge(score);
         } else if (gameMode === 'level' && currentLevel) {
           const crowns = calculateCrowns(score, currentLevel.targetScore);
           if (crowns >= 1) processLevelWin(crowns, score, 0);
@@ -1995,6 +2176,8 @@ const App: React.FC = () => {
   }, [
     view,
     availableShapes,
+    heldShape,
+    holdUsedThisTurn,
     grid,
     clearingLines,
     isGameOver,
@@ -2008,17 +2191,19 @@ const App: React.FC = () => {
     gameMode,
     currentLevel,
     levelResult,
+    dailyResult,
     movesLeft,
     showRevivePrompt,
     showBriefingModal,
     saveScoreToLeaderboard,
     processLevelWin,
+    finishDailyChallenge,
   ]);
 
-  // --- Placement Engine ---
+  // --- Placement Engine (with Fever ×1.5 Overdrive, Perfect Clear Jackpot & Arcade Juice) ---
   const commitPlaceShape = useCallback(
     (shapeIdx: number, r: number, c: number) => {
-      if (clearingLines || levelResult || showRevivePrompt || showBriefingModal) return;
+      if (clearingLines || levelResult || dailyResult || showRevivePrompt || showBriefingModal) return;
 
       const shapeObj = availableShapes[shapeIdx];
       if (!shapeObj) return;
@@ -2040,17 +2225,24 @@ const App: React.FC = () => {
         blocksPlaced,
         movesLeft,
         linesClearedTotal,
+        heldShape,
+        holdUsedThisTurn,
+        feverCharge,
+        feverTurnsLeft,
+        dailyDealIndex: dailyDealIndexRef.current,
       };
-      const nextHistory = [...history.slice(-9), currentState];
+      const nextHistory = [...history.slice(-2), currentState];
       setHistory(nextHistory);
       setHint(null);
       setTapPreviewPos(null);
       setSelectedShapeIdx(null);
       setHoverPos(null);
+      setHoldUsedThisTurn(false);
       vibrateIfEnabled(14);
 
-      const nextMovesAfterPlace = gameMode === 'level' ? Math.max(0, movesLeft - 1) : movesLeft;
-      if (gameMode === 'level') {
+      const usesMoveLimit = gameMode === 'level' || gameMode === 'daily';
+      const nextMovesAfterPlace = usesMoveLimit ? Math.max(0, movesLeft - 1) : movesLeft;
+      if (usesMoveLimit) {
         setMovesLeft(nextMovesAfterPlace);
       }
 
@@ -2062,7 +2254,10 @@ const App: React.FC = () => {
           if (val === 1) justPlaced.push({ r: r + dr, c: c + dc });
         });
       });
-      const placementPoints = justPlaced.length * 30;
+
+      const isFeverActive = feverTurnsLeft > 0;
+      const feverMult = isFeverActive ? 1.5 : 1;
+      const placementPoints = Math.floor(justPlaced.length * 30 * feverMult);
       const scoreAfterPlacement = score + placementPoints;
       const nextMovesPlayed = movesPlayed + 1;
       const nextBlocksPlaced = blocksPlaced + justPlaced.length;
@@ -2082,12 +2277,20 @@ const App: React.FC = () => {
       const nextShapes = availableShapes.filter((_, idx) => idx !== shapeIdx);
       const activeChapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
 
+      const dealNextBatch = (targetScore: number, targetGrid: GridType): ShapeObj[] => {
+        if (gameMode === 'daily') {
+          const deal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, targetGrid);
+          dailyDealIndexRef.current += 1;
+          return deal;
+        }
+        return generateSmartShapes(targetScore, targetGrid, activeChapterIdx);
+      };
+
       if (rowIndices.length > 0 || colIndices.length > 0) {
         const newCombo = comboCount + 1;
         const newStreak = streak + 1;
         const totalLines = rowIndices.length + colIndices.length;
 
-        // Compute clear resolution immediately so mid-animation browser close still restores exact post-clear state!
         const resolution = resolveClearedLines(
           newGrid,
           rowIndices,
@@ -2100,44 +2303,77 @@ const App: React.FC = () => {
         const nextMaxSingle = Math.max(maxSingleClear, totalClearedThisTurn);
         const finalRemainingMoves = nextMovesAfterPlace + resolution.bonusMoves;
 
+        const perfectClear = isBoardPerfectClear(resolution.grid);
+        const perfectBonus = perfectClear ? Math.floor(5000 * feverMult) : 0;
         const baseLineBonus =
           totalLines * 2000 + (totalLines > 1 ? (totalLines - 1) * 1000 : 0);
         const comboMultiplier = 1 + (newCombo - 1) * 0.35;
-        const earned = Math.floor(
-          baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore
-        );
+        const earned =
+          Math.floor(
+            (baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore) *
+              feverMult
+          ) + perfectBonus;
         const finalNewScore = scoreAfterPlacement + earned;
 
+        let nextFeverCharge = feverCharge;
+        let nextFeverTurnsLeft = feverTurnsLeft;
+        let triggeredFeverNow = false;
+        if (isFeverActive) {
+          nextFeverTurnsLeft = Math.max(0, feverTurnsLeft - 1);
+          nextFeverCharge = nextFeverTurnsLeft > 0 ? 100 : 0;
+        } else {
+          const gain =
+            (totalClearedThisTurn === 1 ? 22 : totalClearedThisTurn === 2 ? 48 : 75) +
+            Math.min(24, (newCombo - 1) * 8);
+          nextFeverCharge = Math.min(100, feverCharge + gain);
+          if (nextFeverCharge >= 100) {
+            nextFeverCharge = 100;
+            nextFeverTurnsLeft = 5;
+            triggeredFeverNow = true;
+          }
+        }
+        setFeverCharge(nextFeverCharge);
+        setFeverTurnsLeft(nextFeverTurnsLeft);
+
         setComboCount(newCombo);
-        setComboGrace(2); // 2-move rhythm window: up to 2 setup placements preserve Combo!
+        setComboGrace(2);
         setStreak(newStreak);
         setMaxCombo(nextMaxCombo);
         setMaxSingleClear(nextMaxSingle);
         setLinesClearedTotal(nextLinesTotal);
-        playClearSound(totalLines);
+        playClearSound(totalLines, newCombo);
+        if (totalLines >= 2 || resolution.bombsTriggered > 0 || perfectClear) {
+          triggerBoardBump();
+        }
 
         setGrid(newGrid);
         setClearingLines({ rows: rowIndices, cols: colIndices });
         setAvailableShapes(nextShapes);
 
-        // Keep resolved post-clear state ready in memory (zero sync disk stall during drop; pagehide flushes immediately!)
         const willHitThreeCrowns =
           gameMode === 'level' &&
           currentLevel &&
           calculateCrowns(finalNewScore, currentLevel.targetScore) === 3;
+        const willEndDaily = gameMode === 'daily' && finalRemainingMoves <= 0;
         const postClearShapes =
-          nextShapes.length === 0 && !willHitThreeCrowns
-            ? generateSmartShapes(finalNewScore, resolution.grid, activeChapterIdx)
+          nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily
+            ? dealNextBatch(finalNewScore, resolution.grid)
             : nextShapes;
-        if (!willHitThreeCrowns) {
+        if (!willHitThreeCrowns && !willEndDaily) {
           activeSessionRef.current = {
             version: 1,
             savedAt: Date.now(),
             gameMode,
+            dailyDateKey: gameMode === 'daily' ? dailyDateKey : null,
+            dailyDealIndex: gameMode === 'daily' ? dailyDealIndexRef.current : 0,
             levelId: gameMode === 'level' ? currentLevel?.id ?? null : null,
             grid: resolution.grid,
             score: finalNewScore,
             availableShapes: postClearShapes,
+            heldShape,
+            holdUsedThisTurn: false,
+            feverCharge: nextFeverCharge,
+            feverTurnsLeft: nextFeverTurnsLeft,
             comboCount: newCombo,
             comboGrace: 2,
             streak: newStreak,
@@ -2159,15 +2395,45 @@ const App: React.FC = () => {
         clearAnimTimerRef.current = window.setTimeout(() => {
           clearAnimTimerRef.current = null;
           setGrid(resolution.grid);
-          if (nextShapes.length === 0 && !willHitThreeCrowns) {
+          if (nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily) {
             setAvailableShapes(postClearShapes);
+          }
+
+          if (perfectClear) {
+            playPerfectClearSound();
+            if (!isDeveloper) updateGlobalInventory('coins', 20);
+            triggerCallout(t('perfectClearTitle', lang), `+${earned.toLocaleString()} · +20`, 'gold');
+            triggerSpecialToast(t('perfectClearToast', lang));
+          } else if (triggeredFeverNow) {
+            playFeverSound();
+            triggerCallout(
+              t('feverActive', lang),
+              `+${earned.toLocaleString()} · 5 ${t('feverTurnsUnit', lang)}`,
+              'violet'
+            );
+          } else if (totalClearedThisTurn >= 2 || newCombo >= 2) {
+            const label =
+              totalClearedThisTurn >= 5
+                ? t('calloutMega', lang)
+                : totalClearedThisTurn === 4
+                ? t('calloutQuadra', lang)
+                : totalClearedThisTurn === 3
+                ? t('calloutTriple', lang)
+                : totalClearedThisTurn === 2
+                ? t('calloutDouble', lang)
+                : `COMBO ×${newCombo}!`;
+            triggerCallout(
+              label,
+              `+${earned.toLocaleString()}${isFeverActive ? ' · ×1.5' : ''}`,
+              isFeverActive ? 'violet' : totalClearedThisTurn >= 3 ? 'gold' : 'sky'
+            );
           }
 
           if (resolution.bombsTriggered > 0) {
             playBombSound();
             triggerSpecialToast(lang === 'zh' ? '3×3 能量爆破！+1,500' : '3×3 Blast! +1,500');
           } else if (resolution.gravityCascades > 0) {
-            playClearSound(resolution.gravityCascades + 1);
+            playClearSound(resolution.gravityCascades + 1, newCombo);
             triggerSpecialToast(
               lang === 'zh'
                 ? `重力連鎖消除 ×${resolution.gravityCascades}！`
@@ -2201,6 +2467,11 @@ const App: React.FC = () => {
           }
         }, 250);
       } else {
+        if (isFeverActive) {
+          const nextTurns = Math.max(0, feverTurnsLeft - 1);
+          setFeverTurnsLeft(nextTurns);
+          if (nextTurns === 0) setFeverCharge(0);
+        }
         if (comboGrace > 0) {
           setComboGrace(comboGrace - 1);
         } else {
@@ -2212,10 +2483,10 @@ const App: React.FC = () => {
           gameMode === 'level' &&
           currentLevel &&
           calculateCrowns(scoreAfterPlacement, currentLevel.targetScore) === 3;
-        // Atomic 3rd-piece refill in the SAME render batch (zero empty-tray flicker & zero double full-App render!)
+        const willEndDaily = gameMode === 'daily' && nextMovesAfterPlace <= 0;
         const finalNextShapes =
-          nextShapes.length === 0 && !willHitThreeCrowns
-            ? generateSmartShapes(scoreAfterPlacement, newGrid, activeChapterIdx)
+          nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily
+            ? dealNextBatch(scoreAfterPlacement, newGrid)
             : nextShapes;
         setScore(scoreAfterPlacement);
         setGrid(newGrid);
@@ -2229,6 +2500,10 @@ const App: React.FC = () => {
     [
       grid,
       availableShapes,
+      heldShape,
+      holdUsedThisTurn,
+      feverCharge,
+      feverTurnsLeft,
       clearingLines,
       score,
       comboCount,
@@ -2241,19 +2516,138 @@ const App: React.FC = () => {
       infiniteInventory,
       history,
       isGameOver,
+      isDeveloper,
       gameMode,
+      dailyDateKey,
       currentLevel,
       levelResult,
+      dailyResult,
       movesLeft,
       linesClearedTotal,
       showRevivePrompt,
       showBriefingModal,
       lang,
       processLevelWin,
+      updateGlobalInventory,
       triggerSpecialToast,
+      triggerCallout,
+      triggerBoardBump,
       vibrateIfEnabled,
     ]
   );
+
+  // --- Tactical Hold Vault Swap (Stash awkward block or swap back into tray once per turn) ---
+  const handleHoldSwap = useCallback(() => {
+    if (
+      holdUsedThisTurn ||
+      isGameOver ||
+      showResetConfirm ||
+      clearingLines ||
+      levelResult ||
+      dailyResult ||
+      showRevivePrompt ||
+      showBriefingModal
+    ) {
+      return;
+    }
+    if (selectedShapeIdx === null && !heldShape) return;
+
+    const currentState: GameState = {
+      grid,
+      score,
+      availableShapes,
+      isGameOver,
+      comboCount,
+      comboGrace,
+      streak,
+      maxCombo,
+      maxSingleClear,
+      movesPlayed,
+      blocksPlaced,
+      movesLeft,
+      linesClearedTotal,
+      heldShape,
+      holdUsedThisTurn,
+      feverCharge,
+      feverTurnsLeft,
+      dailyDealIndex: dailyDealIndexRef.current,
+    };
+    setHistory([...history.slice(-2), currentState]);
+
+    if (selectedShapeIdx !== null && availableShapes[selectedShapeIdx]) {
+      const picked = availableShapes[selectedShapeIdx];
+      if (heldShape) {
+        const updated = availableShapes.map((s, i) => (i === selectedShapeIdx ? heldShape : s));
+        setAvailableShapes(updated);
+        setHeldShape(picked);
+      } else {
+        const remaining = availableShapes.filter((_, i) => i !== selectedShapeIdx);
+        setHeldShape(picked);
+        if (remaining.length === 0) {
+          if (gameMode === 'daily') {
+            const deal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, grid);
+            dailyDealIndexRef.current += 1;
+            setAvailableShapes(deal);
+          } else {
+            const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
+            setAvailableShapes(generateSmartShapes(score, grid, chapterIdx));
+          }
+        } else {
+          setAvailableShapes(remaining);
+          setSelectedShapeIdx(null);
+        }
+      }
+    } else if (heldShape) {
+      if (availableShapes.length < 3) {
+        const nextArr = [...availableShapes, heldShape];
+        setAvailableShapes(nextArr);
+        setHeldShape(null);
+        setSelectedShapeIdx(nextArr.length - 1);
+      } else {
+        const first = availableShapes[0];
+        const nextArr = [heldShape, ...availableShapes.slice(1)];
+        setAvailableShapes(nextArr);
+        setHeldShape(first);
+        setSelectedShapeIdx(0);
+      }
+    }
+
+    setHoldUsedThisTurn(true);
+    setTapPreviewPos(null);
+    setHint(null);
+    playHoldSound();
+    vibrateIfEnabled(10);
+  }, [
+    holdUsedThisTurn,
+    isGameOver,
+    showResetConfirm,
+    clearingLines,
+    levelResult,
+    dailyResult,
+    showRevivePrompt,
+    showBriefingModal,
+    selectedShapeIdx,
+    heldShape,
+    grid,
+    score,
+    availableShapes,
+    comboCount,
+    comboGrace,
+    streak,
+    maxCombo,
+    maxSingleClear,
+    movesPlayed,
+    blocksPlaced,
+    movesLeft,
+    linesClearedTotal,
+    feverCharge,
+    feverTurnsLeft,
+    history,
+    gameMode,
+    dailyDateKey,
+    currentLevel,
+    vibrateIfEnabled,
+  ]);
 
   // --- Tap / Click Two-Step Intuitive Placement (Tap to Preview -> Tap Same Spot to Place) ---
   const handleSelectShape = useCallback(
@@ -2264,6 +2658,7 @@ const App: React.FC = () => {
         showResetConfirm ||
         clearingLines ||
         levelResult ||
+        dailyResult ||
         showRevivePrompt ||
         showBriefingModal
       )
@@ -2272,7 +2667,15 @@ const App: React.FC = () => {
       setTapPreviewPos(null);
       setSelectedShapeIdx((prev) => (prev === index ? null : index));
     },
-    [isGameOver, showResetConfirm, clearingLines, levelResult, showRevivePrompt, showBriefingModal]
+    [
+      isGameOver,
+      showResetConfirm,
+      clearingLines,
+      levelResult,
+      dailyResult,
+      showRevivePrompt,
+      showBriefingModal,
+    ]
   );
 
   const handleMouseEnterCell = useCallback(
@@ -2302,6 +2705,7 @@ const App: React.FC = () => {
         showResetConfirm ||
         clearingLines ||
         levelResult ||
+        dailyResult ||
         showRevivePrompt ||
         showBriefingModal
       ) {
@@ -2360,6 +2764,7 @@ const App: React.FC = () => {
       showResetConfirm,
       clearingLines,
       levelResult,
+      dailyResult,
       showRevivePrompt,
       showBriefingModal,
       availableShapes,
@@ -2397,7 +2802,7 @@ const App: React.FC = () => {
     }
   }, []);
 
-  // --- Native High-Precision Drag & Drop (1:1 Grid Snap + Hysteresis + Pre-Lift Jitter Filter + Zero-Reflow Caching) ---
+  // --- Native High-Precision Drag & Drop (1:1 Grid Snap + 2.5D Axis Calibration + Zero-Reflow Caching) ---
   const handleDragStart = useCallback(
     (index: number, e: React.PointerEvent, trayCellSize: number) => {
       if (
@@ -2405,15 +2810,17 @@ const App: React.FC = () => {
         showResetConfirm ||
         clearingLines ||
         levelResult ||
+        dailyResult ||
         showRevivePrompt ||
         showBriefingModal
       )
         return;
 
-      // Measure grid & tray rects ONCE at drag start to eliminate 60-120Hz forced layout reflows during drag!
       const gridRect = gridRef.current ? gridRef.current.getBoundingClientRect() : null;
       const trayRect = trayRef.current ? trayRef.current.getBoundingClientRect() : null;
-      const gridCellSize = gridRect ? gridRect.width / BOARD_SIZE : 35;
+      const gridCellSizeX = gridRect ? gridRect.width / BOARD_SIZE : 35;
+      const gridCellSizeY = gridRect ? gridRect.height / BOARD_SIZE : gridCellSizeX;
+      const gridCellSize = gridCellSizeX;
 
       const isTouch = e.pointerType === 'touch';
       const shape = availableShapes[index];
@@ -2423,7 +2830,6 @@ const App: React.FC = () => {
       const shapePixelWidth = shapeCols * trayCellSize;
       const shapePixelHeight = shapeRows * trayCellSize;
 
-      // Configurable finger clearance above thumb so target cells stay unobstructed on mobile
       const touchOffset = isTouch ? placementSettings.touchOffsetPx : 0;
 
       let grabOffsetX: number;
@@ -2444,6 +2850,8 @@ const App: React.FC = () => {
       dragInfoRef.current = {
         shapeIdx: index,
         gridCellSize,
+        gridCellSizeX,
+        gridCellSizeY,
         trayCellSize,
         touchOffset,
         pointerId: e.pointerId,
@@ -2475,6 +2883,7 @@ const App: React.FC = () => {
       showResetConfirm,
       clearingLines,
       levelResult,
+      dailyResult,
       showRevivePrompt,
       showBriefingModal,
       availableShapes,
@@ -2488,7 +2897,6 @@ const App: React.FC = () => {
       if (!dragInfo || e.pointerId !== dragInfo.pointerId) return;
       e.preventDefault();
 
-      // Require small movement threshold before entering active drag so quick taps select cleanly
       if (!dragInfo.hasDragged) {
         const dist = Math.hypot(e.clientX - dragInfo.startX, e.clientY - dragInfo.startY);
         if (dist < 6) return;
@@ -2500,7 +2908,6 @@ const App: React.FC = () => {
       const visualX = e.clientX - dragInfo.grabOffsetX * scale;
       const visualY = e.clientY - dragInfo.grabOffsetY * scale - dragInfo.touchOffset;
 
-      // Cancel zone check using cached trayTop (zero reflow!)
       const inCancelZone = dragInfo.trayTop !== null && e.clientY >= dragInfo.trayTop + 8;
       if (inCancelZone !== lastCancelHoverRef.current) {
         lastCancelHoverRef.current = inCancelZone;
@@ -2511,9 +2918,8 @@ const App: React.FC = () => {
       const rect = dragInfo.gridRect;
 
       if (rect && !inCancelZone) {
-        const cellSize = dragInfo.gridCellSize;
-        const rawC = (visualX - rect.left) / cellSize;
-        const rawR = (visualY - rect.top) / cellSize;
+        const rawC = (visualX - rect.left) / dragInfo.gridCellSizeX;
+        const rawR = (visualY - rect.top) / dragInfo.gridCellSizeY;
 
         const shape = availableShapes[dragInfo.shapeIdx];
 
@@ -2522,7 +2928,6 @@ const App: React.FC = () => {
           let targetC = Math.round(rawC);
           let valid = false;
 
-          // Cell-switch hysteresis (0.56-cell dead zone) to eliminate boundary jitter
           if (
             lockedCellRef.current &&
             Math.abs(rawR - lockedCellRef.current.r) <= 0.56 &&
@@ -2552,7 +2957,6 @@ const App: React.FC = () => {
             targetR >= -2 && targetR < BOARD_SIZE + 2 && targetC >= -2 && targetC < BOARD_SIZE + 2;
 
           if (inRange) {
-            // Record rolling pointer sample (last 180ms) for pre-lift jitter filtering
             const samples = pointerSamplesRef.current;
             samples.push({ r: targetR, c: targetC, valid, time: now });
             while (samples.length > 0 && now - samples[0].time > 180) {
@@ -2569,9 +2973,8 @@ const App: React.FC = () => {
                 if (dragInfo.isTouch) vibrateIfEnabled(6);
               }
 
-              // 1:1 Visual Grid-Slot Snap coalesced via rAF
-              const snapX = rect.left + targetC * cellSize;
-              const snapY = rect.top + targetR * cellSize;
+              const snapX = rect.left + targetC * dragInfo.gridCellSizeX;
+              const snapY = rect.top + targetR * dragInfo.gridCellSizeY;
               scheduleFloatingStyle(snapX, snapY, '1');
             } else {
               lockedCellRef.current = null;
@@ -2618,6 +3021,7 @@ const App: React.FC = () => {
         !cancelled &&
         !clearingLines &&
         !levelResult &&
+        !dailyResult &&
         !showRevivePrompt &&
         !showBriefingModal &&
         gridRef.current &&
@@ -2629,9 +3033,6 @@ const App: React.FC = () => {
 
         let resolvedDrop: Position | null = null;
 
-        // Pre-lift micro-drift filter for touch:
-        // If finger rolled onto an adjacent cell in the last 45ms right as it lifted off glass,
-        // prefer the steadily-held valid cell from 50–150ms earlier.
         if (dragInfo.isTouch && currentLock && now - currentLock.enteredAt < 45) {
           const preLiftSteady = [...samples]
             .reverse()
@@ -2650,7 +3051,6 @@ const App: React.FC = () => {
           }
         }
 
-        // Next prefer the locked valid cell (which matched the 1:1 snapped visual)
         if (
           !resolvedDrop &&
           currentLock &&
@@ -2659,15 +3059,13 @@ const App: React.FC = () => {
           resolvedDrop = { r: currentLock.r, c: currentLock.c };
         }
 
-        // Fallback to exact pointerup coordinate or last valid sample within 150ms
         if (!resolvedDrop) {
           const scale = dragInfo.gridCellSize / dragInfo.trayCellSize;
           const visualX = e.clientX - dragInfo.grabOffsetX * scale;
           const visualY = e.clientY - dragInfo.grabOffsetY * scale - dragInfo.touchOffset;
-          const rect = gridRef.current.getBoundingClientRect();
-          const cellSize = rect.width / BOARD_SIZE;
-          const dropC = Math.round((visualX - rect.left) / cellSize);
-          const dropR = Math.round((visualY - rect.top) / cellSize);
+          const rect = dragInfo.gridRect || gridRef.current.getBoundingClientRect();
+          const dropC = Math.round((visualX - rect.left) / (rect.width / BOARD_SIZE));
+          const dropR = Math.round((visualY - rect.top) / (rect.height / BOARD_SIZE));
 
           if (canPlaceShape(grid, shape.matrix, { r: dropR, c: dropC })) {
             resolvedDrop = { r: dropR, c: dropC };
@@ -2692,7 +3090,6 @@ const App: React.FC = () => {
 
         if (resolvedDrop) {
           if (placementSettings.mode === 'confirm') {
-            // Zero-Misdrop Preview & Confirm Mode: lock glowing preview onto board for adjustment or 1-tap confirm
             setSelectedShapeIdx(dragInfo.shapeIdx);
             setTapPreviewPos(resolvedDrop);
             playLockPreviewSound();
@@ -2732,6 +3129,7 @@ const App: React.FC = () => {
       grid,
       clearingLines,
       levelResult,
+      dailyResult,
       showRevivePrompt,
       showBriefingModal,
       placementSettings.mode,
@@ -2754,13 +3152,13 @@ const App: React.FC = () => {
   }, [isDragging, handlePointerMove, handlePointerUp]);
 
   // --- Tool Handlers ---
-  const handleUndo = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const triggerUndoAction = useCallback(() => {
     if (
       history.length === 0 ||
       clearingLines ||
       showResetConfirm ||
       levelResult ||
+      dailyResult ||
       showRevivePrompt
     )
       return;
@@ -2781,6 +3179,17 @@ const App: React.FC = () => {
     }
     if (typeof previousState.movesPlayed === 'number') setMovesPlayed(previousState.movesPlayed);
     if (typeof previousState.blocksPlaced === 'number') setBlocksPlaced(previousState.blocksPlaced);
+    if ('heldShape' in previousState) setHeldShape(previousState.heldShape ?? null);
+    if (typeof previousState.holdUsedThisTurn === 'boolean') {
+      setHoldUsedThisTurn(previousState.holdUsedThisTurn);
+    }
+    if (typeof previousState.feverCharge === 'number') setFeverCharge(previousState.feverCharge);
+    if (typeof previousState.feverTurnsLeft === 'number') {
+      setFeverTurnsLeft(previousState.feverTurnsLeft);
+    }
+    if (typeof previousState.dailyDealIndex === 'number') {
+      dailyDealIndexRef.current = previousState.dailyDealIndex;
+    }
     setMovesLeft(previousState.movesLeft);
     setLinesClearedTotal(previousState.linesClearedTotal);
     setHistory(history.slice(0, -1));
@@ -2788,11 +3197,33 @@ const App: React.FC = () => {
     setTapPreviewPos(null);
     setHint(null);
     useInventoryItem('undos');
+  }, [
+    history,
+    clearingLines,
+    showResetConfirm,
+    levelResult,
+    dailyResult,
+    showRevivePrompt,
+    hasCurrentItem,
+    useInventoryItem,
+  ]);
+
+  const handleUndo = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerUndoAction();
   };
 
   const handleRefresh = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isGameOver || showResetConfirm || clearingLines || levelResult || showRevivePrompt) return;
+    if (
+      isGameOver ||
+      showResetConfirm ||
+      clearingLines ||
+      levelResult ||
+      dailyResult ||
+      showRevivePrompt
+    )
+      return;
     if (!hasCurrentItem('refreshes')) return;
     playShuffleSound();
     generateNewShapes();
@@ -2802,9 +3233,16 @@ const App: React.FC = () => {
     setHint(null);
   };
 
-  const handleRotate = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isGameOver || showResetConfirm || clearingLines || levelResult || showRevivePrompt) return;
+  const triggerRotateAction = useCallback(() => {
+    if (
+      isGameOver ||
+      showResetConfirm ||
+      clearingLines ||
+      levelResult ||
+      dailyResult ||
+      showRevivePrompt
+    )
+      return;
     if (selectedShapeIdx === null) return;
     if (!hasCurrentItem('rotators')) return;
 
@@ -2816,6 +3254,22 @@ const App: React.FC = () => {
     setTapPreviewPos(null);
     useInventoryItem('rotators');
     setHint(null);
+  }, [
+    isGameOver,
+    showResetConfirm,
+    clearingLines,
+    levelResult,
+    dailyResult,
+    showRevivePrompt,
+    selectedShapeIdx,
+    availableShapes,
+    hasCurrentItem,
+    useInventoryItem,
+  ]);
+
+  const handleRotate = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerRotateAction();
   };
 
   const handleHint = (e: React.MouseEvent) => {
@@ -2826,6 +3280,7 @@ const App: React.FC = () => {
       showResetConfirm ||
       !!clearingLines ||
       levelResult ||
+      dailyResult ||
       showRevivePrompt
     )
       return;
@@ -2838,6 +3293,58 @@ const App: React.FC = () => {
     }
   };
 
+  // Desktop Quick Keyboard Hotkeys (1/2/3 select block, H/C Hold swap, R Rotate, Z Undo)
+  useEffect(() => {
+    if (
+      view !== 'game' ||
+      isGameOver ||
+      levelResult ||
+      dailyResult ||
+      showResetConfirm ||
+      showBriefingModal ||
+      showSettingsModal ||
+      showShop ||
+      showAccountModal
+    ) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const idx = Number(e.key) - 1;
+        if (idx < availableShapes.length) {
+          handleSelectShape(idx);
+        }
+      } else if (e.key === 'h' || e.key === 'H' || e.key === 'c' || e.key === 'C') {
+        handleHoldSwap();
+      } else if (e.key === 'r' || e.key === 'R') {
+        triggerRotateAction();
+      } else if (e.key === 'z' || e.key === 'Z') {
+        triggerUndoAction();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    view,
+    isGameOver,
+    levelResult,
+    dailyResult,
+    showResetConfirm,
+    showBriefingModal,
+    showSettingsModal,
+    showShop,
+    showAccountModal,
+    availableShapes.length,
+    handleSelectShape,
+    handleHoldSwap,
+    triggerRotateAction,
+    triggerUndoAction,
+  ]);
+
   // --- Render Views ---
 
   const renderThemeSwitcherPill = (compact = false) => (
@@ -2846,8 +3353,8 @@ const App: React.FC = () => {
         e.stopPropagation();
         openShopOrWardrobe('themes');
       }}
-      className={`h-11 ${
-        compact ? 'w-11 px-0 justify-center' : 'px-3.5 gap-2'
+      className={`${
+        compact ? 'h-9 w-9 sm:h-11 sm:w-11 px-0 justify-center' : 'h-11 px-3.5 gap-2'
       } rounded-xl flex items-center text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
       title={t('switchThemeBtn', lang)}
       aria-label={t('switchThemeBtn', lang)}
@@ -2874,6 +3381,9 @@ const App: React.FC = () => {
   const renderHome = () => {
     const today = new Date().toDateString();
     const isCheckedIn = lastCheckIn === today;
+    const todayDailyDate = getTodayDateKey();
+    const todayDailyRec = dailyStore.records[todayDailyDate];
+    const todayDailyMedal = todayDailyRec?.medal ?? 0;
     const bestScoreDisplay = isDeveloper
       ? 0
       : Math.max(
@@ -3189,6 +3699,64 @@ const App: React.FC = () => {
                 </div>
               </button>
             </div>
+
+            {/* Daily Global Seeded Challenge Strip (Deterministic Board · 25 Moves · Medals & Streak) */}
+            <button
+              type="button"
+              onClick={() => startNewGame('daily')}
+              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-3 active:scale-[0.99] transition-all ${themeCls.card}`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500/20 to-amber-500/20 border border-violet-400/35 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0">
+                  <Calendar size={21} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`text-sm sm:text-base font-black text-slate-900 dark:text-white truncate ${themeCls.displayFont}`}>
+                      {t('dailyChallengeTitle', lang)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/35 text-[11px] font-mono font-bold text-violet-700 dark:text-violet-300">
+                      {formatShortDateLabel(todayDailyDate)}
+                    </span>
+                    {dailyStore.streak > 0 && (
+                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-mono font-extrabold text-amber-700 dark:text-amber-300">
+                        <Flame size={11} className="fill-amber-500 text-amber-500" />
+                        {t('dailyStreakLabel', lang)} {dailyStore.streak}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
+                    {todayDailyRec?.bestScore
+                      ? `${t('best', lang)} ${todayDailyRec.bestScore.toLocaleString()} · ${t('dailyChallengeDesc', lang)}`
+                      : t('dailyChallengeDesc', lang)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div className="hidden sm:flex items-center gap-1">
+                  {[1, 2, 3].map((mIdx) => (
+                    <Award
+                      key={mIdx}
+                      size={16}
+                      className={
+                        todayDailyMedal >= mIdx
+                          ? mIdx === 3
+                            ? 'text-amber-400 fill-amber-400'
+                            : mIdx === 2
+                            ? 'text-slate-300 fill-slate-300'
+                            : 'text-amber-700 fill-amber-600'
+                          : 'text-slate-300 dark:text-slate-600'
+                      }
+                    />
+                  ))}
+                </div>
+                <span className={`h-9 px-3 sm:px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 ${themeCls.primaryBtn}`}>
+                  <span>{todayDailyRec?.bestScore ? t('dailyReplayBtn', lang) : t('dailyChallengeBtn', lang)}</span>
+                  <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </div>
+            </button>
 
             {/* Mobile Clean 1-Row Online Rewards Capsule + Inline Wooden Fish (Unmounted on Desktop!) */}
             {!isMdUp ? (
@@ -4159,6 +4727,18 @@ const App: React.FC = () => {
     const currentBestScore = Math.max(score, historicalBest);
 
     const isLevelMode = gameMode === 'level' && currentLevel;
+    const isDailyMode = gameMode === 'daily';
+    const isMoveLimited = Boolean(isLevelMode || isDailyMode);
+    const is25D = placementSettings.boardViewMode === '2.5d';
+    const isFeverActive = feverTurnsLeft > 0;
+    const feverBarPercent = isFeverActive
+      ? Math.min(100, Math.round((feverTurnsLeft / 5) * 100))
+      : Math.min(100, feverCharge);
+    const dailyTargets = DAILY_MEDAL_TARGETS;
+    const dailyProgressPercent = isDailyMode
+      ? Math.min((score / dailyTargets[2]) * 100, 100)
+      : 0;
+    const earnedDailyMedalNow = isDailyMode ? getDailyMedalForScore(score) : 0;
     const target1 = isLevelMode ? currentLevel.targetScore : 0;
     const target2 = target1 * 1.5;
     const target3 = target1 * 2;
@@ -4243,11 +4823,11 @@ const App: React.FC = () => {
       >
         {/* Top Slim Capsule Header Bar (Desktop full telemetry controls + Mobile compact HUD) */}
         <header
-          className={`w-full flex items-center justify-between gap-2 px-2.5 sm:px-4 py-2 rounded-2xl ${themeCls.card}`}
+          className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-2xl ${themeCls.card}`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Left Controls */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {isDesktop && (
               <div className="mr-1.5">
                 <Block10Logo
@@ -4260,18 +4840,35 @@ const App: React.FC = () => {
             )}
             <button
               onClick={() => setShowResetConfirm(true)}
-              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
+              className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
               aria-label={t('quitGame', lang)}
             >
-              <Home size={19} />
+              <Home size={18} />
             </button>
             <button
               onClick={() => setShowSettingsModal(true)}
-              className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
+              className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
               title={t('settingsTitle', lang)}
               aria-label={t('settingsTitle', lang)}
             >
-              <Settings size={19} />
+              <Settings size={18} />
+            </button>
+            <button
+              onClick={() =>
+                handleUpdatePlacementSettings({ boardViewMode: is25D ? '2d' : '2.5d' })
+              }
+              className={`w-9 h-9 sm:w-auto sm:h-11 sm:px-2.5 flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-xl font-mono font-extrabold transition-all ${
+                is25D
+                  ? 'bg-sky-500/15 border border-sky-400/45 text-sky-700 dark:text-sky-300'
+                  : themeCls.iconBtn
+              }`}
+              title={t('boardViewLabel', lang)}
+              aria-label={t('boardViewLabel', lang)}
+            >
+              <Layers size={14} />
+              <span className="text-[9px] sm:text-xs leading-none mt-0.5 sm:mt-0">
+                {is25D ? '2.5D' : '2D'}
+              </span>
             </button>
             {isLevelMode && (
               <button
@@ -4279,19 +4876,25 @@ const App: React.FC = () => {
                   setBriefingLevel(currentLevel);
                   setShowBriefingModal(true);
                 }}
-                className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-transform ${themeCls.iconBtn}`}
+                className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-transform ${themeCls.iconBtn}`}
                 title={t('mechanicGuideTitle', lang)}
                 aria-label={t('mechanicGuideTitle', lang)}
               >
-                <HelpCircle size={19} />
+                <HelpCircle size={18} />
               </button>
             )}
             {/* Desktop Chapter / Mode Pill */}
             {isDesktop && (
               <div className="inline-flex items-center gap-1.5 ml-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-700 dark:text-sky-300 text-xs font-extrabold">
-                <Sparkles size={13} className="text-amber-500" />
+                {isDailyMode ? (
+                  <Calendar size={13} className="text-violet-500" />
+                ) : (
+                  <Sparkles size={13} className="text-amber-500" />
+                )}
                 {isLevelMode
                   ? `${t(currentLevel.chapterId, lang)} · ${t('level', lang)} ${currentLevel.label}`
+                  : isDailyMode
+                  ? `${t('dailyChallengeTitle', lang)} · ${formatShortDateLabel(dailyDateKey)}`
                   : t('infiniteMode', lang)}
               </div>
             )}
@@ -4299,14 +4902,16 @@ const App: React.FC = () => {
 
           {/* Mobile/Tablet Center Score Display */}
           {!isDesktop && (
-            <div className="flex flex-col items-center min-w-[96px]">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            <div className="flex flex-col items-center min-w-0 flex-1 px-1 overflow-hidden">
+              <span className="max-w-full truncate text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">
                 {isLevelMode
                   ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${currentLevel.label}`
+                  : isDailyMode
+                  ? `${lang === 'zh' ? '每日' : 'Daily'} · ${formatShortDateLabel(dailyDateKey)}`
                   : t('score', lang)}
               </span>
               <div className="flex items-center gap-1">
-                <span className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
+                <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
                   {score.toLocaleString()}
                 </span>
                 {comboCount > 1 && (
@@ -4319,7 +4924,7 @@ const App: React.FC = () => {
           )}
 
           {/* Right Controls: Mobile Moves/Best + Theme Switcher | Desktop Gold Coins + Theme Switcher */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {isDesktop ? (
               <>
                 <button
@@ -4336,9 +4941,9 @@ const App: React.FC = () => {
                 {renderThemeSwitcherPill(true)}
                 {/* Mobile/Tablet Moves or Best Pill */}
                 <div
-                  className={`flex flex-col items-end px-3 py-1.5 rounded-xl min-w-[74px] ${themeCls.subSurface}`}
+                  className={`flex flex-col items-end px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl min-w-[54px] sm:min-w-[74px] ${themeCls.subSurface}`}
                 >
-                  {isLevelMode ? (
+                  {isMoveLimited ? (
                     <>
                       <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                         {t('moves', lang)}
@@ -4404,6 +5009,37 @@ const App: React.FC = () => {
           </div>
         )}
 
+        {/* Mobile/Tablet Compact Daily 3-Medal Progress Strip */}
+        {!isDesktop && isDailyMode && (
+          <div className="w-full max-w-md mx-auto px-1 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 truncate font-semibold text-violet-600 dark:text-violet-300">
+                <Flame size={12} className="fill-amber-500 text-amber-500 shrink-0" />
+                {t('dailyStreakLabel', lang)} {dailyStore.streak}
+              </span>
+              <span className="flex items-center gap-1.5 font-mono font-bold tabular-nums shrink-0 text-slate-600 dark:text-slate-300">
+                {dailyTargets.map((val, i) => (
+                  <span
+                    key={i}
+                    className={`inline-flex items-center gap-0.5 ${
+                      score >= val ? 'text-amber-500 dark:text-amber-300' : 'opacity-65'
+                    }`}
+                  >
+                    <Award size={12} className={score >= val ? 'fill-amber-400' : ''} />
+                    {val.toLocaleString()}
+                  </span>
+                ))}
+              </span>
+            </div>
+            <div className="relative h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 rounded-full"
+                style={{ width: `${dailyProgressPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Main Responsive 3-Column Arcade Workspace (Single Grid + Single Tray for 100% Exact Drag Refs!) */}
         <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-2.5 lg:gap-6 items-center">
           {/* LEFT TELEMETRY COLUMN (Mounted ONLY on Desktop ≥ 1024px — saves ~150 hidden DOM nodes on mobile!) */}
@@ -4416,6 +5052,10 @@ const App: React.FC = () => {
                 {isLevelMode ? (
                   <span className="font-mono text-sky-600 dark:text-sky-400">
                     {t('goal', lang)} {target3.toLocaleString()}
+                  </span>
+                ) : isDailyMode ? (
+                  <span className="font-mono text-violet-600 dark:text-violet-300">
+                    {t('goal', lang)} {dailyTargets[2].toLocaleString()}
                   </span>
                 ) : (
                   <span className="font-mono text-amber-600 dark:text-amber-400 flex items-center gap-1">
@@ -4457,6 +5097,16 @@ const App: React.FC = () => {
                 >
                   Streak ×{streak}
                 </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-extrabold border inline-flex items-center gap-1 ${
+                    isFeverActive
+                      ? 'bg-amber-400/25 border-amber-400 text-amber-600 dark:text-amber-300'
+                      : 'bg-violet-500/10 border-violet-400/25 text-violet-600 dark:text-violet-300'
+                  }`}
+                >
+                  <Flame size={11} className={isFeverActive ? 'fill-amber-400 text-amber-500' : ''} />
+                  {isFeverActive ? `${t('feverActiveBadge', lang)} · ${feverTurnsLeft}` : `${t('feverLabel', lang)} ${feverCharge}%`}
+                </span>
               </div>
             </div>
 
@@ -4465,19 +5115,23 @@ const App: React.FC = () => {
               <div className="flex items-center gap-2.5">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                    isLevelMode
+                    isMoveLimited
                       ? 'bg-sky-500/15 text-sky-500 border border-sky-400/30'
                       : 'bg-amber-500/15 text-amber-500 border border-amber-400/30'
                   }`}
                 >
-                  {isLevelMode ? <RotateCw size={19} /> : <Crown size={19} className="fill-amber-500" />}
+                  {isMoveLimited ? <RotateCw size={19} /> : <Crown size={19} className="fill-amber-500" />}
                 </div>
                 <div>
                   <div className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {isLevelMode ? t('moves', lang) : t('best', lang)}
+                    {isMoveLimited ? t('moves', lang) : t('best', lang)}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {isLevelMode
+                    {isDailyMode
+                      ? lang === 'zh'
+                        ? `${DAILY_CHALLENGE_MAX_MOVES} 步全域同盤`
+                        : `${DAILY_CHALLENGE_MAX_MOVES}-move seeded run`
+                      : isLevelMode
                       ? lang === 'zh'
                         ? '剩餘可用步數'
                         : 'Turns remaining'
@@ -4489,16 +5143,68 @@ const App: React.FC = () => {
               </div>
               <div
                 className={`px-3.5 py-1.5 rounded-xl font-mono text-2xl font-black tabular-nums ${
-                  isLevelMode && movesLeft <= 4
+                  isMoveLimited && movesLeft <= 4
                     ? 'bg-rose-500/15 text-rose-500 animate-pulse border border-rose-400/40'
-                    : isLevelMode
+                    : isMoveLimited
                     ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-400/30'
                     : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-400/30'
                 }`}
               >
-                {isLevelMode ? movesLeft : currentBestScore.toLocaleString()}
+                {isMoveLimited ? movesLeft : currentBestScore.toLocaleString()}
               </div>
             </div>
+
+            {/* 3-Medal Milestone Progress Card (Daily Challenge Mode) */}
+            {isDailyMode && (
+              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span className="text-slate-800 dark:text-slate-100">{t('dailyChallengeTitle', lang)}</span>
+                  <span className="inline-flex items-center gap-1 font-mono text-amber-600 dark:text-amber-300">
+                    <Flame size={12} className="fill-amber-400 text-amber-500" />
+                    {earnedDailyMedalNow}/3 · {t('dailyStreakLabel', lang)} {dailyStore.streak}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-center">
+                  {dailyTargets.map((val, i) => {
+                    const reached = score >= val;
+                    const medalKeys = ['dailyMedalBronze', 'dailyMedalSilver', 'dailyMedalGold'];
+                    return (
+                      <div
+                        key={i}
+                        className={`flex flex-col items-center py-1.5 px-1 rounded-xl border ${
+                          reached
+                            ? 'bg-amber-500/15 border-amber-400/50 text-amber-600 dark:text-amber-300'
+                            : `${themeCls.subSurface} text-slate-500 dark:text-slate-400`
+                        }`}
+                      >
+                        <Award
+                          size={15}
+                          className={
+                            reached
+                              ? i === 2
+                                ? 'text-amber-400 fill-amber-400'
+                                : i === 1
+                                ? 'text-slate-300 fill-slate-300'
+                                : 'text-amber-700 fill-amber-600'
+                              : 'opacity-40'
+                          }
+                        />
+                        <span className="text-[10px] font-bold mt-0.5">{t(medalKeys[i], lang)}</span>
+                        <span className="text-[11px] font-mono font-bold tabular-nums">
+                          {val.toLocaleString()}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="relative h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 rounded-full transition-all duration-300"
+                    style={{ width: `${dailyProgressPercent}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* 3-Crown Milestone Progress Card (Level Mode) */}
             {isLevelMode && (
@@ -4648,6 +5354,11 @@ const App: React.FC = () => {
                 <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300">
                   {t('willClearLines', lang)} {totalAnticipatedLines} {t('linesUnit', lang)}
                 </span>
+              ) : isFeverActive ? (
+                <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-xs font-mono font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
+                  <Flame size={13} className="fill-amber-400 text-amber-500" />
+                  {t('feverActiveBadge', lang)} · {feverTurnsLeft}
+                </span>
               ) : hint !== null && !isDragging ? (
                 <span className="text-xs font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1">
                   <Lightbulb size={13} /> {t('hint', lang)} · {t('checkBoard', lang)}
@@ -4660,86 +5371,203 @@ const App: React.FC = () => {
               ) : null}
             </div>
 
-            {/* 10x10 SQUARE BOARD CHASSIS */}
-            <div
-              className={`relative p-2.5 sm:p-3.5 rounded-3xl touch-none ${themeCls.boardFrame}`}
-              onClick={(e) => e.stopPropagation()}
-            >
+            {/* 10x10 SQUARE BOARD CHASSIS (Supports 2.5D Tabletop Depth Mode) */}
+            <div className={is25D ? 'board-stage-25d' : ''}>
               <div
-                ref={gridRef}
-                className="board-grid-size board-contain grid gap-[3px] sm:gap-[4.5px]"
-                style={{
-                  gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
-                  gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
-                }}
-                onMouseLeave={() => !isDragging && !tapPreviewPos && setHoverPos(null)}
+                className={`relative p-2.5 sm:p-3.5 rounded-3xl touch-none ${themeCls.boardFrame} ${
+                  is25D ? 'board-chassis-25d' : ''
+                } ${isFeverActive ? 'fever-board-glow' : ''} ${
+                  isBoardBumping ? 'animate-board-bump' : ''
+                }`}
+                onClick={(e) => e.stopPropagation()}
               >
-                {grid.map((row, r) =>
-                  row.map((cell, c) => {
-                    const cellKey = r * BOARD_SIZE + c;
-                    const isClearing = Boolean(
-                      clearingRowSet?.has(r) || clearingColSet?.has(c)
-                    );
-                    const isPlacement = Boolean(placedSet?.has(cellKey));
-                    const preview = previewMap.size > 0 ? previewMap.get(cellKey) : undefined;
-                    const hintColor = hintMap.size > 0 ? hintMap.get(cellKey) : undefined;
-                    const willClear = Boolean(
-                      anticipatedRowSet?.has(r) || anticipatedColSet?.has(c)
-                    );
+                {/* Slim Fever Energy Bar (Zero layout shift · 4px edge bar) */}
+                <div
+                  className="h-1 w-full rounded-full bg-slate-900/15 dark:bg-white/10 mb-1.5 overflow-hidden"
+                  title={`${t('feverLabel', lang)}: ${isFeverActive ? `${feverTurnsLeft} turns` : `${feverCharge}%`}`}
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isFeverActive
+                        ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-400'
+                        : 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400'
+                    }`}
+                    style={{ width: `${feverBarPercent}%` }}
+                  />
+                </div>
 
-                    let displayColor = cell.color;
-                    let isGhost = false;
-                    let isPendingCell = false;
-                    let isHint = false;
-                    let isValid = true;
-
-                    if (preview) {
-                      if (tapPreviewPos) {
-                        displayColor = preview.color;
-                        isPendingCell = true;
-                        isValid = true;
-                      } else if (!cell.color && cell.special !== 'stone') {
-                        displayColor = preview.color;
-                        isGhost = true;
-                        isValid = preview.valid;
-                      } else if (!preview.valid) {
-                        isGhost = true;
-                        isValid = false;
-                      }
-                    } else if (
-                      hintColor &&
-                      !cell.color &&
-                      cell.special !== 'stone' &&
-                      selectedShapeIdx === null &&
-                      !isDragging
-                    ) {
-                      displayColor = hintColor;
-                      isHint = true;
-                    }
-
-                    return (
-                      <GridCell
-                        key={cellKey}
-                        row={r}
-                        col={c}
-                        color={displayColor}
-                        special={cell.special}
-                        hp={cell.hp}
-                        isGhost={isGhost}
-                        isPending={isPendingCell}
-                        isHint={isHint}
-                        isPlacement={isPlacement}
-                        isClearing={isClearing}
-                        isValid={isValid}
-                        willClear={willClear}
-                        styleTheme={styleTheme}
-                        onCellClick={stableCellClick}
-                        onCellMouseEnter={stableCellMouseEnter}
-                      />
-                    );
-                  })
+                {/* Floating Arcade Callout Banner (GPU transform+opacity only) */}
+                {callout && (
+                  <div
+                    key={callout.id}
+                    className="pointer-events-none absolute top-[18%] left-1/2 z-30 animate-callout-pop"
+                  >
+                    <div
+                      className={`px-4 py-1.5 rounded-2xl border shadow-lg text-center whitespace-nowrap ${
+                        callout.tone === 'gold'
+                          ? 'bg-amber-400 text-amber-950 border-amber-200'
+                          : callout.tone === 'violet'
+                          ? 'bg-violet-600 text-white border-violet-300'
+                          : callout.tone === 'emerald'
+                          ? 'bg-emerald-500 text-white border-emerald-200'
+                          : 'bg-sky-500 text-white border-sky-200'
+                      }`}
+                    >
+                      <div className={`text-sm sm:text-base font-black tracking-wide leading-tight ${themeCls.displayFont}`}>
+                        {callout.title}
+                      </div>
+                      {callout.subtitle && (
+                        <div className="text-[11px] font-mono font-extrabold opacity-90">
+                          {callout.subtitle}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
-              </div>
+
+                <div
+                  ref={gridRef}
+                  className="board-grid-size board-contain grid gap-[3px] sm:gap-[4.5px]"
+                  style={{
+                    gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
+                  }}
+                  onMouseLeave={() => !isDragging && !tapPreviewPos && setHoverPos(null)}
+                >
+                  {grid.map((row, r) =>
+                    row.map((cell, c) => {
+                      const cellKey = r * BOARD_SIZE + c;
+                      const isClearing = Boolean(
+                        clearingRowSet?.has(r) || clearingColSet?.has(c)
+                      );
+                      const isPlacement = Boolean(placedSet?.has(cellKey));
+                      const preview = previewMap.size > 0 ? previewMap.get(cellKey) : undefined;
+                      const hintColor = hintMap.size > 0 ? hintMap.get(cellKey) : undefined;
+                      const willClear = Boolean(
+                        anticipatedRowSet?.has(r) || anticipatedColSet?.has(c)
+                      );
+
+                      let displayColor = cell.color;
+                      let isGhost = false;
+                      let isPendingCell = false;
+                      let isHint = false;
+                      let isValid = true;
+
+                      if (preview) {
+                        if (tapPreviewPos) {
+                          displayColor = preview.color;
+                          isPendingCell = true;
+                          isValid = true;
+                        } else if (!cell.color && cell.special !== 'stone') {
+                          displayColor = preview.color;
+                          isGhost = true;
+                          isValid = preview.valid;
+                        } else if (!preview.valid) {
+                          isGhost = true;
+                          isValid = false;
+                        }
+                      } else if (
+                        hintColor &&
+                        !cell.color &&
+                        cell.special !== 'stone' &&
+                        selectedShapeIdx === null &&
+                        !isDragging
+                      ) {
+                        displayColor = hintColor;
+                        isHint = true;
+                      }
+
+                      return (
+                        <GridCell
+                          key={cellKey}
+                          row={r}
+                          col={c}
+                          color={displayColor}
+                          special={cell.special}
+                          hp={cell.hp}
+                          isGhost={isGhost}
+                          isPending={isPendingCell}
+                          isHint={isHint}
+                          isPlacement={isPlacement}
+                          isClearing={isClearing}
+                          isValid={isValid}
+                          willClear={willClear}
+                          styleTheme={styleTheme}
+                          is25D={is25D}
+                          onCellClick={stableCellClick}
+                          onCellMouseEnter={stableCellMouseEnter}
+                        />
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Daily Seeded Challenge Complete Overlay */}
+                {isDailyMode && dailyResult && (
+                  <div className="animate-modal-enter absolute inset-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md flex flex-col items-center justify-center rounded-3xl z-20 p-6 text-center">
+                    <div className="flex gap-2.5 mb-3">
+                      {[1, 2, 3].map((mIdx) => (
+                        <Award
+                          key={mIdx}
+                          size={38}
+                          className={
+                            dailyResult.medal >= mIdx
+                              ? mIdx === 3
+                                ? 'text-amber-400 fill-amber-400'
+                                : mIdx === 2
+                                ? 'text-slate-300 fill-slate-300'
+                                : 'text-amber-700 fill-amber-600'
+                              : 'text-slate-300 dark:text-slate-700'
+                          }
+                        />
+                      ))}
+                    </div>
+                    <h2 className={`text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-1 ${themeCls.displayFont}`}>
+                      {t('dailyCompletedTitle', lang)}
+                    </h2>
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono font-bold text-slate-600 dark:text-slate-300 mb-3">
+                      <span>{formatShortDateLabel(dailyDateKey)}</span>
+                      {dailyResult.isNewBest && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-600 dark:text-amber-300 font-extrabold">
+                          {t('dailyNewBestTag', lang)}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/35 text-violet-600 dark:text-violet-300">
+                        <Flame size={11} className="fill-amber-400 text-amber-500" />
+                        {t('dailyStreakLabel', lang)} {dailyResult.streak}
+                      </span>
+                    </div>
+                    <div className={`px-5 py-3 rounded-2xl mb-4 w-full max-w-xs ${themeCls.subSurface}`}>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        {t('finalScore', lang)}
+                      </div>
+                      <div className="text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white">
+                        {dailyResult.score.toLocaleString()}
+                      </div>
+                      {dailyResult.coinsEarned > 0 && (
+                        <div className="mt-2 inline-flex items-center gap-1 gold-pill px-3 py-1 rounded-full text-xs font-mono font-extrabold">
+                          <GoldCoinIcon size={13} /> +{dailyResult.coinsEarned}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2.5 w-full max-w-xs">
+                      <button
+                        onClick={() => startNewGame('daily')}
+                        className={`min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm ${themeCls.primaryBtn}`}
+                      >
+                        <RefreshCw size={16} />
+                        {t('dailyReplayBtn', lang)}
+                      </button>
+                      <button
+                        onClick={() => setView('home')}
+                        className={`min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm ${themeCls.iconBtn}`}
+                      >
+                        <Home size={16} />
+                        {t('backToMenu', lang)}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
               {/* Level Victory Overlay */}
               {levelResult && levelResult.success && (
@@ -4838,7 +5666,7 @@ const App: React.FC = () => {
               )}
 
               {/* Game Over Overlay */}
-              {isGameOver && !levelResult && !showRevivePrompt && (
+              {isGameOver && !levelResult && !dailyResult && !showRevivePrompt && (
                 <div className="animate-modal-enter absolute inset-0 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md flex flex-col items-center justify-center rounded-3xl z-20 p-6 text-center">
                   {isNewHighScore ? (
                     <div className="flex flex-col items-center mb-2">
@@ -4893,7 +5721,7 @@ const App: React.FC = () => {
                   <div className="flex flex-col gap-2.5 w-full max-w-xs">
                     <button
                       onClick={handleUndo}
-                      disabled={history.length === 0 || !hasCurrentItem('undos')}
+                      disabled={history.length === 0 || !hasCurrentItem('undos') || !!dailyResult}
                       className={`min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm disabled:opacity-40 ${themeCls.iconBtn}`}
                     >
                       <RotateCcw size={16} />
@@ -4951,6 +5779,7 @@ const App: React.FC = () => {
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </main>
 
@@ -4965,7 +5794,7 @@ const App: React.FC = () => {
                 <div className="flex items-center justify-between px-2 pb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
                   <span>{lang === 'zh' ? '方塊托盤' : 'Piece Tray'}</span>
                   <span className="text-[10px] font-semibold text-slate-400">
-                    {lang === 'zh' ? '拖曳或點擊放置' : 'Drag or tap'}
+                    {lang === 'zh' ? '拖曳 · 點擊 · 暫存 (H)' : 'Drag · Tap · Hold (H)'}
                   </span>
                 </div>
               )}
@@ -4981,6 +5810,18 @@ const App: React.FC = () => {
                 onDragStart={handleDragStart}
                 trayRef={trayRef}
                 compactDesktop={false}
+                heldShape={heldShape}
+                holdUsed={
+                  holdUsedThisTurn ||
+                  !!dailyResult ||
+                  !!levelResult ||
+                  isGameOver ||
+                  showRevivePrompt ||
+                  !!clearingLines ||
+                  showResetConfirm
+                }
+                onHoldSwap={handleHoldSwap}
+                holdLabel={t('holdSlot', lang)}
               />
             </div>
 
@@ -5007,6 +5848,7 @@ const App: React.FC = () => {
                     showResetConfirm ||
                     !hasCurrentItem('undos') ||
                     !!levelResult ||
+                    !!dailyResult ||
                     showRevivePrompt
                   }
                   className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
@@ -5029,6 +5871,7 @@ const App: React.FC = () => {
                     isGameOver ||
                     !hasCurrentItem('rotators') ||
                     !!levelResult ||
+                    !!dailyResult ||
                     showRevivePrompt
                   }
                   className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
@@ -5050,6 +5893,7 @@ const App: React.FC = () => {
                     isGameOver ||
                     !hasCurrentItem('refreshes') ||
                     !!levelResult ||
+                    !!dailyResult ||
                     showRevivePrompt
                   }
                   className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
@@ -5071,6 +5915,7 @@ const App: React.FC = () => {
                     showResetConfirm ||
                     !!clearingLines ||
                     !!levelResult ||
+                    !!dailyResult ||
                     showRevivePrompt ||
                     !hasCurrentItem('hints')
                   }

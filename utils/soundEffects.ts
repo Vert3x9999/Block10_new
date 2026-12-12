@@ -147,14 +147,37 @@ export const playLockPreviewSound = () => {
   playTone(420, 'sine', 0.06, 0, 0.08);
 };
 
-export const playClearSound = (lines: number) => {
-  const baseFreq = 523.25; // C5
+export const playClearSound = (lines: number, combo = 1) => {
+  // Pentatonic escalation per consecutive combo for ultra-satisfying arcade cadence
+  const comboSteps = [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25, 2.5];
+  const pitchMult = comboSteps[Math.min(Math.max(0, combo - 1), comboSteps.length - 1)];
+  const baseFreq = 523.25 * pitchMult;
   const intervals = [1, 1.25, 1.5, 2, 2.5];
   const count = Math.min(lines + 1, 5);
 
   for (let i = 0; i < count; i++) {
     playTone(baseFreq * intervals[i], 'triangle', 0.28 + i * 0.08, i * 0.045, 0.11);
   }
+};
+
+export const playHoldSound = () => {
+  playTone(392, 'sine', 0.06, 0, 0.1);
+  playTone(587.33, 'triangle', 0.09, 0.04, 0.11);
+};
+
+export const playFeverSound = () => {
+  playTone(523.25, 'triangle', 0.12, 0, 0.11);
+  playTone(659.25, 'triangle', 0.12, 0.06, 0.11);
+  playTone(783.99, 'triangle', 0.16, 0.12, 0.12);
+  playTone(1046.5, 'sine', 0.28, 0.18, 0.14);
+};
+
+export const playPerfectClearSound = () => {
+  playTone(523.25, 'triangle', 0.18, 0, 0.11);
+  playTone(659.25, 'triangle', 0.18, 0.07, 0.11);
+  playTone(783.99, 'triangle', 0.22, 0.14, 0.12);
+  playTone(1046.5, 'triangle', 0.28, 0.21, 0.13);
+  playTone(1318.51, 'sine', 0.42, 0.28, 0.14);
 };
 
 export const playBombSound = () => {

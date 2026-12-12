@@ -29,9 +29,34 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   const height = rows * cellSize;
 
   const themedColor = mapThemeBlockColor(color, styleTheme) || color;
-  const topColor = shadeHex(themedColor, styleTheme === 'prism' ? 0.24 : styleTheme === 'matte' ? 0.08 : 0.17);
-  const bottomColor = shadeHex(themedColor, styleTheme === 'matte' ? -0.1 : -0.18);
-  const rx = styleTheme === 'matte' ? 3.2 : styleTheme === 'prism' ? 3.8 : 4.4;
+  const topColor = shadeHex(
+    themedColor,
+    styleTheme === 'prism' || styleTheme === 'cyber'
+      ? 0.24
+      : styleTheme === 'matte'
+      ? 0.08
+      : styleTheme === 'pixel'
+      ? 0
+      : 0.16
+  );
+  const bottomColor = shadeHex(
+    themedColor,
+    styleTheme === 'matte'
+      ? -0.1
+      : styleTheme === 'pixel'
+      ? 0
+      : styleTheme === 'cyber' || styleTheme === 'imperial'
+      ? -0.24
+      : -0.16
+  );
+  const rx =
+    styleTheme === 'pixel'
+      ? 1.5
+      : styleTheme === 'matte'
+      ? 3.2
+      : styleTheme === 'cyber'
+      ? 2.8
+      : 4.2;
 
   return (
     <svg
@@ -66,10 +91,12 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                 fill={`url(#blk-${uid})`}
                 fillOpacity={styleTheme === 'prism' ? 0.9 : 1}
                 stroke={
-                  styleTheme === 'prism'
+                  styleTheme === 'prism' || styleTheme === 'cyber'
                     ? 'rgba(255,255,255,0.48)'
-                    : styleTheme === 'matte'
-                    ? 'rgba(0,0,0,0.14)'
+                    : styleTheme === 'imperial'
+                    ? 'rgba(253,224,71,0.55)'
+                    : styleTheme === 'pixel'
+                    ? 'rgba(0,0,0,0.35)'
                     : 'rgba(0,0,0,0.16)'
                 }
                 strokeWidth="0.9"
@@ -80,36 +107,42 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                 y={y + 14.5}
                 width="16"
                 height="2.8"
-                rx="1.4"
-                fill="rgba(0,0,0,0.24)"
+                rx={styleTheme === 'pixel' ? '0.5' : '1.4'}
+                fill={styleTheme === 'pixel' ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.24)'}
               />
-              {/* Toybox glossy pill highlight or Prism diagonal facet */}
-              {styleTheme === 'toybox' && (
+              {/* Theme-matched top edge / facet */}
+              {(styleTheme === 'toybox' || styleTheme === 'sakura') && (
                 <rect
                   x={x + 2.5}
                   y={y + 2}
                   width="9.5"
                   height="3.2"
                   rx="1.6"
-                  fill="rgba(255,255,255,0.45)"
+                  fill={styleTheme === 'sakura' ? 'rgba(254,243,199,0.5)' : 'rgba(255,255,255,0.45)'}
                 />
               )}
-              {styleTheme === 'matte' && (
+              {(styleTheme === 'matte' || styleTheme === 'imperial') && (
                 <line
                   x1={x + 2.5}
                   y1={y + 1.8}
                   x2={x + 15.5}
                   y2={y + 1.8}
-                  stroke="rgba(255,255,255,0.3)"
+                  stroke={styleTheme === 'imperial' ? 'rgba(253,224,71,0.65)' : 'rgba(255,255,255,0.3)'}
                   strokeWidth="1.2"
                   strokeLinecap="round"
                 />
               )}
-              {styleTheme === 'prism' && (
+              {(styleTheme === 'prism' || styleTheme === 'cyber') && (
                 <polygon
                   points={`${x + 1.5},${y + 1.5} ${x + 16.5},${y + 1.5} ${x + 1.5},${y + 12}`}
-                  fill="rgba(255,255,255,0.28)"
+                  fill="rgba(255,255,255,0.26)"
                 />
+              )}
+              {styleTheme === 'pixel' && (
+                <>
+                  <rect x={x + 1.2} y={y + 1.2} width="15.6" height="2" fill="rgba(255,255,255,0.45)" />
+                  <rect x={x + 1.2} y={y + 1.2} width="2" height="15.6" fill="rgba(255,255,255,0.35)" />
+                </>
               )}
             </g>
           );

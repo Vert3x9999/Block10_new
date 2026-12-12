@@ -12,9 +12,14 @@ import {
 export const BOARD_SIZE = 10;
 export const MAX_ONLINE_REWARD_SECONDS = 120 * 60; // 120 minutes cap
 export const MERIT_PER_COIN = 10; // Every 10 merit = 1 coin
-export const LATEST_CHANGELOG_VERSION = 'v2.2.0';
+export const LATEST_CHANGELOG_VERSION = 'v3.0.0';
 export const CHANGELOG_SKIP_KEY = `blockfit-changelog-skip-${LATEST_CHANGELOG_VERSION}`;
 export const CHANGELOG_SESSION_KEY = `blockfit-changelog-seen-${LATEST_CHANGELOG_VERSION}`;
+
+// Daily Seeded Global Challenge Settings
+export const DAILY_CHALLENGE_MAX_MOVES = 25;
+export const DAILY_MEDAL_TARGETS = [8000, 16000, 26000] as const; // Bronze, Silver, Gold
+export const DAILY_MEDAL_COINS = [60, 120, 220] as const;
 
 // All new accounts start with 3 of every item!
 export const DEFAULT_NEW_ACCOUNT_INVENTORY: Inventory = {

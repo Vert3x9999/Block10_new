@@ -67,10 +67,10 @@ const formatDuration = (sec?: number): string => {
 };
 
 const getThemeDisplayLabel = (themeId: StyleThemeId | undefined, lang: 'zh' | 'en'): string => {
-  if (themeId === 'matte') return t('theme_matte_name', lang);
-  if (themeId === 'prism') return t('theme_prism_name', lang);
-  if (themeId === 'toybox') return t('theme_toybox_name', lang);
-  return '--';
+  if (!themeId) return '--';
+  const key = `theme_${themeId}_name`;
+  const label = t(key, lang);
+  return label === key ? '--' : label;
 };
 
 const LeaderboardView: React.FC<LeaderboardViewProps> = ({

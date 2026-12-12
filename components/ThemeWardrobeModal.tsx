@@ -49,6 +49,14 @@ const ThemeMiniPreview: React.FC<{ themeId: StyleThemeId }> = ({ themeId }) => {
       ? 'bg-[#F4F1EA] border-[#DDD6C9]'
       : themeId === 'prism'
       ? 'bg-[#090F20] border-sky-400/25 shadow-[inset_0_0_24px_rgba(56,189,248,0.14)]'
+      : themeId === 'sakura'
+      ? 'bg-[#FFF5F7] border-rose-200'
+      : themeId === 'cyber'
+      ? 'bg-[#060914] border-cyan-400/40 shadow-[inset_0_0_20px_rgba(0,229,255,0.16)]'
+      : themeId === 'imperial'
+      ? 'bg-[#14100B] border-amber-400/40 shadow-[inset_0_0_20px_rgba(234,179,8,0.14)]'
+      : themeId === 'pixel'
+      ? 'bg-[#151A2E] border-2 border-slate-400'
       : 'bg-[#0E1629] border-white/15';
 
   const slotBg =
@@ -56,10 +64,101 @@ const ThemeMiniPreview: React.FC<{ themeId: StyleThemeId }> = ({ themeId }) => {
       ? 'bg-[#E6E0D4] border-[#D8D0C2]'
       : themeId === 'prism'
       ? 'bg-[#0F172A]/85 border-white/10'
+      : themeId === 'sakura'
+      ? 'bg-[#F8E4EC] border-rose-200/80'
+      : themeId === 'cyber'
+      ? 'bg-[#080D1B] border-cyan-400/20'
+      : themeId === 'imperial'
+      ? 'bg-[#0C0906] border-amber-400/20'
+      : themeId === 'pixel'
+      ? 'bg-[#0D101D] border-slate-600'
       : 'bg-[#17223B] border-white/[0.06]';
 
   const cellRadius =
-    themeId === 'matte' ? 'rounded-[4px]' : themeId === 'prism' ? 'rounded-[5px]' : 'rounded-[6px]';
+    themeId === 'matte'
+      ? 'rounded-[4px]'
+      : themeId === 'pixel'
+      ? 'rounded-[2px]'
+      : themeId === 'cyber'
+      ? 'rounded-[3px]'
+      : themeId === 'prism' || themeId === 'sakura' || themeId === 'imperial'
+      ? 'rounded-[5px]'
+      : 'rounded-[6px]';
+
+  const materialTag =
+    themeId === 'matte'
+      ? 'CERAMIC MATTE'
+      : themeId === 'prism'
+      ? 'CRYSTAL GLASS'
+      : themeId === 'sakura'
+      ? 'SAKURA LACQUER'
+      : themeId === 'cyber'
+      ? 'NEON MATRIX'
+      : themeId === 'imperial'
+      ? 'IMPERIAL GOLD'
+      : themeId === 'pixel'
+      ? '8-BIT ARCADE'
+      : '3D TOY BRICK';
+
+  const topPillLabel =
+    themeId === 'matte'
+      ? '精密霧面鍵'
+      : themeId === 'prism'
+      ? '流光琉璃鍵'
+      : themeId === 'sakura'
+      ? '金箔櫻花漆'
+      : themeId === 'cyber'
+      ? '賽博螢光框'
+      : themeId === 'imperial'
+      ? '御製金邊鍵'
+      : themeId === 'pixel'
+      ? '復古卡帶鍵'
+      : '3D 彈力鍵';
+
+  const bottomPillLabel =
+    themeId === 'matte'
+      ? '陶瓷凹槽'
+      : themeId === 'prism'
+      ? '寶石切面'
+      : themeId === 'sakura'
+      ? '和風絹質感'
+      : themeId === 'cyber'
+      ? '駭客矩陣格'
+      : themeId === 'imperial'
+      ? '翡翠墨玉塊'
+      : themeId === 'pixel'
+      ? '經典像素塊'
+      : '立體方塊';
+
+  const topPillCls =
+    themeId === 'matte'
+      ? 'bg-[#1F2329] text-[#FAF8F4] border-b-2 border-black/30'
+      : themeId === 'prism'
+      ? 'bg-sky-500/20 text-sky-200 border border-sky-400/55 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
+      : themeId === 'sakura'
+      ? 'bg-gradient-to-b from-[#EC6F90] to-[#D64F75] text-white border-b-2 border-[#9B2D4E]'
+      : themeId === 'cyber'
+      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/60'
+      : themeId === 'imperial'
+      ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-amber-950 font-black border-b-2 border-amber-800'
+      : themeId === 'pixel'
+      ? 'bg-[#2568EF] text-white border-2 border-[#1746A8] border-b-[3px] border-b-[#0F2F73]'
+      : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white border-b-[3px] border-emerald-800';
+
+  const bottomPillCls =
+    themeId === 'matte'
+      ? 'bg-[#FFFFFF] text-[#1F2329] border border-[#DDD6C9]'
+      : themeId === 'prism'
+      ? 'bg-violet-500/20 text-violet-200 border border-violet-400/45'
+      : themeId === 'sakura'
+      ? 'bg-[#FFF9FA] text-[#9B2D4E] border border-rose-200'
+      : themeId === 'cyber'
+      ? 'bg-pink-500/20 text-pink-200 border border-pink-400/50'
+      : themeId === 'imperial'
+      ? 'bg-emerald-900/80 text-amber-200 border border-amber-400/40'
+      : themeId === 'pixel'
+      ? 'bg-[#28C744] text-slate-950 font-black border-2 border-[#16A34A]'
+      : 'bg-gradient-to-b from-blue-400 to-blue-600 text-white border-b-[3px] border-blue-800';
 
   return (
     <div className={`w-full rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${frameBg}`}>
@@ -81,6 +180,26 @@ const ThemeMiniPreview: React.FC<{ themeId: StyleThemeId }> = ({ themeId }) => {
                   background: `linear-gradient(135deg, ${shadeHex(hex, 0.22)}e6, ${hex}cc)`,
                   boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.45), 0 0 8px ${hex}66`,
                 }
+              : themeId === 'sakura'
+              ? {
+                  background: `linear-gradient(165deg, ${shadeHex(hex, 0.14)}, ${hex})`,
+                  boxShadow: 'inset 0 1.5px 0 rgba(254,243,199,0.58), inset 0 -2.5px 0 rgba(80,20,40,0.24)',
+                }
+              : themeId === 'cyber'
+              ? {
+                  background: `linear-gradient(160deg, ${shadeHex(hex, 0.18)}, ${shadeHex(hex, -0.25)})`,
+                  boxShadow: `inset 0 0 0 1.5px ${shadeHex(hex, 0.3)}`,
+                }
+              : themeId === 'imperial'
+              ? {
+                  background: `linear-gradient(160deg, ${shadeHex(hex, 0.12)}, ${shadeHex(hex, -0.22)})`,
+                  boxShadow: 'inset 0 1.5px 0 rgba(253,224,71,0.58), inset 0 -3px 0 rgba(0,0,0,0.45)',
+                }
+              : themeId === 'pixel'
+              ? {
+                  background: hex,
+                  boxShadow: 'inset 2px 2px 0 rgba(255,255,255,0.48), inset -2px -2px 0 rgba(0,0,0,0.36)',
+                }
               : {
                   background: `linear-gradient(165deg, ${shadeHex(hex, 0.16)}, ${hex})`,
                   boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -3px 0 rgba(0,0,0,0.28)',
@@ -88,7 +207,7 @@ const ThemeMiniPreview: React.FC<{ themeId: StyleThemeId }> = ({ themeId }) => {
 
           return (
             <div key={idx} className={`relative w-full h-full ${cellRadius} overflow-hidden`} style={tileStyle}>
-              {themeId === 'toybox' && (
+              {(themeId === 'toybox' || themeId === 'sakura') && (
                 <span className="absolute top-[14%] left-[15%] right-[38%] h-[20%] rounded-full bg-white/40" />
               )}
             </div>
@@ -100,32 +219,20 @@ const ThemeMiniPreview: React.FC<{ themeId: StyleThemeId }> = ({ themeId }) => {
       <div className="flex-1 flex flex-col gap-2 min-w-0">
         <span
           className={`text-[10px] font-bold tracking-wider uppercase ${
-            themeId === 'matte' ? 'text-[#6B665D]' : 'text-slate-400'
+            themeId === 'matte'
+              ? 'text-[#6B665D]'
+              : themeId === 'sakura'
+              ? 'text-rose-700'
+              : 'text-slate-400'
           }`}
         >
-          {themeId === 'matte' ? 'CERAMIC MATTE' : themeId === 'prism' ? 'CRYSTAL GLASS' : '3D TOY BRICK'}
+          {materialTag}
         </span>
-        <div
-          className={`h-7 rounded-lg flex items-center justify-center text-[11px] font-bold px-2 truncate ${
-            themeId === 'matte'
-              ? 'bg-[#1F2329] text-[#FAF8F4] border-b-2 border-black/30'
-              : themeId === 'prism'
-              ? 'bg-sky-500/20 text-sky-200 border border-sky-400/55 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
-              : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white border-b-[3px] border-emerald-800'
-          }`}
-        >
-          {themeId === 'matte' ? '精密霧面鍵' : themeId === 'prism' ? '流光琉璃鍵' : '3D 彈力鍵'}
+        <div className={`h-7 rounded-lg flex items-center justify-center text-[11px] font-bold px-2 truncate ${topPillCls}`}>
+          {topPillLabel}
         </div>
-        <div
-          className={`h-7 rounded-lg flex items-center justify-center text-[11px] font-bold px-2 truncate ${
-            themeId === 'matte'
-              ? 'bg-[#FFFFFF] text-[#1F2329] border border-[#DDD6C9]'
-              : themeId === 'prism'
-              ? 'bg-violet-500/20 text-violet-200 border border-violet-400/45'
-              : 'bg-gradient-to-b from-blue-400 to-blue-600 text-white border-b-[3px] border-blue-800'
-          }`}
-        >
-          {themeId === 'matte' ? '陶瓷凹槽' : themeId === 'prism' ? '寶石切面' : '立體方塊'}
+        <div className={`h-7 rounded-lg flex items-center justify-center text-[11px] font-bold px-2 truncate ${bottomPillCls}`}>
+          {bottomPillLabel}
         </div>
       </div>
     </div>
@@ -252,7 +359,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 <span>{t('themeSyncBanner', lang)}</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {STYLE_THEMES.map((cfg) => {
                   const isOwned = isDeveloper || ownedThemes.includes(cfg.id);
                   const isEquipped = activeStyleTheme === cfg.id;
