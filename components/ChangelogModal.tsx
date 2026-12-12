@@ -49,12 +49,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '2.5D 立體桌遊視角 × 四大全新精品主題'
-          : '2.5D Tabletop Depth & 7 Unified Artisan Themes',
+          ? '六大 Blender 3D 典藏實景主題 × 雲朵大耳狗登場'
+          : '6 Studio 3D Scenic Themes Featuring Cinnamon Cloud',
       desc:
         lang === 'zh'
-          ? '新增一鍵切換「2.5D 立體積木盤面」，同步推出京都櫻花漆器、霓虹賽博、紫禁黑金、復古 8-Bit 像素共 7 款全域換裝！'
-          : 'New 1-tap 2.5D tabletop depth mode plus 4 new themes (Sakura Lacquer, Neon Cyber, Imperial Gold, 8-Bit Pixel)!',
+          ? '全面升級實景光影場景與立體 3D 徽章：雲朵大耳狗、星河秘境、高科技機甲、中世紀聖殿騎士、紫禁黑金、玩具盒街機，衣櫃更支援一鍵背景即時預覽！'
+          : 'Upgraded with bespoke 3D-rendered backdrops, custom sculpted block shaders & live Wardrobe preview: Cinnamon Cloud, Astral Nebula, Aegis Mecha, Royal Knight, Imperial Palace & Toybox!',
+    },
+    {
+      icon: Smartphone,
+      accent: 'text-emerald-500',
+      bg: 'bg-emerald-500/15 border-emerald-400/30',
+      title:
+        lang === 'zh'
+          ? '零確認極速直覺手感 × 智慧磁吸防誤放演算法'
+          : 'Instant Zero-Confirm Placement & Precision Magnetic Physics',
+      desc:
+        lang === 'zh'
+          ? '徹底移除繁瑣確認步驟！拖曳真正 1:1 跟隨指尖並於盤面精準磁吸定位，搭配置入音階微震、55ms 離指防滑與消行優先吸附。'
+          : 'Removed clunky confirmation popups! Smooth 1:1 pointer tracking with board magnetic snapping, tactile snap-tick clicks, lift-drift guard, and line-clear tie-breakers.',
     },
     {
       icon: Crown,
@@ -62,38 +75,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '戰術暫存格 Hold・Fever ×1.5 超載爆發・完美清盤獎'
-          : 'Tactical Hold Vault · Fever ×1.5 · Perfect Clear Bonus',
+          ? '2.5D 立體視角・Hold 暫存・Fever ×1.5・全清獎池'
+          : '2.5D Tabletop Depth · Hold Vault · Fever ×1.5 · Perfect Clear',
       desc:
         lang === 'zh'
-          ? '盤面放不下時可用 HOLD 暫存方塊；連消蓄滿能量進入 5 步 1.5 倍 Fever 狀態；清空全盤額外狂拿 +5,000 分與 +20 金幣！'
-          : 'Stash awkward blocks in the Hold Vault, charge 5-turn ×1.5 Fever overdrive, and earn +5,000 pts + 20 coins for a full board clear!',
+          ? '盤面內建一鍵 2.5D / 2D 切換、Hold 戰術交換槽（桌面支援 1/2/3・H・R・Z 熱鍵）、5 步 1.5 倍超載狀態與清盤 +5,000 分獎池！'
+          : '1-tap 2.5D toggle, Hold Vault swap slot, 5-turn ×1.5 Fever overdrive, +5,000-pt Perfect Clear jackpot & desktop hotkeys (1/2/3, H, R, Z).',
     },
     {
       icon: Compass,
-      accent: 'text-emerald-500',
-      bg: 'bg-emerald-500/15 border-emerald-400/30',
-      title:
-        lang === 'zh'
-          ? '每日全球統一種子挑戰 · 銅銀金獎牌與每日連勝'
-          : 'Daily Seeded Global Challenge & Streak Medals',
-      desc:
-        lang === 'zh'
-          ? '每天同步生成一局 25 步全球相同開局與發牌順序！突破分數線領取銅銀金三階金幣獎勵與連勝紀錄。'
-          : 'Compete on the same seeded 25-move daily puzzle worldwide, unlocking Bronze/Silver/Gold coin rewards and daily streaks.',
-    },
-    {
-      icon: Smartphone,
       accent: 'text-violet-500',
       bg: 'bg-violet-500/15 border-violet-400/30',
       title:
         lang === 'zh'
-          ? '60fps 零卡頓引擎・五聲音階連擊音效・微震回饋'
-          : 'Zero-Stutter 60fps Engine, Pentatonic Combos & Impact Polish',
+          ? '每日全球同盤 25 步挑戰 · 銅銀金三階獎勵'
+          : 'Daily Global Seeded 25-Move Challenge & Medals',
       desc:
         lang === 'zh'
-          ? '徹底移除落子寫盤卡頓與拖曳模糊，加入浮空連擊字效、微震衝擊、音樂音階升調與桌機快捷鍵（1/2/3、H、R、Z）。'
-          : 'Smooth 60fps placement, floating callouts, subtle impact bump, escalating combo pitch, and desktop hotkeys (1/2/3, H, R, Z).',
+          ? '每日同步全球種子開局與發牌序列，挑戰銅/銀/金獎牌、連勝天數與豐富金幣獎勵！'
+          : 'Play the worldwide daily seeded board & deal sequence within 25 moves for Bronze/Silver/Gold medals and streaks.',
     },
   ];
 
@@ -166,10 +166,10 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
           <div className="pt-2 px-1 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
             <History size={14} className="shrink-0 mt-0.5 opacity-70" />
             <span>
-              <strong className="font-mono text-slate-700 dark:text-slate-300">v2.2.0</strong> ·{' '}
+              <strong className="font-mono text-slate-700 dark:text-slate-300">v3.0.0</strong> ·{' '}
               {lang === 'zh'
-                ? '儀式感登入頁、10 件互動式博物館文物、100 關無道具三星平衡重構與全域紀錄統計。'
-                : 'Ceremonial login hall, 10 interactive museum relics, 100-level fair rebalance & detailed telemetry.'}
+                ? '2.5D 立體盤面、Hold 暫存、Fever ×1.5 超載爆發、全清獎池與每日全球同盤挑戰。'
+                : '2.5D tabletop depth, Hold vault, Fever ×1.5 overdrive, Perfect Clear & Daily Challenge.'}
             </span>
           </div>
         </div>

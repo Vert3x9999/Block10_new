@@ -12,11 +12,9 @@ import {
   Sun,
   Moon,
   Languages,
-  Check,
-  ShieldCheck,
   Layers,
 } from 'lucide-react';
-import { PlacementSettings, PlacementMode, MagneticSnapLevel, StyleThemeId } from '../types';
+import { PlacementSettings, MagneticSnapLevel, StyleThemeId } from '../types';
 import { playVolumeTestSound } from '../utils/soundEffects';
 import { getThemeClasses } from '../utils/themes';
 import { t } from '../utils/translations';
@@ -62,19 +60,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const themeCls = getThemeClasses(styleTheme);
   const displayVolumePct = muted ? 0 : Math.round(volume * 100);
-
-  const placementModes: { id: PlacementMode; titleKey: string; descKey: string }[] = [
-    {
-      id: 'direct',
-      titleKey: 'placementModeDirect',
-      descKey: 'placementModeDirectDesc',
-    },
-    {
-      id: 'confirm',
-      titleKey: 'placementModeConfirm',
-      descKey: 'placementModeConfirmDesc',
-    },
-  ];
 
   const snapLevels: { id: MagneticSnapLevel; labelKey: string }[] = [
     { id: 'off', labelKey: 'snapOff' },
@@ -217,45 +202,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
               <RotateCcw size={11} />
               {t('resetDefaults', lang)}
             </button>
-          </div>
-
-          {/* Placement Mode Selector */}
-          <div className="grid grid-cols-1 gap-2">
-            {placementModes.map((mode) => {
-              const active = placementSettings.mode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  onClick={() => onUpdatePlacementSettings({ mode: mode.id })}
-                  className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-start justify-between gap-3 ${
-                    active
-                      ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-500'
-                      : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/15'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      {mode.id === 'confirm' && (
-                        <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
-                      )}
-                      {t(mode.titleKey, lang)}
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                      {t(mode.descKey, lang)}
-                    </p>
-                  </div>
-                  <div
-                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 border ${
-                      active
-                        ? 'bg-indigo-600 border-indigo-600 text-white'
-                        : 'border-slate-300 dark:border-slate-600'
-                    }`}
-                  >
-                    {active && <Check size={12} />}
-                  </div>
-                </button>
-              );
-            })}
           </div>
 
           {/* Magnetic Snap Assist */}

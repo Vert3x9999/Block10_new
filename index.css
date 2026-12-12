@@ -16,153 +16,100 @@
 }
 
 /* =========================================================
-   UNIFIED 3-THEME ATMOSPHERIC STUDIO CANVAS BACKGROUNDS
+   UNIFIED 6-THEME BLENDER / OCTANE 3D SCENIC BACKDROPS
    ========================================================= */
 
 .app-canvas {
   position: relative;
   min-height: 100dvh;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   transition: background-color 0.35s ease, color 0.35s ease;
 }
 
-/* 1. TOYBOX POP BOUTIQUE (Default) */
+/* 1. TOYBOX STUDIO (Default) */
 html[data-style-theme='toybox'].dark .app-canvas {
-  background-color: #0c1222;
+  background-color: #0b1222;
   background-image:
-    radial-gradient(ellipse 75% 50% at 18% 8%, rgba(56, 189, 248, 0.14), transparent 60%),
-    radial-gradient(ellipse 65% 45% at 84% 12%, rgba(251, 191, 36, 0.10), transparent 58%),
-    radial-gradient(ellipse 70% 55% at 50% 98%, rgba(99, 102, 241, 0.13), transparent 62%),
-    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    linear-gradient(180deg, rgba(10, 17, 34, 0.72) 0%, rgba(10, 16, 32, 0.56) 52%, rgba(9, 14, 28, 0.80) 100%),
+    url('/themes/toybox-bg.webp');
 }
-
 html[data-style-theme='toybox']:not(.dark) .app-canvas {
-  background-color: #eef3fb;
+  background-color: #eef4fc;
   background-image:
-    radial-gradient(ellipse 70% 45% at 16% 6%, rgba(56, 189, 248, 0.16), transparent 60%),
-    radial-gradient(ellipse 65% 45% at 85% 10%, rgba(251, 191, 36, 0.14), transparent 55%),
-    linear-gradient(rgba(100, 116, 139, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(100, 116, 139, 0.055) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    linear-gradient(180deg, rgba(238, 244, 252, 0.82) 0%, rgba(235, 242, 252, 0.72) 50%, rgba(226, 236, 250, 0.84) 100%),
+    url('/themes/toybox-bg.webp');
 }
 
-/* 2. TACTILE MATTE STUDIO (Braun / Architectural Ceramic) */
-html[data-style-theme='matte'].dark .app-canvas {
-  background-color: #141518;
+/* 2. ASTRAL NEBULA */
+html[data-style-theme='nebula'].dark .app-canvas {
+  background-color: #060a19;
   background-image:
-    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(197, 155, 56, 0.07), transparent 62%),
-    linear-gradient(rgba(232, 227, 217, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(232, 227, 217, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 40px 40px, 40px 40px;
+    radial-gradient(ellipse 70% 55% at 50% 48%, rgba(6, 10, 26, 0.48), rgba(4, 7, 18, 0.78)),
+    url('/themes/nebula-bg.webp');
+}
+html[data-style-theme='nebula']:not(.dark) .app-canvas {
+  background-color: #edf2ff;
+  background-image:
+    linear-gradient(180deg, rgba(238, 243, 255, 0.84) 0%, rgba(232, 239, 255, 0.75) 55%, rgba(224, 233, 254, 0.86) 100%),
+    url('/themes/nebula-bg.webp');
 }
 
-html[data-style-theme='matte']:not(.dark) .app-canvas {
-  background-color: #f4f1ea;
+/* 3. AEGIS MECHA HANGAR */
+html[data-style-theme='mecha'].dark .app-canvas {
+  background-color: #060a13;
   background-image:
-    radial-gradient(ellipse 75% 50% at 50% 0%, rgba(197, 155, 56, 0.09), transparent 62%),
-    linear-gradient(rgba(28, 30, 33, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(28, 30, 33, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 40px 40px, 40px 40px;
+    radial-gradient(ellipse 75% 58% at 50% 50%, rgba(6, 10, 19, 0.45), rgba(4, 7, 14, 0.78)),
+    url('/themes/mecha-bg.webp');
+}
+html[data-style-theme='mecha']:not(.dark) .app-canvas {
+  background-color: #eaf5fc;
+  background-image:
+    linear-gradient(180deg, rgba(236, 246, 252, 0.84) 0%, rgba(228, 241, 250, 0.76) 55%, rgba(219, 236, 248, 0.86) 100%),
+    url('/themes/mecha-bg.webp');
 }
 
-/* 3. CYBER-GLASS PRISM (Midnight Aurora Glassmorphism) */
-html[data-style-theme='prism'].dark .app-canvas {
-  background-color: #070b17;
+/* 4. ROYAL KNIGHT CASTLE HALL */
+html[data-style-theme='knight'].dark .app-canvas {
+  background-color: #10131b;
   background-image:
-    radial-gradient(ellipse 65% 48% at 20% 14%, rgba(56, 189, 248, 0.18), transparent 60%),
-    radial-gradient(ellipse 60% 46% at 82% 18%, rgba(168, 85, 247, 0.19), transparent 58%),
-    radial-gradient(ellipse 65% 50% at 50% 94%, rgba(16, 185, 129, 0.13), transparent 60%),
-    linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(168, 85, 247, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    radial-gradient(ellipse 75% 58% at 50% 50%, rgba(16, 19, 27, 0.46), rgba(10, 12, 18, 0.78)),
+    url('/themes/knight-bg.webp');
+}
+html[data-style-theme='knight']:not(.dark) .app-canvas {
+  background-color: #f4efe6;
+  background-image:
+    linear-gradient(180deg, rgba(246, 242, 234, 0.84) 0%, rgba(242, 236, 224, 0.76) 55%, rgba(236, 229, 214, 0.86) 100%),
+    url('/themes/knight-bg.webp');
 }
 
-html[data-style-theme='prism']:not(.dark) .app-canvas {
-  background-color: #edf4ff;
+/* 5. CINNAMON CLOUD PUPPY (Cozy pastel sky-blue in Light & Starry Sky-Blue in Dark!) */
+html[data-style-theme='cinnacloud'].dark .app-canvas {
+  background-color: #15223e;
   background-image:
-    radial-gradient(ellipse 65% 48% at 20% 10%, rgba(56, 189, 248, 0.18), transparent 60%),
-    radial-gradient(ellipse 60% 46% at 85% 12%, rgba(168, 85, 247, 0.15), transparent 58%),
-    linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(168, 85, 247, 0.05) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+    linear-gradient(180deg, rgba(21, 35, 64, 0.76) 0%, rgba(24, 41, 74, 0.68) 50%, rgba(18, 30, 56, 0.80) 100%),
+    url('/themes/cinnacloud-bg.webp');
 }
-
-/* 4. KYOTO SAKURA LACQUER */
-html[data-style-theme='sakura'].dark .app-canvas {
-  background-color: #160c16;
+html[data-style-theme='cinnacloud']:not(.dark) .app-canvas {
+  background-color: #e6f4ff;
   background-image:
-    radial-gradient(ellipse 70% 50% at 18% 10%, rgba(232, 106, 135, 0.18), transparent 62%),
-    radial-gradient(ellipse 65% 48% at 84% 16%, rgba(229, 185, 76, 0.11), transparent 58%),
-    linear-gradient(rgba(249, 168, 212, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(249, 168, 212, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
-}
-html[data-style-theme='sakura']:not(.dark) .app-canvas {
-  background-color: #fdf4f6;
-  background-image:
-    radial-gradient(ellipse 72% 48% at 20% 8%, rgba(244, 114, 182, 0.16), transparent 60%),
-    radial-gradient(ellipse 62% 45% at 85% 12%, rgba(92, 163, 125, 0.12), transparent 58%),
-    linear-gradient(rgba(217, 78, 114, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(217, 78, 114, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
-}
-
-/* 5. NEON CYBERPUNK MATRIX */
-html[data-style-theme='cyber'].dark .app-canvas {
-  background-color: #050812;
-  background-image:
-    radial-gradient(ellipse 70% 48% at 22% 10%, rgba(0, 229, 255, 0.16), transparent 60%),
-    radial-gradient(ellipse 65% 46% at 80% 14%, rgba(255, 42, 109, 0.15), transparent 58%),
-    linear-gradient(rgba(0, 229, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 42, 109, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
-}
-html[data-style-theme='cyber']:not(.dark) .app-canvas {
-  background-color: #eef8ff;
-  background-image:
-    radial-gradient(ellipse 70% 48% at 20% 8%, rgba(0, 200, 255, 0.16), transparent 60%),
-    radial-gradient(ellipse 60% 44% at 82% 14%, rgba(184, 41, 255, 0.12), transparent 58%),
-    linear-gradient(rgba(0, 180, 216, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 180, 216, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+    radial-gradient(ellipse 80% 60% at 50% 45%, rgba(255, 253, 249, 0.35), rgba(203, 234, 255, 0.22)),
+    url('/themes/cinnacloud-bg.webp');
 }
 
 /* 6. IMPERIAL BLACK-GOLD PALACE */
 html[data-style-theme='imperial'].dark .app-canvas {
-  background-color: #0c0906;
+  background-color: #0b0805;
   background-image:
-    radial-gradient(ellipse 75% 48% at 50% 4%, rgba(234, 179, 8, 0.14), transparent 62%),
-    radial-gradient(ellipse 60% 45% at 15% 85%, rgba(200, 55, 55, 0.10), transparent 58%),
-    linear-gradient(rgba(234, 179, 8, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(234, 179, 8, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+    radial-gradient(ellipse 72% 56% at 50% 50%, rgba(11, 8, 5, 0.42), rgba(8, 6, 4, 0.76)),
+    url('/themes/imperial-bg.webp');
 }
 html[data-style-theme='imperial']:not(.dark) .app-canvas {
-  background-color: #f6f0e4;
+  background-color: #f6efe3;
   background-image:
-    radial-gradient(ellipse 75% 48% at 50% 4%, rgba(217, 119, 6, 0.14), transparent 62%),
-    linear-gradient(rgba(146, 64, 14, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(146, 64, 14, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 42px 42px, 42px 42px;
-}
-
-/* 7. RETRO 8-BIT PIXEL ARCADE */
-html[data-style-theme='pixel'].dark .app-canvas {
-  background-color: #0d101d;
-  background-image:
-    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(37, 104, 239, 0.16), transparent 60%),
-    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px, 24px 24px;
-}
-html[data-style-theme='pixel']:not(.dark) .app-canvas {
-  background-color: #e8eef7;
-  background-image:
-    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(37, 104, 239, 0.13), transparent 60%),
-    linear-gradient(rgba(51, 65, 85, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(51, 65, 85, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px, 24px 24px;
+    linear-gradient(180deg, rgba(248, 242, 230, 0.84) 0%, rgba(243, 235, 220, 0.76) 55%, rgba(236, 226, 208, 0.86) 100%),
+    url('/themes/imperial-bg.webp');
 }
 
 .no-touch-action {
@@ -175,60 +122,6 @@ html[data-style-theme='pixel']:not(.dark) .app-canvas {
 
 .grid-cell-opt {
   contain: layout style paint;
-}
-
-/* Lighter single-gradient mobile canvas (cuts 5-layer GPU pixel fill-rate on phones while keeping full grid on tablet/PC) */
-@media (max-width: 767px) {
-  html[data-style-theme='toybox'].dark .app-canvas {
-    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 65%);
-    background-size: 100% 100%;
-  }
-  html[data-style-theme='toybox']:not(.dark) .app-canvas {
-    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 65%);
-    background-size: 100% 100%;
-  }
-  html[data-style-theme='matte'].dark .app-canvas {
-    background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(197, 155, 56, 0.07), transparent 65%);
-    background-size: 100% 100%;
-  }
-  html[data-style-theme='matte']:not(.dark) .app-canvas {
-    background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(197, 155, 56, 0.08), transparent 65%);
-    background-size: 100% 100%;
-  }
-  html[data-style-theme='prism'].dark .app-canvas {
-    background-image:
-      radial-gradient(ellipse 75% 45% at 25% 10%, rgba(56, 189, 248, 0.16), transparent 62%),
-      radial-gradient(ellipse 70% 45% at 80% 18%, rgba(168, 85, 247, 0.16), transparent 60%);
-    background-size: 100% 100%, 100% 100%;
-  }
-  html[data-style-theme='prism']:not(.dark) .app-canvas {
-    background-image:
-      radial-gradient(ellipse 75% 45% at 25% 10%, rgba(56, 189, 248, 0.15), transparent 62%),
-      radial-gradient(ellipse 70% 45% at 80% 18%, rgba(168, 85, 247, 0.13), transparent 60%);
-    background-size: 100% 100%, 100% 100%;
-  }
-  html[data-style-theme='sakura'].dark .app-canvas,
-  html[data-style-theme='sakura']:not(.dark) .app-canvas {
-    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(232, 106, 135, 0.15), transparent 65%);
-    background-size: 100% 100%;
-  }
-  html[data-style-theme='cyber'].dark .app-canvas,
-  html[data-style-theme='cyber']:not(.dark) .app-canvas {
-    background-image:
-      radial-gradient(ellipse 75% 45% at 25% 8%, rgba(0, 229, 255, 0.14), transparent 60%),
-      radial-gradient(ellipse 70% 45% at 80% 16%, rgba(255, 42, 109, 0.12), transparent 60%);
-    background-size: 100% 100%, 100% 100%;
-  }
-  html[data-style-theme='imperial'].dark .app-canvas,
-  html[data-style-theme='imperial']:not(.dark) .app-canvas {
-    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(234, 179, 8, 0.13), transparent 65%);
-    background-size: 100% 100%;
-  }
-  html[data-style-theme='pixel'].dark .app-canvas,
-  html[data-style-theme='pixel']:not(.dark) .app-canvas {
-    background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(37, 104, 239, 0.13), transparent 65%);
-    background-size: 100% 100%;
-  }
 }
 
 /* =========================================================
@@ -327,7 +220,15 @@ html[data-style-theme='pixel']:not(.dark) .app-canvas {
   }
 }
 .animate-place {
-  animation: place 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: place 0.16s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes mascot-float {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(1.2deg); }
+}
+.animate-mascot-float {
+  animation: mascot-float 3.4s ease-in-out infinite;
 }
 
 /* 100% GPU compositor-only clear animation (zero filter/drop-shadow stalls across 20 cells!) */
@@ -600,6 +501,7 @@ html.app-paused *::after {
   .animate-zen-ripple,
   .animate-board-bump,
   .animate-callout-pop,
+  .animate-mascot-float,
   .animate-modal-enter,
   .animate-relic-cube-pop,
   .animate-relic-core-pulse,

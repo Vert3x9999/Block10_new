@@ -296,18 +296,16 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
   };
 
   const dockShellClasses =
-    styleTheme === 'matte'
-      ? 'bg-[#FAF8F4]/95 dark:bg-[#1E1C1A]/95 border border-[#D8C5A0]/70 dark:border-[#C59B38]/35 shadow-[0_12px_30px_rgba(28,30,33,0.16)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6)]'
-      : styleTheme === 'prism'
-      ? 'bg-white/90 dark:bg-[#13182B]/90 md:backdrop-blur-lg border border-amber-400/45 shadow-[0_12px_32px_rgba(0,0,0,0.45),0_0_20px_rgba(245,158,11,0.18)]'
-      : styleTheme === 'sakura'
-      ? 'bg-[#FFF9FA]/95 dark:bg-[#231520]/95 border border-rose-300/60 dark:border-rose-300/25 shadow-[0_12px_30px_rgba(217,78,114,0.16)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6)]'
-      : styleTheme === 'cyber'
-      ? 'bg-slate-50/95 dark:bg-[#0B1122]/95 border border-cyan-400/45 shadow-[0_12px_30px_rgba(0,229,255,0.16)]'
+    styleTheme === 'nebula'
+      ? 'bg-white/95 dark:bg-[#0D1328]/95 md:backdrop-blur-lg border border-amber-300/45 shadow-[0_12px_32px_rgba(0,0,0,0.48),0_0_20px_rgba(129,140,248,0.22)]'
+      : styleTheme === 'mecha'
+      ? 'bg-slate-50/95 dark:bg-[#0B101D]/95 border border-cyan-500/45 shadow-[0_12px_30px_rgba(0,229,255,0.16)]'
+      : styleTheme === 'knight'
+      ? 'bg-[#FAF7F0]/95 dark:bg-[#171A24]/95 border border-amber-500/40 shadow-[0_12px_30px_rgba(15,23,42,0.24)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.68)]'
+      : styleTheme === 'cinnacloud'
+      ? 'bg-[#FFFDFB]/95 dark:bg-[#1A2A48]/95 border border-sky-200 dark:border-sky-300/30 shadow-[0_12px_30px_rgba(110,198,255,0.22)] dark:shadow-[0_14px_34px_rgba(10,18,38,0.55)]'
       : styleTheme === 'imperial'
       ? 'bg-[#FAF5EB]/95 dark:bg-[#18120B]/95 border border-amber-500/50 shadow-[0_12px_32px_rgba(180,120,20,0.22)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.7)]'
-      : styleTheme === 'pixel'
-      ? 'bg-[#F8FAFC] dark:bg-[#1A2036] border-2 border-slate-500 border-b-[4px] border-b-slate-700'
       : 'bg-gradient-to-r from-[#FFFDF7] to-[#FEF7E6] dark:from-[#211812]/95 dark:to-[#16121C]/95 border border-amber-400/55 dark:border-amber-500/35 border-b-[3px] border-b-amber-500/60 dark:border-b-[#0A0806] shadow-[0_12px_30px_rgba(180,83,9,0.22)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.62)]';
 
   const renderDockContent = (fullWidth = false) => (

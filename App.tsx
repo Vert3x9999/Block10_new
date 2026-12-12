@@ -63,7 +63,8 @@ import {
 } from './utils/dailyChallenge';
 import {
   playPlaceSound,
-  playLockPreviewSound,
+  playSnapTickSound,
+  playCancelDropSound,
   playClearSound,
   playHoldSound,
   playFeverSound,
@@ -103,7 +104,13 @@ import {
   subscribeOutgoingFriendRequests,
 } from './utils/firebase';
 import { t } from './utils/translations';
-import { STYLE_THEMES, DEFAULT_OWNED_THEMES, getThemeClasses, isValidStyleTheme } from './utils/themes';
+import {
+  STYLE_THEMES,
+  DEFAULT_OWNED_THEMES,
+  getThemeClasses,
+  getThemeConfigById,
+  normalizeStyleTheme,
+} from './utils/themes';
 import {
   loadActiveGameSession,
   saveActiveGameSession,
@@ -236,9 +243,8 @@ const useMediaQuery = (query: string): boolean => {
 };
 
 const DEFAULT_PLACEMENT_SETTINGS: PlacementSettings = {
-  mode: 'direct',
   magneticSnap: 'normal',
-  touchOffsetPx: 72,
+  touchOffsetPx: 76,
   showClearPreview: true,
   hapticsEnabled: true,
   boardViewMode: '2.5d',
@@ -254,7 +260,7 @@ const triggerHaptic = (ms: number) => {
   }
 };
 
-// Smart Magnetic Placement Resolver: checks exact rounded cell first, then smoothly snaps to nearest valid gap within radius
+// Smart Magnetic Placement Resolver: exact rounded cell first, then pulls smoothly into nearby gaps with line-clear affinity
 const findMagneticPlacement = (
   grid: GridType,
   shapeMatrix: number[][],
@@ -273,10 +279,10 @@ const findMagneticPlacement = (
     return { r: exactR, c: exactC, valid: false };
   }
 
-  const maxDist = snapLevel === 'strong' ? 1.3 : 0.88;
+  const maxDist = snapLevel === 'strong' ? 1.35 : 0.92;
   const searchSpan = snapLevel === 'strong' ? 2 : 1;
   let bestPos: Position | null = null;
-  let bestDist = Infinity;
+  let bestScore = Infinity;
 
   for (let dr = -searchSpan; dr <= searchSpan; dr++) {
     for (let dc = -searchSpan; dc <= searchSpan; dc++) {
@@ -284,9 +290,14 @@ const findMagneticPlacement = (
       const candR = exactR + dr;
       const candC = exactC + dc;
       const dist = Math.hypot(candR - rawR, candC - rawC);
-      if (dist <= maxDist && dist < bestDist && canPlaceShape(grid, shapeMatrix, { r: candR, c: candC })) {
-        bestDist = dist;
-        bestPos = { r: candR, c: candC };
+      if (dist <= maxDist && canPlaceShape(grid, shapeMatrix, { r: candR, c: candC })) {
+        const clears = findAnticipatedClearedLines(grid, shapeMatrix, { r: candR, c: candC });
+        const hasLineClear = clears.rowIndices.length > 0 || clears.colIndices.length > 0;
+        const effectiveScore = dist - (hasLineClear ? 0.16 : 0);
+        if (effectiveScore < bestScore) {
+          bestScore = effectiveScore;
+          bestPos = { r: candR, c: candC };
+        }
       }
     }
   }
@@ -384,8 +395,9 @@ const App: React.FC = () => {
   });
   const [styleTheme, setStyleTheme] = useState<StyleThemeId>(() => {
     const saved = localStorage.getItem('blockfit-style-theme');
-    return isValidStyleTheme(saved) ? saved : 'toybox';
+    return normalizeStyleTheme(saved);
   });
+  const [previewStyleTheme, setPreviewStyleTheme] = useState<StyleThemeId | null>(null);
   const [ownedThemes, setOwnedThemes] = useState<StyleThemeId[]>(() => {
     try {
       const saved = localStorage.getItem('blockfit-owned-themes');
@@ -394,7 +406,7 @@ const App: React.FC = () => {
       if (Array.isArray(parsed)) {
         const set = new Set<StyleThemeId>(['toybox']);
         parsed.forEach((id) => {
-          if (isValidStyleTheme(id)) set.add(id);
+          if (typeof id === 'string') set.add(normalizeStyleTheme(id));
         });
         return Array.from(set);
       }
@@ -411,6 +423,8 @@ const App: React.FC = () => {
     return (localStorage.getItem('blockfit-lang') as 'zh' | 'en') || 'zh';
   });
 
+  const effectiveStyleTheme: StyleThemeId = previewStyleTheme || styleTheme;
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
@@ -419,7 +433,10 @@ const App: React.FC = () => {
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-style-theme', styleTheme);
+    document.documentElement.setAttribute('data-style-theme', effectiveStyleTheme);
+  }, [effectiveStyleTheme]);
+
+  useEffect(() => {
     localStorage.setItem('blockfit-style-theme', styleTheme);
   }, [styleTheme]);
 
@@ -431,10 +448,10 @@ const App: React.FC = () => {
     localStorage.setItem('blockfit-lang', lang);
   }, [lang]);
 
-  const themeCls = useMemo(() => getThemeClasses(styleTheme), [styleTheme]);
+  const themeCls = useMemo(() => getThemeClasses(effectiveStyleTheme), [effectiveStyleTheme]);
   const activeStyleThemeConfig = useMemo(
-    () => STYLE_THEMES.find((cfg) => cfg.id === styleTheme) || STYLE_THEMES[0],
-    [styleTheme]
+    () => getThemeConfigById(effectiveStyleTheme),
+    [effectiveStyleTheme]
   );
 
   const handleCycleLogoPalette = useCallback(() => {
@@ -456,7 +473,6 @@ const App: React.FC = () => {
       if (!saved) return { ...DEFAULT_PLACEMENT_SETTINGS };
       const parsed = JSON.parse(saved);
       return {
-        mode: parsed.mode === 'confirm' ? 'confirm' : 'direct',
         magneticSnap:
           parsed.magneticSnap === 'off' || parsed.magneticSnap === 'strong'
             ? parsed.magneticSnap
@@ -990,7 +1006,6 @@ const App: React.FC = () => {
   );
   const [selectedShapeIdx, setSelectedShapeIdx] = useState<number | null>(null);
   const [hoverPos, setHoverPos] = useState<Position | null>(null);
-  const [tapPreviewPos, setTapPreviewPos] = useState<Position | null>(null);
   const [isCancelHover, setIsCancelHover] = useState<boolean>(false);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
   const [clearingLines, setClearingLines] = useState<{ rows: number[]; cols: number[] } | null>(
@@ -1011,7 +1026,13 @@ const App: React.FC = () => {
   const lastDragEndTimeRef = useRef<number>(0);
   const lastHoverPosRef = useRef<Position | null>(null);
   const lastCancelHoverRef = useRef<boolean>(false);
-  const lastDragStyleRef = useRef<{ x: number; y: number; opacity: string } | null>(null);
+  const lastDragStyleRef = useRef<{ x: number; y: number; scale: number; opacity: string } | null>(
+    null
+  );
+  const pendingDragStyleRef = useRef<{ x: number; y: number; scale: number; opacity: string } | null>(
+    null
+  );
+  const dragRafRef = useRef<number | null>(null);
   const sessionSaveTimerRef = useRef<number | null>(null);
   const specialToastTimerRef = useRef<number | null>(null);
   const placedAnimTimerRef = useRef<number | null>(null);
@@ -1025,9 +1046,10 @@ const App: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const cloudLoadedRef = useRef(false);
 
-  // Clean up any pending animation/toast/save timeouts on unmount
+  // Clean up any pending animation/toast/save timeouts and drag rAF on unmount
   useEffect(() => {
     return () => {
+      if (dragRafRef.current !== null) cancelAnimationFrame(dragRafRef.current);
       if (sessionSaveTimerRef.current !== null) window.clearTimeout(sessionSaveTimerRef.current);
       if (specialToastTimerRef.current !== null) window.clearTimeout(specialToastTimerRef.current);
       if (placedAnimTimerRef.current !== null) window.clearTimeout(placedAnimTimerRef.current);
@@ -1661,6 +1683,7 @@ const App: React.FC = () => {
   const handleSelectStyleTheme = (themeId: StyleThemeId) => {
     if (isDeveloper || ownedThemes.includes(themeId)) {
       setStyleTheme(themeId);
+      setPreviewStyleTheme(null);
       playPlaceSound();
     }
   };
@@ -1668,6 +1691,7 @@ const App: React.FC = () => {
   const handleBuyStyleTheme = (themeId: StyleThemeId, price: number) => {
     if (isDeveloper || ownedThemes.includes(themeId)) {
       setStyleTheme(themeId);
+      setPreviewStyleTheme(null);
       playLevelWinSound();
       return;
     }
@@ -1675,6 +1699,7 @@ const App: React.FC = () => {
       updateGlobalInventory('coins', -price);
       setOwnedThemes((prev) => (prev.includes(themeId) ? prev : [...prev, themeId]));
       setStyleTheme(themeId);
+      setPreviewStyleTheme(null);
       playLevelWinSound();
     } else {
       playLevelFailSound();
@@ -1693,7 +1718,6 @@ const App: React.FC = () => {
       setAvailableShapes(newShapes);
     }
     setHint(null);
-    setTapPreviewPos(null);
   }, [gameMode, dailyDateKey, score, grid, currentLevel]);
 
   // --- Score Persistence (Local + Cross-Device Firestore; Developer Account Strictly Excluded) ---
@@ -1807,7 +1831,6 @@ const App: React.FC = () => {
     setDailyResult(null);
     setIsNewHighScore(false);
     setSelectedShapeIdx(null);
-    setTapPreviewPos(null);
     setHoverPos(null);
     setClearingLines(null);
     setPlacedAnimationCells([]);
@@ -2234,7 +2257,6 @@ const App: React.FC = () => {
       const nextHistory = [...history.slice(-2), currentState];
       setHistory(nextHistory);
       setHint(null);
-      setTapPreviewPos(null);
       setSelectedShapeIdx(null);
       setHoverPos(null);
       setHoldUsedThisTurn(false);
@@ -2613,7 +2635,6 @@ const App: React.FC = () => {
     }
 
     setHoldUsedThisTurn(true);
-    setTapPreviewPos(null);
     setHint(null);
     playHoldSound();
     vibrateIfEnabled(10);
@@ -2649,7 +2670,7 @@ const App: React.FC = () => {
     vibrateIfEnabled,
   ]);
 
-  // --- Tap / Click Two-Step Intuitive Placement (Tap to Preview -> Tap Same Spot to Place) ---
+  // --- Tap / Click Direct Placement (Instant Smart Snap · Zero Confirm Bar!) ---
   const handleSelectShape = useCallback(
     (index: number) => {
       if (Date.now() - lastDragEndTimeRef.current < 160) return;
@@ -2664,7 +2685,6 @@ const App: React.FC = () => {
       )
         return;
       setHint(null);
-      setTapPreviewPos(null);
       setSelectedShapeIdx((prev) => (prev === index ? null : index));
     },
     [
@@ -2681,7 +2701,7 @@ const App: React.FC = () => {
   const handleMouseEnterCell = useCallback(
     (r: number, c: number) => {
       if (isDragging) return;
-      if (selectedShapeIdx === null || tapPreviewPos) {
+      if (selectedShapeIdx === null) {
         if (lastHoverPosRef.current !== null) {
           lastHoverPosRef.current = null;
           setHoverPos(null);
@@ -2693,7 +2713,7 @@ const App: React.FC = () => {
       lastHoverPosRef.current = nextPos;
       setHoverPos(nextPos);
     },
-    [isDragging, selectedShapeIdx, tapPreviewPos]
+    [isDragging, selectedShapeIdx]
   );
 
   const handleClickCell = useCallback(
@@ -2714,24 +2734,7 @@ const App: React.FC = () => {
       const shape = availableShapes[selectedShapeIdx];
       if (!shape) return;
 
-      // If user already previewed a spot and taps ANY cell inside that preview footprint, commit immediately!
-      if (tapPreviewPos) {
-        const dr = r - tapPreviewPos.r;
-        const dc = c - tapPreviewPos.c;
-        if (
-          dr >= 0 &&
-          dr < shape.matrix.length &&
-          dc >= 0 &&
-          dc < shape.matrix[0].length &&
-          shape.matrix[dr][dc] === 1 &&
-          canPlaceShape(grid, shape.matrix, tapPreviewPos)
-        ) {
-          commitPlaceShape(selectedShapeIdx, tapPreviewPos.r, tapPreviewPos.c);
-          return;
-        }
-      }
-
-      // Otherwise resolve best valid anchor around tapped cell using Magnetic Snap
+      // Resolve best valid anchor around tapped cell using Magnetic Snap and commit immediately
       const centeredR = r - Math.floor(shape.matrix.length / 2);
       const centeredC = c - Math.floor(shape.matrix[0].length / 2);
       const snapped = findMagneticPlacement(
@@ -2743,18 +2746,12 @@ const App: React.FC = () => {
       );
 
       if (snapped.valid) {
-        setTapPreviewPos({ r: snapped.r, c: snapped.c });
-        setHoverPos(null);
-        playLockPreviewSound();
-        vibrateIfEnabled(8);
+        commitPlaceShape(selectedShapeIdx, snapped.r, snapped.c);
         return;
       }
 
       if (canPlaceShape(grid, shape.matrix, { r, c })) {
-        setTapPreviewPos({ r, c });
-        setHoverPos(null);
-        playLockPreviewSound();
-        vibrateIfEnabled(8);
+        commitPlaceShape(selectedShapeIdx, r, c);
       }
     },
     [
@@ -2769,10 +2766,8 @@ const App: React.FC = () => {
       showBriefingModal,
       availableShapes,
       grid,
-      tapPreviewPos,
       placementSettings.magneticSnap,
       commitPlaceShape,
-      vibrateIfEnabled,
     ]
   );
 
@@ -2790,19 +2785,32 @@ const App: React.FC = () => {
     handleMouseEnterCellRef.current(r, c);
   }, []);
 
-  const scheduleFloatingStyle = useCallback((x: number, y: number, opacity: string) => {
-    const rx = Math.round(x * 2) / 2;
-    const ry = Math.round(y * 2) / 2;
-    const prev = lastDragStyleRef.current;
-    if (prev && prev.x === rx && prev.y === ry && prev.opacity === opacity) return;
-    lastDragStyleRef.current = { x: rx, y: ry, opacity };
-    if (floatingShapeRef.current) {
-      floatingShapeRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
-      floatingShapeRef.current.style.opacity = opacity;
-    }
-  }, []);
+  // rAF-coalesced GPU transform scheduler for ultra-silky 60-120fps 1:1 pointer tracking
+  const scheduleFloatingStyle = useCallback(
+    (x: number, y: number, scale: number, opacity: string) => {
+      const rx = Math.round(x * 2) / 2;
+      const ry = Math.round(y * 2) / 2;
+      const rs = Math.round(scale * 100) / 100;
+      const prev = lastDragStyleRef.current;
+      if (prev && prev.x === rx && prev.y === ry && prev.scale === rs && prev.opacity === opacity) {
+        return;
+      }
+      pendingDragStyleRef.current = { x: rx, y: ry, scale: rs, opacity };
+      if (dragRafRef.current !== null) return;
 
-  // --- Native High-Precision Drag & Drop (1:1 Grid Snap + 2.5D Axis Calibration + Zero-Reflow Caching) ---
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        const next = pendingDragStyleRef.current;
+        if (!next || !floatingShapeRef.current) return;
+        lastDragStyleRef.current = next;
+        floatingShapeRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0) scale(${next.scale})`;
+        floatingShapeRef.current.style.opacity = next.opacity;
+      });
+    },
+    []
+  );
+
+  // --- Native High-Precision Drag & Drop (True 1:1 Pointer Tracking + Magnetic Board Shadow + Zero-Misdrop Guard) ---
   const handleDragStart = useCallback(
     (index: number, e: React.PointerEvent, trayCellSize: number) => {
       if (
@@ -2868,8 +2876,8 @@ const App: React.FC = () => {
       pointerSamplesRef.current = [];
       lastHoverPosRef.current = null;
       lastCancelHoverRef.current = false;
+      pendingDragStyleRef.current = null;
 
-      setTapPreviewPos(null);
       setIsDragging(true);
       setIsCancelHover(false);
       setHint(null);
@@ -2899,16 +2907,17 @@ const App: React.FC = () => {
 
       if (!dragInfo.hasDragged) {
         const dist = Math.hypot(e.clientX - dragInfo.startX, e.clientY - dragInfo.startY);
-        if (dist < 6) return;
+        const dragThreshold = dragInfo.isTouch ? 4 : 3;
+        if (dist < dragThreshold) return;
         dragInfo.hasDragged = true;
         setSelectedShapeIdx(dragInfo.shapeIdx);
       }
 
-      const scale = dragInfo.gridCellSize / dragInfo.trayCellSize;
-      const visualX = e.clientX - dragInfo.grabOffsetX * scale;
-      const visualY = e.clientY - dragInfo.grabOffsetY * scale - dragInfo.touchOffset;
+      const scaleRatio = dragInfo.gridCellSize / dragInfo.trayCellSize;
+      const visualX = e.clientX - dragInfo.grabOffsetX * scaleRatio;
+      const visualY = e.clientY - dragInfo.grabOffsetY * scaleRatio - dragInfo.touchOffset;
 
-      const inCancelZone = dragInfo.trayTop !== null && e.clientY >= dragInfo.trayTop + 8;
+      const inCancelZone = dragInfo.trayTop !== null && e.clientY >= dragInfo.trayTop - 10;
       if (inCancelZone !== lastCancelHoverRef.current) {
         lastCancelHoverRef.current = inCancelZone;
         setIsCancelHover(inCancelZone);
@@ -2930,8 +2939,8 @@ const App: React.FC = () => {
 
           if (
             lockedCellRef.current &&
-            Math.abs(rawR - lockedCellRef.current.r) <= 0.56 &&
-            Math.abs(rawC - lockedCellRef.current.c) <= 0.56 &&
+            Math.abs(rawR - lockedCellRef.current.r) <= 0.58 &&
+            Math.abs(rawC - lockedCellRef.current.c) <= 0.58 &&
             canPlaceShape(grid, shape.matrix, {
               r: lockedCellRef.current.r,
               c: lockedCellRef.current.c,
@@ -2970,15 +2979,14 @@ const App: React.FC = () => {
                 lockedCellRef.current.c !== targetC;
               if (changedCell) {
                 lockedCellRef.current = { r: targetR, c: targetC, enteredAt: now };
+                playSnapTickSound();
                 if (dragInfo.isTouch) vibrateIfEnabled(6);
               }
-
-              const snapX = rect.left + targetC * dragInfo.gridCellSizeX;
-              const snapY = rect.top + targetR * dragInfo.gridCellSizeY;
-              scheduleFloatingStyle(snapX, snapY, '1');
+              // True 1:1 pointer glide over valid slot (crisp board Ghost underneath marks exact landing cells!)
+              scheduleFloatingStyle(visualX, visualY, 1.04, '0.96');
             } else {
               lockedCellRef.current = null;
-              scheduleFloatingStyle(visualX, visualY, '0.88');
+              scheduleFloatingStyle(visualX, visualY, 0.98, '0.86');
             }
 
             if (lastHoverPosRef.current?.r !== targetR || lastHoverPosRef.current?.c !== targetC) {
@@ -2992,7 +3000,7 @@ const App: React.FC = () => {
       }
 
       lockedCellRef.current = null;
-      scheduleFloatingStyle(visualX, visualY, inCancelZone ? '0.45' : '0.95');
+      scheduleFloatingStyle(visualX, visualY, inCancelZone ? 0.76 : 0.96, inCancelZone ? '0.45' : '0.92');
       if (lastHoverPosRef.current !== null) {
         lastHoverPosRef.current = null;
         setHoverPos(null);
@@ -3006,12 +3014,17 @@ const App: React.FC = () => {
       const dragInfo = dragInfoRef.current;
       if (!dragInfo || e.pointerId !== dragInfo.pointerId) return;
 
+      if (dragRafRef.current !== null) {
+        cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
+      }
+
       const didDrag = dragInfo.hasDragged;
       const shape = availableShapes[dragInfo.shapeIdx];
       let cancelled = false;
       if (trayRef.current) {
         const trayRect = trayRef.current.getBoundingClientRect();
-        if (e.clientY >= trayRect.top + 8) {
+        if (e.clientY >= trayRect.top - 10) {
           cancelled = true;
         }
       }
@@ -3033,14 +3046,15 @@ const App: React.FC = () => {
 
         let resolvedDrop: Position | null = null;
 
-        if (dragInfo.isTouch && currentLock && now - currentLock.enteredAt < 45) {
+        // 55ms finger-lift roll-off protection prevents unintended 1-cell jump during thumb lift
+        if (dragInfo.isTouch && currentLock && now - currentLock.enteredAt < 55) {
           const preLiftSteady = [...samples]
             .reverse()
             .find(
               (s) =>
                 s.valid &&
-                now - s.time >= 45 &&
-                now - s.time <= 155 &&
+                now - s.time >= 55 &&
+                now - s.time <= 165 &&
                 (s.r !== currentLock.r || s.c !== currentLock.c) &&
                 Math.abs(s.r - currentLock.r) <= 1 &&
                 Math.abs(s.c - currentLock.c) <= 1 &&
@@ -3060,9 +3074,9 @@ const App: React.FC = () => {
         }
 
         if (!resolvedDrop) {
-          const scale = dragInfo.gridCellSize / dragInfo.trayCellSize;
-          const visualX = e.clientX - dragInfo.grabOffsetX * scale;
-          const visualY = e.clientY - dragInfo.grabOffsetY * scale - dragInfo.touchOffset;
+          const scaleRatio = dragInfo.gridCellSize / dragInfo.trayCellSize;
+          const visualX = e.clientX - dragInfo.grabOffsetX * scaleRatio;
+          const visualY = e.clientY - dragInfo.grabOffsetY * scaleRatio - dragInfo.touchOffset;
           const rect = dragInfo.gridRect || gridRef.current.getBoundingClientRect();
           const dropC = Math.round((visualX - rect.left) / (rect.width / BOARD_SIZE));
           const dropR = Math.round((visualY - rect.top) / (rect.height / BOARD_SIZE));
@@ -3075,7 +3089,7 @@ const App: React.FC = () => {
               .find(
                 (s) =>
                   s.valid &&
-                  now - s.time <= 155 &&
+                  now - s.time <= 165 &&
                   Math.abs(s.r - dropR) <= 1 &&
                   Math.abs(s.c - dropC) <= 1 &&
                   canPlaceShape(grid, shape.matrix, { r: s.r, c: s.c })
@@ -3086,32 +3100,22 @@ const App: React.FC = () => {
           }
         }
 
-        let lockedForConfirm = false;
-
         if (resolvedDrop) {
-          if (placementSettings.mode === 'confirm') {
-            setSelectedShapeIdx(dragInfo.shapeIdx);
-            setTapPreviewPos(resolvedDrop);
-            playLockPreviewSound();
-            vibrateIfEnabled(10);
-            lockedForConfirm = true;
-          } else {
-            commitPlaceShape(dragInfo.shapeIdx, resolvedDrop.r, resolvedDrop.c);
-          }
+          commitPlaceShape(dragInfo.shapeIdx, resolvedDrop.r, resolvedDrop.c);
+        } else {
+          playCancelDropSound();
         }
 
-        if (didDrag && !lockedForConfirm) {
-          lastDragEndTimeRef.current = Date.now();
-          setSelectedShapeIdx(null);
-        } else if (didDrag && lockedForConfirm) {
-          lastDragEndTimeRef.current = Date.now();
-        }
+        lastDragEndTimeRef.current = Date.now();
+        setSelectedShapeIdx(null);
       } else if (didDrag) {
+        if (cancelled) playCancelDropSound();
         lastDragEndTimeRef.current = Date.now();
         setSelectedShapeIdx(null);
       }
 
       lastDragStyleRef.current = null;
+      pendingDragStyleRef.current = null;
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
       }
@@ -3132,9 +3136,7 @@ const App: React.FC = () => {
       dailyResult,
       showRevivePrompt,
       showBriefingModal,
-      placementSettings.mode,
       commitPlaceShape,
-      vibrateIfEnabled,
     ]
   );
 
@@ -3194,7 +3196,6 @@ const App: React.FC = () => {
     setLinesClearedTotal(previousState.linesClearedTotal);
     setHistory(history.slice(0, -1));
     setSelectedShapeIdx(null);
-    setTapPreviewPos(null);
     setHint(null);
     useInventoryItem('undos');
   }, [
@@ -3229,7 +3230,6 @@ const App: React.FC = () => {
     generateNewShapes();
     useInventoryItem('refreshes');
     setSelectedShapeIdx(null);
-    setTapPreviewPos(null);
     setHint(null);
   };
 
@@ -3251,7 +3251,6 @@ const App: React.FC = () => {
       idx === selectedShapeIdx ? { ...s, matrix: rotateShapeMatrix(s.matrix) } : s
     );
     setAvailableShapes(newShapes);
-    setTapPreviewPos(null);
     useInventoryItem('rotators');
     setHint(null);
   }, [
@@ -3288,7 +3287,6 @@ const App: React.FC = () => {
     const bestMove = findBestMove(grid, availableShapes);
     if (bestMove) {
       setHint(bestMove);
-      setTapPreviewPos(null);
       useInventoryItem('hints');
     }
   };
@@ -3485,7 +3483,7 @@ const App: React.FC = () => {
                 paletteIndex={logoPaletteIndex}
                 onCyclePalette={handleCycleLogoPalette}
                 variant="compact"
-                styleTheme={styleTheme}
+                styleTheme={effectiveStyleTheme}
                 hintText={t('logoRandomHint', lang)}
               />
             </div>
@@ -3579,7 +3577,7 @@ const App: React.FC = () => {
                   paletteIndex={logoPaletteIndex}
                   onCyclePalette={handleCycleLogoPalette}
                   variant="compact"
-                  styleTheme={styleTheme}
+                  styleTheme={effectiveStyleTheme}
                 />
                 <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-700 dark:text-amber-300 font-extrabold">
@@ -3601,13 +3599,32 @@ const App: React.FC = () => {
               <div
                 className={`flex relative overflow-hidden rounded-3xl p-5 sm:p-6 flex-col gap-3.5 ${themeCls.card}`}
               >
-                <Block10Logo
-                  paletteIndex={logoPaletteIndex}
-                  onCyclePalette={handleCycleLogoPalette}
-                  variant="hero"
-                  styleTheme={styleTheme}
-                  hintText={t('logoRandomHint', lang)}
-                />
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <Block10Logo
+                      paletteIndex={logoPaletteIndex}
+                      onCyclePalette={handleCycleLogoPalette}
+                      variant="hero"
+                      styleTheme={effectiveStyleTheme}
+                      hintText={t('logoRandomHint', lang)}
+                    />
+                  </div>
+                  <div
+                    className={`w-16 h-16 rounded-2xl overflow-hidden border-2 shadow-lg shrink-0 ${
+                      effectiveStyleTheme === 'cinnacloud'
+                        ? 'border-white bg-[#DFF3FF] animate-mascot-float'
+                        : effectiveStyleTheme === 'imperial' || effectiveStyleTheme === 'knight' || effectiveStyleTheme === 'nebula'
+                        ? 'border-amber-300/65 bg-slate-950'
+                        : 'border-sky-300/50 bg-slate-950'
+                    }`}
+                  >
+                    <img
+                      src={activeStyleThemeConfig.badgeImg}
+                      alt={t(activeStyleThemeConfig.nameKey, lang)}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
 
                 <p className="text-sm text-slate-600 dark:text-slate-300/90 text-left leading-relaxed">
                   {lang === 'zh'
@@ -3829,7 +3846,7 @@ const App: React.FC = () => {
                   onConvertAllMerit={handleConvertAllMerit}
                   onOpenAccount={() => setShowAccountModal(true)}
                   lang={lang}
-                  styleTheme={styleTheme}
+                  styleTheme={effectiveStyleTheme}
                   inlineCard={true}
                   compactCorner={false}
                 />
@@ -4039,7 +4056,7 @@ const App: React.FC = () => {
               onConvertAllMerit={handleConvertAllMerit}
               onOpenAccount={() => setShowAccountModal(true)}
               lang={lang}
-              styleTheme={styleTheme}
+              styleTheme={effectiveStyleTheme}
               inlineCard={true}
               compactCorner={false}
             />
@@ -4671,7 +4688,7 @@ const App: React.FC = () => {
     >
       <SouvenirsVaultView
         lang={lang}
-        styleTheme={styleTheme}
+        styleTheme={effectiveStyleTheme}
         unlockedSouvenirs={unlockedSouvenirs}
         coinsDisplay={formatItemDisplay(inventory.coins)}
         onBack={() => setView('home')}
@@ -4747,7 +4764,7 @@ const App: React.FC = () => {
     const legendSamples = isLevelMode ? getActiveChapterLegend(currentLevel.gimmick) : [];
 
     const activePreviewShapeIdx = selectedShapeIdx;
-    const activePreviewPos = tapPreviewPos || hoverPos;
+    const activePreviewPos = hoverPos;
 
     const previewMap = new Map<number, { color: string; valid: boolean }>();
     let anticipatedClearRows: number[] = [];
@@ -4817,7 +4834,6 @@ const App: React.FC = () => {
         onClick={() => {
           if (!isDragging) {
             setSelectedShapeIdx(null);
-            setTapPreviewPos(null);
           }
         }}
       >
@@ -4834,7 +4850,7 @@ const App: React.FC = () => {
                   paletteIndex={logoPaletteIndex}
                   onCyclePalette={handleCycleLogoPalette}
                   variant="compact"
-                  styleTheme={styleTheme}
+                  styleTheme={effectiveStyleTheme}
                 />
               </div>
             )}
@@ -5105,7 +5121,7 @@ const App: React.FC = () => {
                   }`}
                 >
                   <Flame size={11} className={isFeverActive ? 'fill-amber-400 text-amber-500' : ''} />
-                  {isFeverActive ? `${t('feverActiveBadge', lang)} · ${feverTurnsLeft}` : `${t('feverLabel', lang)} ${feverCharge}%`}
+                  {isFeverActive ? `${t('feverActive', lang)} · ${feverTurnsLeft}` : `${t('feverLabel', lang)} ${feverCharge}%`}
                 </span>
               </div>
             </div>
@@ -5295,7 +5311,7 @@ const App: React.FC = () => {
                             color={s.color}
                             special={s.special}
                             hp={s.hp}
-                            styleTheme={styleTheme}
+                            styleTheme={effectiveStyleTheme}
                             onClick={NOOP}
                             onMouseEnter={NOOP}
                           />
@@ -5314,39 +5330,12 @@ const App: React.FC = () => {
 
           {/* CENTER PRIMARY STAGE: 100% CRISP SQUARE 10×10 BOARD */}
           <main className="lg:col-span-6 flex flex-col items-center justify-center">
-            {/* Fixed-height Live Status / Confirm Action Strip (Zero board layout shift!) */}
+            {/* Fixed-height Live Status Strip (Zero board layout shift, zero Confirm bar!) */}
             <div
               className="h-8 flex items-center justify-center mb-1"
               onClick={(e) => e.stopPropagation()}
             >
-              {tapPreviewPos && selectedShapeIdx !== null && availableShapes[selectedShapeIdx] ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      commitPlaceShape(selectedShapeIdx, tapPreviewPos.r, tapPreviewPos.c)
-                    }
-                    className="h-7 px-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 border-b-2 border-emerald-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md active:translate-y-[1px] transition-all"
-                  >
-                    <Check size={13} strokeWidth={3} />
-                    {t('confirmPlaceBtn', lang)}
-                    {totalAnticipatedLines > 0 && (
-                      <span className="font-mono text-emerald-100">
-                        (+{totalAnticipatedLines})
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setTapPreviewPos(null);
-                      setSelectedShapeIdx(null);
-                    }}
-                    className={`h-7 px-2.5 rounded-xl text-xs font-bold flex items-center gap-1 ${themeCls.iconBtn}`}
-                  >
-                    <X size={13} />
-                    {t('cancelPreviewBtn', lang)}
-                  </button>
-                </div>
-              ) : specialToast ? (
+              {specialToast ? (
                 <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5 animate-modal-enter">
                   <Sparkles size={13} /> {specialToast}
                 </span>
@@ -5357,7 +5346,7 @@ const App: React.FC = () => {
               ) : isFeverActive ? (
                 <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-xs font-mono font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
                   <Flame size={13} className="fill-amber-400 text-amber-500" />
-                  {t('feverActiveBadge', lang)} · {feverTurnsLeft}
+                  {t('feverActive', lang)} · {feverTurnsLeft}
                 </span>
               ) : hint !== null && !isDragging ? (
                 <span className="text-xs font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1">
@@ -5381,9 +5370,26 @@ const App: React.FC = () => {
                 }`}
                 onClick={(e) => e.stopPropagation()}
               >
+                {/* Bespoke 3D Theme Emblem / Cinnacloud Companion Crest (Non-blocking corner charm) */}
+                <div
+                  className={`pointer-events-none absolute -top-5 -right-2 sm:-top-6 sm:-right-3 w-11 h-11 sm:w-14 sm:h-14 rounded-2xl overflow-hidden border-2 shadow-lg z-10 ${
+                    effectiveStyleTheme === 'cinnacloud'
+                      ? 'border-white bg-[#DFF3FF] animate-mascot-float'
+                      : effectiveStyleTheme === 'imperial' || effectiveStyleTheme === 'knight' || effectiveStyleTheme === 'nebula'
+                      ? 'border-amber-300/75 bg-slate-950'
+                      : 'border-cyan-300/65 bg-slate-950'
+                  }`}
+                >
+                  <img
+                    src={activeStyleThemeConfig.badgeImg}
+                    alt={t(activeStyleThemeConfig.nameKey, lang)}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
                 {/* Slim Fever Energy Bar (Zero layout shift · 4px edge bar) */}
                 <div
-                  className="h-1 w-full rounded-full bg-slate-900/15 dark:bg-white/10 mb-1.5 overflow-hidden"
+                  className="h-1 w-full rounded-full bg-slate-900/15 dark:bg-white/10 mb-1.5 overflow-hidden pr-10"
                   title={`${t('feverLabel', lang)}: ${isFeverActive ? `${feverTurnsLeft} turns` : `${feverCharge}%`}`}
                 >
                   <div
@@ -5432,7 +5438,7 @@ const App: React.FC = () => {
                     gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
                     gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
                   }}
-                  onMouseLeave={() => !isDragging && !tapPreviewPos && setHoverPos(null)}
+                  onMouseLeave={() => !isDragging && setHoverPos(null)}
                 >
                   {grid.map((row, r) =>
                     row.map((cell, c) => {
@@ -5449,16 +5455,11 @@ const App: React.FC = () => {
 
                       let displayColor = cell.color;
                       let isGhost = false;
-                      let isPendingCell = false;
                       let isHint = false;
                       let isValid = true;
 
                       if (preview) {
-                        if (tapPreviewPos) {
-                          displayColor = preview.color;
-                          isPendingCell = true;
-                          isValid = true;
-                        } else if (!cell.color && cell.special !== 'stone') {
+                        if (!cell.color && cell.special !== 'stone') {
                           displayColor = preview.color;
                           isGhost = true;
                           isValid = preview.valid;
@@ -5486,13 +5487,12 @@ const App: React.FC = () => {
                           special={cell.special}
                           hp={cell.hp}
                           isGhost={isGhost}
-                          isPending={isPendingCell}
                           isHint={isHint}
                           isPlacement={isPlacement}
                           isClearing={isClearing}
                           isValid={isValid}
                           willClear={willClear}
-                          styleTheme={styleTheme}
+                          styleTheme={effectiveStyleTheme}
                           is25D={is25D}
                           onCellClick={stableCellClick}
                           onCellMouseEnter={stableCellMouseEnter}
@@ -5805,7 +5805,7 @@ const App: React.FC = () => {
                   isDragging && dragInfoRef.current?.hasDragged ? dragInfoRef.current.shapeIdx : null
                 }
                 isCancelHover={isCancelHover}
-                styleTheme={styleTheme}
+                styleTheme={effectiveStyleTheme}
                 onSelectShape={handleSelectShape}
                 onDragStart={handleDragStart}
                 trayRef={trayRef}
@@ -5957,7 +5957,7 @@ const App: React.FC = () => {
                   onConvertAllMerit={handleConvertAllMerit}
                   onOpenAccount={() => setShowAccountModal(true)}
                   lang={lang}
-                  styleTheme={styleTheme}
+                  styleTheme={effectiveStyleTheme}
                   inlineCard={true}
                   compactCorner={false}
                 />
@@ -5966,13 +5966,14 @@ const App: React.FC = () => {
           </aside>
         </div>
 
-        {/* Floating Dragged Shape (Zero drop-shadow filter blur -> silky 60-120fps drag on mobile!) */}
+        {/* Floating Dragged Shape (rAF-coalesced 1:1 pointer tracking + scale, zero filter blur!) */}
         <div
           ref={floatingShapeRef}
           style={{
             position: 'fixed',
             left: 0,
             top: 0,
+            transformOrigin: 'center center',
             transform: 'translate3d(0,0,0)',
             willChange: isDragging ? 'transform' : 'auto',
             pointerEvents: 'none',
@@ -5987,7 +5988,7 @@ const App: React.FC = () => {
                 matrix={availableShapes[dragInfoRef.current.shapeIdx].matrix}
                 color={availableShapes[dragInfoRef.current.shapeIdx].color}
                 cellSize={dragInfoRef.current.gridCellSize}
-                styleTheme={styleTheme}
+                styleTheme={effectiveStyleTheme}
               />
             )}
         </div>
@@ -6000,7 +6001,7 @@ const App: React.FC = () => {
       {view === 'landing' && (
         <LandingView
           lang={lang}
-          styleTheme={styleTheme}
+          styleTheme={effectiveStyleTheme}
           logoPaletteIndex={logoPaletteIndex}
           onCycleLogoPalette={handleCycleLogoPalette}
           isSignedIn={Boolean(firebaseUser)}
@@ -6094,26 +6095,31 @@ const App: React.FC = () => {
           onConvertAllMerit={handleConvertAllMerit}
           onOpenAccount={() => setShowAccountModal(true)}
           lang={lang}
-          styleTheme={styleTheme}
+          styleTheme={effectiveStyleTheme}
           elevateOnMobile={false}
           compactCorner={true}
         />
       )}
 
-      {/* Global Theme Wardrobe & Premium Shop Modal (Lazy-loaded & mounted only when open) */}
+      {/* Global Theme Wardrobe & Premium Shop Modal (Supports Live Background Preview!) */}
       {showShop && (
         <Suspense fallback={null}>
           <ThemeWardrobeModal
             isOpen={showShop}
             initialTab={shopModalTab}
-            onClose={() => setShowShop(false)}
+            onClose={() => {
+              setShowShop(false);
+              setPreviewStyleTheme(null);
+            }}
             lang={lang}
             activeStyleTheme={styleTheme}
+            previewThemeId={previewStyleTheme}
             ownedThemes={ownedThemes}
             isDeveloper={isDeveloper}
             inventory={inventory}
             onSelectTheme={handleSelectStyleTheme}
             onBuyTheme={handleBuyStyleTheme}
+            onPreviewTheme={setPreviewStyleTheme}
             onBuyItem={handleBuyItem}
             formatItemDisplay={formatItemDisplay}
           />
@@ -6127,7 +6133,7 @@ const App: React.FC = () => {
             level={briefingLevel}
             isOpen={showBriefingModal}
             lang={lang}
-            styleTheme={styleTheme}
+            styleTheme={effectiveStyleTheme}
             onStart={handleCloseBriefing}
           />
         </Suspense>
@@ -6166,7 +6172,7 @@ const App: React.FC = () => {
             onClose={() => setShowSettingsModal(false)}
             lang={lang}
             theme={theme}
-            styleTheme={styleTheme}
+            styleTheme={effectiveStyleTheme}
             onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
             onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             volume={sfxVolume}
@@ -6189,7 +6195,7 @@ const App: React.FC = () => {
             isOpen={showChangelog}
             onClose={handleCloseChangelog}
             lang={lang}
-            styleTheme={styleTheme}
+            styleTheme={effectiveStyleTheme}
             showDontShowOption={changelogAutoMode}
           />
         </Suspense>

@@ -2,11 +2,18 @@ export type SpecialCellType = 'stone' | 'frost' | 'prism' | 'void' | 'hourglass'
 
 export type StyleThemeId =
   | 'toybox'
+  | 'nebula'
+  | 'mecha'
+  | 'knight'
+  | 'cinnacloud'
+  | 'imperial';
+
+export type LegacyStyleThemeId =
+  | StyleThemeId
   | 'matte'
   | 'prism'
   | 'sakura'
   | 'cyber'
-  | 'imperial'
   | 'pixel';
 
 export type BoardViewMode = '2.5d' | '2d';
@@ -18,6 +25,9 @@ export interface StyleThemeConfig {
   tagKey: string;
   descKey: string;
   swatches: [string, string, string, string];
+  artBg: string;
+  badgeImg: string;
+  mascotImg?: string;
 }
 
 export interface BoardCell {
@@ -229,11 +239,9 @@ export interface CloudSavePayload {
   lastCheckIn: string;
 }
 
-export type PlacementMode = 'direct' | 'confirm';
 export type MagneticSnapLevel = 'off' | 'normal' | 'strong';
 
 export interface PlacementSettings {
-  mode: PlacementMode;
   magneticSnap: MagneticSnapLevel;
   touchOffsetPx: number;
   showClearPreview: boolean;

@@ -139,12 +139,22 @@ export const playVolumeTestSound = () => {
   playTone(659.25, 'sine', 0.14, 0.06, 0.12);
 };
 
+let lastSnapTickTime = 0;
+
 export const playPlaceSound = () => {
   playTone(280, 'sine', 0.09, 0, 0.14);
 };
 
-export const playLockPreviewSound = () => {
-  playTone(420, 'sine', 0.06, 0, 0.08);
+export const playSnapTickSound = () => {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastSnapTickTime < 38) return;
+  lastSnapTickTime = now;
+  playTone(680, 'triangle', 0.022, 0, 0.045);
+};
+
+export const playCancelDropSound = () => {
+  playTone(240, 'sine', 0.055, 0, 0.06);
+  playTone(180, 'sine', 0.065, 0.03, 0.05);
 };
 
 export const playClearSound = (lines: number, combo = 1) => {

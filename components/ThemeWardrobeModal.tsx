@@ -11,8 +11,10 @@ import {
   RotateCw,
   HeartPulse,
   ArrowRightLeft,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
-import { Inventory, StyleThemeId } from '../types';
+import { Inventory, StyleThemeConfig, StyleThemeId } from '../types';
 import { SHOP_PRICES } from '../constants';
 import { STYLE_THEMES, getThemeClasses, mapThemeBlockColor, shadeHex } from '../utils/themes';
 import { t } from '../utils/translations';
@@ -24,11 +26,13 @@ interface ThemeWardrobeModalProps {
   onClose: () => void;
   lang: 'zh' | 'en';
   activeStyleTheme: StyleThemeId;
+  previewThemeId?: StyleThemeId | null;
   ownedThemes: StyleThemeId[];
   isDeveloper: boolean;
   inventory: Inventory;
   onSelectTheme: (themeId: StyleThemeId) => void;
   onBuyTheme: (themeId: StyleThemeId, price: number) => void;
+  onPreviewTheme?: (themeId: StyleThemeId | null) => void;
   onBuyItem: (item: keyof typeof SHOP_PRICES) => void;
   formatItemDisplay: (val: number) => string;
 }
@@ -41,198 +45,152 @@ const MINI_BOARD_LAYOUT: (string | null)[][] = [
 ];
 
 /**
- * Miniature 4x4 CRISP SQUARE-TILE live board + button material preview for each theme.
+ * Miniature 4x4 CRISP SQUARE-TILE showcase embedded over each theme's 3D Blender/Octane backdrop & badge!
  */
-const ThemeMiniPreview: React.FC<{ themeId: StyleThemeId }> = ({ themeId }) => {
-  const frameBg =
-    themeId === 'matte'
-      ? 'bg-[#F4F1EA] border-[#DDD6C9]'
-      : themeId === 'prism'
-      ? 'bg-[#090F20] border-sky-400/25 shadow-[inset_0_0_24px_rgba(56,189,248,0.14)]'
-      : themeId === 'sakura'
-      ? 'bg-[#FFF5F7] border-rose-200'
-      : themeId === 'cyber'
-      ? 'bg-[#060914] border-cyan-400/40 shadow-[inset_0_0_20px_rgba(0,229,255,0.16)]'
-      : themeId === 'imperial'
-      ? 'bg-[#14100B] border-amber-400/40 shadow-[inset_0_0_20px_rgba(234,179,8,0.14)]'
-      : themeId === 'pixel'
-      ? 'bg-[#151A2E] border-2 border-slate-400'
-      : 'bg-[#0E1629] border-white/15';
+const ThemeShowcaseBanner: React.FC<{ cfg: StyleThemeConfig; lang: 'zh' | 'en' }> = ({ cfg, lang }) => {
+  const themeId = cfg.id;
 
   const slotBg =
-    themeId === 'matte'
-      ? 'bg-[#E6E0D4] border-[#D8D0C2]'
-      : themeId === 'prism'
-      ? 'bg-[#0F172A]/85 border-white/10'
-      : themeId === 'sakura'
-      ? 'bg-[#F8E4EC] border-rose-200/80'
-      : themeId === 'cyber'
-      ? 'bg-[#080D1B] border-cyan-400/20'
+    themeId === 'nebula'
+      ? 'bg-[#090F22]/85 border-indigo-300/20'
+      : themeId === 'mecha'
+      ? 'bg-[#080C16]/90 border-cyan-400/25'
+      : themeId === 'knight'
+      ? 'bg-[#11141D]/85 border-amber-400/25'
+      : themeId === 'cinnacloud'
+      ? 'bg-white/85 border-sky-200'
       : themeId === 'imperial'
-      ? 'bg-[#0C0906] border-amber-400/20'
-      : themeId === 'pixel'
-      ? 'bg-[#0D101D] border-slate-600'
-      : 'bg-[#17223B] border-white/[0.06]';
+      ? 'bg-[#0C0906]/85 border-amber-400/25'
+      : 'bg-[#0E1629]/85 border-white/15';
 
   const cellRadius =
-    themeId === 'matte'
-      ? 'rounded-[4px]'
-      : themeId === 'pixel'
-      ? 'rounded-[2px]'
-      : themeId === 'cyber'
-      ? 'rounded-[3px]'
-      : themeId === 'prism' || themeId === 'sakura' || themeId === 'imperial'
-      ? 'rounded-[5px]'
-      : 'rounded-[6px]';
+    themeId === 'mecha'
+      ? 'rounded-[2.5px]'
+      : themeId === 'cinnacloud'
+      ? 'rounded-[7px]'
+      : 'rounded-[5px]';
 
-  const materialTag =
-    themeId === 'matte'
-      ? 'CERAMIC MATTE'
-      : themeId === 'prism'
-      ? 'CRYSTAL GLASS'
-      : themeId === 'sakura'
-      ? 'SAKURA LACQUER'
-      : themeId === 'cyber'
-      ? 'NEON MATRIX'
+  const materialBadge =
+    themeId === 'nebula'
+      ? lang === 'zh'
+        ? '星輝水晶切面'
+        : 'STARLIGHT CRYSTAL'
+      : themeId === 'mecha'
+      ? lang === 'zh'
+        ? '鈦金機甲裝甲'
+        : 'CNC TITANIUM'
+      : themeId === 'knight'
+      ? lang === 'zh'
+        ? '鍛鋼琺瑯徽章'
+        : 'FORGED HERALDRY'
+      : themeId === 'cinnacloud'
+      ? lang === 'zh'
+        ? '雲朵奶霜陶瓷'
+        : 'PORCELAIN CLOUD'
       : themeId === 'imperial'
-      ? 'IMPERIAL GOLD'
-      : themeId === 'pixel'
-      ? '8-BIT ARCADE'
-      : '3D TOY BRICK';
-
-  const topPillLabel =
-    themeId === 'matte'
-      ? '精密霧面鍵'
-      : themeId === 'prism'
-      ? '流光琉璃鍵'
-      : themeId === 'sakura'
-      ? '金箔櫻花漆'
-      : themeId === 'cyber'
-      ? '賽博螢光框'
-      : themeId === 'imperial'
-      ? '御製金邊鍵'
-      : themeId === 'pixel'
-      ? '復古卡帶鍵'
-      : '3D 彈力鍵';
-
-  const bottomPillLabel =
-    themeId === 'matte'
-      ? '陶瓷凹槽'
-      : themeId === 'prism'
-      ? '寶石切面'
-      : themeId === 'sakura'
-      ? '和風絹質感'
-      : themeId === 'cyber'
-      ? '駭客矩陣格'
-      : themeId === 'imperial'
-      ? '翡翠墨玉塊'
-      : themeId === 'pixel'
-      ? '經典像素塊'
-      : '立體方塊';
-
-  const topPillCls =
-    themeId === 'matte'
-      ? 'bg-[#1F2329] text-[#FAF8F4] border-b-2 border-black/30'
-      : themeId === 'prism'
-      ? 'bg-sky-500/20 text-sky-200 border border-sky-400/55 shadow-[0_0_12px_rgba(56,189,248,0.25)]'
-      : themeId === 'sakura'
-      ? 'bg-gradient-to-b from-[#EC6F90] to-[#D64F75] text-white border-b-2 border-[#9B2D4E]'
-      : themeId === 'cyber'
-      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/60'
-      : themeId === 'imperial'
-      ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-amber-950 font-black border-b-2 border-amber-800'
-      : themeId === 'pixel'
-      ? 'bg-[#2568EF] text-white border-2 border-[#1746A8] border-b-[3px] border-b-[#0F2F73]'
-      : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white border-b-[3px] border-emerald-800';
-
-  const bottomPillCls =
-    themeId === 'matte'
-      ? 'bg-[#FFFFFF] text-[#1F2329] border border-[#DDD6C9]'
-      : themeId === 'prism'
-      ? 'bg-violet-500/20 text-violet-200 border border-violet-400/45'
-      : themeId === 'sakura'
-      ? 'bg-[#FFF9FA] text-[#9B2D4E] border border-rose-200'
-      : themeId === 'cyber'
-      ? 'bg-pink-500/20 text-pink-200 border border-pink-400/50'
-      : themeId === 'imperial'
-      ? 'bg-emerald-900/80 text-amber-200 border border-amber-400/40'
-      : themeId === 'pixel'
-      ? 'bg-[#28C744] text-slate-950 font-black border-2 border-[#16A34A]'
-      : 'bg-gradient-to-b from-blue-400 to-blue-600 text-white border-b-[3px] border-blue-800';
+      ? lang === 'zh'
+        ? '和闐翠玉鎏金'
+        : 'JADE & 24K GOLD'
+      : lang === 'zh'
+      ? '3D 樂高模具磚'
+      : 'STUDIO ABS BRICK';
 
   return (
-    <div className={`w-full rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${frameBg}`}>
-      {/* 4x4 Crisp Square Board Mini Preview */}
-      <div className="grid grid-cols-4 gap-1.5 w-[104px] h-[104px] shrink-0">
-        {MINI_BOARD_LAYOUT.flat().map((rawHex, idx) => {
-          const hex = mapThemeBlockColor(rawHex, themeId);
-          if (!hex) {
-            return <div key={idx} className={`w-full h-full ${cellRadius} border ${slotBg}`} />;
-          }
-          const tileStyle: React.CSSProperties =
-            themeId === 'matte'
-              ? {
-                  background: `linear-gradient(160deg, ${shadeHex(hex, 0.08)}, ${hex})`,
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 0 rgba(0,0,0,0.18)',
-                }
-              : themeId === 'prism'
-              ? {
-                  background: `linear-gradient(135deg, ${shadeHex(hex, 0.22)}e6, ${hex}cc)`,
-                  boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.45), 0 0 8px ${hex}66`,
-                }
-              : themeId === 'sakura'
-              ? {
-                  background: `linear-gradient(165deg, ${shadeHex(hex, 0.14)}, ${hex})`,
-                  boxShadow: 'inset 0 1.5px 0 rgba(254,243,199,0.58), inset 0 -2.5px 0 rgba(80,20,40,0.24)',
-                }
-              : themeId === 'cyber'
-              ? {
-                  background: `linear-gradient(160deg, ${shadeHex(hex, 0.18)}, ${shadeHex(hex, -0.25)})`,
-                  boxShadow: `inset 0 0 0 1.5px ${shadeHex(hex, 0.3)}`,
-                }
-              : themeId === 'imperial'
-              ? {
-                  background: `linear-gradient(160deg, ${shadeHex(hex, 0.12)}, ${shadeHex(hex, -0.22)})`,
-                  boxShadow: 'inset 0 1.5px 0 rgba(253,224,71,0.58), inset 0 -3px 0 rgba(0,0,0,0.45)',
-                }
-              : themeId === 'pixel'
-              ? {
-                  background: hex,
-                  boxShadow: 'inset 2px 2px 0 rgba(255,255,255,0.48), inset -2px -2px 0 rgba(0,0,0,0.36)',
-                }
-              : {
-                  background: `linear-gradient(165deg, ${shadeHex(hex, 0.16)}, ${hex})`,
-                  boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -3px 0 rgba(0,0,0,0.28)',
-                };
+    <div className="relative w-full h-36 sm:h-40 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900">
+      {/* Bespoke 3D Scenic Backdrop Image */}
+      <img
+        src={cfg.artBg}
+        alt={t(cfg.nameKey, lang)}
+        loading="lazy"
+        decoding="async"
+        className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+      />
+      <div
+        className={`absolute inset-0 ${
+          themeId === 'cinnacloud'
+            ? 'bg-gradient-to-t from-[#E8F6FF]/95 via-[#F4FAFF]/35 to-transparent'
+            : 'bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent'
+        }`}
+      />
 
-          return (
-            <div key={idx} className={`relative w-full h-full ${cellRadius} overflow-hidden`} style={tileStyle}>
-              {(themeId === 'toybox' || themeId === 'sakura') && (
-                <span className="absolute top-[14%] left-[15%] right-[38%] h-[20%] rounded-full bg-white/40" />
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {/* Material Spec Tag Top-Left */}
+      <span
+        className={`absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-extrabold tracking-wide backdrop-blur-sm border ${
+          themeId === 'cinnacloud'
+            ? 'bg-white/90 border-sky-200 text-sky-700'
+            : 'bg-slate-950/70 border-white/15 text-slate-100'
+        }`}
+      >
+        {materialBadge}
+      </span>
 
-      {/* Matching Button & Material Swatch Preview */}
-      <div className="flex-1 flex flex-col gap-2 min-w-0">
-        <span
-          className={`text-[10px] font-bold tracking-wider uppercase ${
-            themeId === 'matte'
-              ? 'text-[#6B665D]'
-              : themeId === 'sakura'
-              ? 'text-rose-700'
-              : 'text-slate-400'
+      {/* Foreground 3D Hero Figurine/Emblem + Matching 4x4 Tile Sample */}
+      <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-3">
+        {/* 3D Sculpted Emblem / Cloud Puppy Portrait */}
+        <div
+          className={`w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-2xl overflow-hidden border-2 shadow-lg shrink-0 ${
+            themeId === 'cinnacloud'
+              ? 'border-white bg-[#DFF3FF]'
+              : themeId === 'imperial' || themeId === 'knight' || themeId === 'nebula'
+              ? 'border-amber-300/70 bg-slate-950'
+              : 'border-cyan-300/65 bg-slate-950'
           }`}
         >
-          {materialTag}
-        </span>
-        <div className={`h-7 rounded-lg flex items-center justify-center text-[11px] font-bold px-2 truncate ${topPillCls}`}>
-          {topPillLabel}
+          <img
+            src={cfg.badgeImg}
+            alt={t(cfg.nameKey, lang)}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover"
+          />
         </div>
-        <div className={`h-7 rounded-lg flex items-center justify-center text-[11px] font-bold px-2 truncate ${bottomPillCls}`}>
-          {bottomPillLabel}
+
+        {/* 4x4 Live Material Tiles Sample */}
+        <div
+          className={`grid grid-cols-4 gap-1 p-1.5 rounded-xl border backdrop-blur-sm w-[78px] h-[78px] shrink-0 ${
+            themeId === 'cinnacloud'
+              ? 'bg-white/85 border-sky-200 shadow-sm'
+              : 'bg-slate-950/75 border-white/15'
+          }`}
+        >
+          {MINI_BOARD_LAYOUT.flat().map((rawHex, idx) => {
+            const hex = mapThemeBlockColor(rawHex, themeId);
+            if (!hex) {
+              return <div key={idx} className={`w-full h-full ${cellRadius} border ${slotBg}`} />;
+            }
+            const tileStyle: React.CSSProperties =
+              themeId === 'nebula'
+                ? {
+                    background: `linear-gradient(135deg, ${shadeHex(hex, 0.22)}eb, ${shadeHex(hex, -0.18)}eb)`,
+                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.45)',
+                  }
+                : themeId === 'mecha'
+                ? {
+                    background: `linear-gradient(160deg, ${shadeHex(hex, 0.16)}, ${shadeHex(hex, -0.26)})`,
+                    boxShadow: `inset 0 0 0 1.2px ${shadeHex(hex, 0.34)}`,
+                  }
+                : themeId === 'knight'
+                ? {
+                    background: `linear-gradient(160deg, ${shadeHex(hex, 0.14)}, ${shadeHex(hex, -0.22)})`,
+                    boxShadow: 'inset 0 1px 0 rgba(253,224,71,0.5), inset 0 -2px 0 rgba(0,0,0,0.4)',
+                  }
+                : themeId === 'cinnacloud'
+                ? {
+                    background: `linear-gradient(165deg, ${shadeHex(hex, 0.16)}, ${hex})`,
+                    boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.75), inset 0 -2px 0 rgba(45,80,140,0.14)',
+                  }
+                : themeId === 'imperial'
+                ? {
+                    background: `linear-gradient(160deg, ${shadeHex(hex, 0.12)}, ${shadeHex(hex, -0.22)})`,
+                    boxShadow: 'inset 0 1.2px 0 rgba(253,224,71,0.6), inset 0 -2.5px 0 rgba(0,0,0,0.45)',
+                  }
+                : {
+                    background: `linear-gradient(165deg, ${shadeHex(hex, 0.16)}, ${hex})`,
+                    boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.5), inset 0 -2.5px 0 rgba(0,0,0,0.28)',
+                  };
+
+            return <div key={idx} className={`w-full h-full ${cellRadius}`} style={tileStyle} />;
+          })}
         </div>
       </div>
     </div>
@@ -245,11 +203,13 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   onClose,
   lang,
   activeStyleTheme,
+  previewThemeId = null,
   ownedThemes,
   isDeveloper,
   inventory,
   onSelectTheme,
   onBuyTheme,
+  onPreviewTheme,
   onBuyItem,
   formatItemDisplay,
 }) => {
@@ -263,7 +223,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
 
   if (!isOpen) return null;
 
-  const themeCls = getThemeClasses(activeStyleTheme);
+  const displayTheme = previewThemeId || activeStyleTheme;
+  const themeCls = getThemeClasses(displayTheme);
 
   const itemCards: {
     key: keyof typeof SHOP_PRICES;
@@ -282,14 +243,16 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-3 sm:p-5"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 transition-colors ${
+        previewThemeId ? 'bg-slate-950/35' : 'bg-slate-950/75 backdrop-blur-md'
+      }`}
       onClick={onClose}
     >
       <div
         className={`animate-modal-enter relative w-full max-w-4xl max-h-[90dvh] rounded-3xl flex flex-col overflow-hidden ${themeCls.modal}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Pinned Large Top-Right Close Button (Never wraps on mobile!) */}
+        {/* Pinned Large Top-Right Close Button */}
         <button
           onClick={onClose}
           className={`absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 w-12 h-12 rounded-2xl flex items-center justify-center shadow-md active:scale-95 transition-all ${themeCls.iconBtn}`}
@@ -316,7 +279,6 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Pure 24K Metallic Gold Coin Balance */}
             <div className="gold-pill h-10 sm:h-11 px-3.5 rounded-xl flex items-center gap-2 font-mono text-sm sm:text-base font-extrabold tabular-nums">
               <GoldCoinIcon size={19} />
               <span>{formatItemDisplay(inventory.coins)}</span>
@@ -324,30 +286,46 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
           </div>
         </div>
 
-        {/* Category Tabs */}
-        <div className="px-4 sm:px-6 pt-3.5 pb-2 flex items-center gap-2.5">
-          <button
-            onClick={() => setTab('themes')}
-            className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
-              tab === 'themes'
-                ? themeCls.primaryBtn
-                : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
-            }`}
-          >
-            <Palette size={18} />
-            {t('themesTab', lang)} ({STYLE_THEMES.length})
-          </button>
-          <button
-            onClick={() => setTab('items')}
-            className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
-              tab === 'items'
-                ? themeCls.primaryBtn
-                : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
-            }`}
-          >
-            <ShoppingBag size={18} />
-            {t('itemsTab', lang)} ({itemCards.length})
-          </button>
+        {/* Category Tabs + Active Live Preview Pill */}
+        <div className="px-4 sm:px-6 pt-3.5 pb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-1 sm:flex-none">
+            <button
+              onClick={() => setTab('themes')}
+              className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
+                tab === 'themes'
+                  ? themeCls.primaryBtn
+                  : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
+              }`}
+            >
+              <Palette size={18} />
+              {t('themesTab', lang)} ({STYLE_THEMES.length})
+            </button>
+            <button
+              onClick={() => {
+                if (onPreviewTheme && previewThemeId) onPreviewTheme(null);
+                setTab('items');
+              }}
+              className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
+                tab === 'items'
+                  ? themeCls.primaryBtn
+                  : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
+              }`}
+            >
+              <ShoppingBag size={18} />
+              {t('itemsTab', lang)} ({itemCards.length})
+            </button>
+          </div>
+
+          {previewThemeId && onPreviewTheme && (
+            <button
+              type="button"
+              onClick={() => onPreviewTheme(null)}
+              className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-xs font-extrabold text-amber-700 dark:text-amber-300 flex items-center gap-1.5"
+            >
+              <EyeOff size={14} />
+              <span>{t('themeStopPreviewBtn', lang)}</span>
+            </button>
+          )}
         </div>
 
         {/* Scrollable Content */}
@@ -359,34 +337,37 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 <span>{t('themeSyncBanner', lang)}</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {STYLE_THEMES.map((cfg) => {
                   const isOwned = isDeveloper || ownedThemes.includes(cfg.id);
                   const isEquipped = activeStyleTheme === cfg.id;
+                  const isPreviewing = previewThemeId === cfg.id;
                   const canAfford = isDeveloper || inventory.coins >= cfg.price;
 
                   return (
                     <div
                       key={cfg.id}
-                      className={`relative flex flex-col justify-between gap-3.5 p-4 rounded-2xl border transition-all ${
+                      className={`group relative flex flex-col justify-between gap-3.5 p-4 rounded-2xl border transition-all ${
                         isEquipped
                           ? 'bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08] border-emerald-400/70 ring-2 ring-emerald-400/25'
+                          : isPreviewing
+                          ? 'bg-sky-500/[0.08] border-sky-400 ring-2 ring-sky-400/35'
                           : themeCls.card
                       }`}
                     >
                       <div className="flex flex-col gap-3">
-                        <ThemeMiniPreview themeId={cfg.id} />
+                        <ThemeShowcaseBanner cfg={cfg} lang={lang} />
 
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                            <h3 className={`text-base sm:text-lg font-black text-slate-900 dark:text-white ${themeCls.displayFont}`}>
                               {t(cfg.nameKey, lang)}
                             </h3>
                             <div className="flex gap-1">
                               {cfg.swatches.map((sw, i) => (
                                 <span
                                   key={i}
-                                  className="w-3 h-3 rounded-[3px] border border-black/15"
+                                  className="w-3.5 h-3.5 rounded-[4px] border border-black/15"
                                   style={{ backgroundColor: sw }}
                                 />
                               ))}
@@ -405,7 +386,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                               ? t('themeDefaultTag', lang)
                               : isOwned
                               ? t('themeOwnedTag', lang)
-                              : t('themeLimitedTag', lang)}
+                              : t(cfg.tagKey, lang)}
                           </span>
                           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
                             {t(cfg.descKey, lang)}
@@ -413,36 +394,54 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                         </div>
                       </div>
 
-                      {isEquipped ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="w-full min-h-[48px] rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-[3px] border-emerald-800 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-default"
-                        >
-                          <Check size={18} strokeWidth={3} />
-                          {t('themeEquipped', lang)}
-                        </button>
-                      ) : isOwned ? (
-                        <button
-                          type="button"
-                          onClick={() => onSelectTheme(cfg.id)}
-                          className={`w-full min-h-[48px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all ${themeCls.primaryBtn}`}
-                        >
-                          <ArrowRightLeft size={16} />
-                          {t('themeEquipNow', lang)}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onBuyTheme(cfg.id, cfg.price)}
-                          disabled={!canAfford}
-                          className="gold-btn w-full min-h-[48px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-55 disabled:cursor-not-allowed"
-                        >
-                          <GoldCoinIcon size={19} />
-                          <span className="font-mono tabular-nums">{cfg.price.toLocaleString()}</span>
-                          <span>{t('themeUnlockBtn', lang)}</span>
-                        </button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {isEquipped ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="flex-1 min-h-[46px] rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-[3px] border-emerald-800 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-default"
+                          >
+                            <Check size={18} strokeWidth={3} />
+                            {t('themeEquipped', lang)}
+                          </button>
+                        ) : isOwned ? (
+                          <button
+                            type="button"
+                            onClick={() => onSelectTheme(cfg.id)}
+                            className={`flex-1 min-h-[46px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all ${themeCls.primaryBtn}`}
+                          >
+                            <ArrowRightLeft size={16} />
+                            {t('themeEquipNow', lang)}
+                          </button>
+                        ) : (
+                          <>
+                            {onPreviewTheme && (
+                              <button
+                                type="button"
+                                onClick={() => onPreviewTheme(isPreviewing ? null : cfg.id)}
+                                className={`h-[46px] px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all ${
+                                  isPreviewing
+                                    ? 'bg-sky-500 text-white border border-sky-300'
+                                    : themeCls.iconBtn
+                                }`}
+                              >
+                                {isPreviewing ? <EyeOff size={15} /> : <Eye size={15} />}
+                                <span>{isPreviewing ? t('themeStopPreviewBtn', lang) : t('themePreviewBtn', lang)}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onBuyTheme(cfg.id, cfg.price)}
+                              disabled={!canAfford}
+                              className="gold-btn flex-1 min-h-[46px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-55 disabled:cursor-not-allowed"
+                            >
+                              <GoldCoinIcon size={18} />
+                              <span className="font-mono tabular-nums">{cfg.price.toLocaleString()}</span>
+                              <span>{t('themeUnlockBtn', lang)}</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

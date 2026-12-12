@@ -1,4 +1,4 @@
-import { StyleThemeConfig, StyleThemeId } from '../types';
+import { LegacyStyleThemeId, StyleThemeConfig, StyleThemeId } from '../types';
 
 export const STYLE_THEMES: StyleThemeConfig[] = [
   {
@@ -8,46 +8,49 @@ export const STYLE_THEMES: StyleThemeConfig[] = [
     tagKey: 'theme_toybox_tag',
     descKey: 'theme_toybox_desc',
     swatches: ['#38bdf8', '#fbbf24', '#f43f5e', '#10b981'],
+    artBg: '/themes/toybox-bg.webp',
+    badgeImg: '/themes/toybox-badge.webp',
   },
   {
-    id: 'sakura',
-    price: 2500,
-    nameKey: 'theme_sakura_name',
-    tagKey: 'theme_sakura_tag',
-    descKey: 'theme_sakura_desc',
-    swatches: ['#e86a87', '#f9a8d4', '#e5b94c', '#5ca37d'],
-  },
-  {
-    id: 'matte',
-    price: 3000,
-    nameKey: 'theme_matte_name',
-    tagKey: 'theme_matte_tag',
-    descKey: 'theme_matte_desc',
-    swatches: ['#d4664b', '#d49b35', '#5d9673', '#4e749b'],
-  },
-  {
-    id: 'pixel',
+    id: 'nebula',
     price: 3500,
-    nameKey: 'theme_pixel_name',
-    tagKey: 'theme_pixel_tag',
-    descKey: 'theme_pixel_desc',
-    swatches: ['#e62e2d', '#ffd000', '#28c744', '#2568ef'],
+    nameKey: 'theme_nebula_name',
+    tagKey: 'theme_nebula_tag',
+    descKey: 'theme_nebula_desc',
+    swatches: ['#38bdf8', '#a855f7', '#f5c451', '#2dd4bf'],
+    artBg: '/themes/nebula-bg.webp',
+    badgeImg: '/themes/nebula-badge.webp',
   },
   {
-    id: 'cyber',
+    id: 'mecha',
     price: 4000,
-    nameKey: 'theme_cyber_name',
-    tagKey: 'theme_cyber_tag',
-    descKey: 'theme_cyber_desc',
-    swatches: ['#00e5ff', '#ff2a6d', '#b829ff', '#00f59b'],
+    nameKey: 'theme_mecha_name',
+    tagKey: 'theme_mecha_tag',
+    descKey: 'theme_mecha_desc',
+    swatches: ['#00e5ff', '#ff9100', '#ff2a6d', '#00f59b'],
+    artBg: '/themes/mecha-bg.webp',
+    badgeImg: '/themes/mecha-badge.webp',
   },
   {
-    id: 'prism',
+    id: 'knight',
+    price: 4500,
+    nameKey: 'theme_knight_name',
+    tagKey: 'theme_knight_tag',
+    descKey: 'theme_knight_desc',
+    swatches: ['#2563eb', '#eab308', '#c83737', '#2d9b72'],
+    artBg: '/themes/knight-bg.webp',
+    badgeImg: '/themes/knight-badge.webp',
+  },
+  {
+    id: 'cinnacloud',
     price: 5000,
-    nameKey: 'theme_prism_name',
-    tagKey: 'theme_prism_tag',
-    descKey: 'theme_prism_desc',
-    swatches: ['#38bdf8', '#a855f7', '#34d399', '#f472b6'],
+    nameKey: 'theme_cinnacloud_name',
+    tagKey: 'theme_cinnacloud_tag',
+    descKey: 'theme_cinnacloud_desc',
+    swatches: ['#6ec6ff', '#ff9ebb', '#ffd166', '#7be0ad'],
+    artBg: '/themes/cinnacloud-bg.webp',
+    badgeImg: '/themes/cinnacloud-mascot.webp',
+    mascotImg: '/themes/cinnacloud-mascot.webp',
   },
   {
     id: 'imperial',
@@ -56,30 +59,61 @@ export const STYLE_THEMES: StyleThemeConfig[] = [
     tagKey: 'theme_imperial_tag',
     descKey: 'theme_imperial_desc',
     swatches: ['#eab308', '#c83737', '#1c9a6c', '#2b59a8'],
+    artBg: '/themes/imperial-bg.webp',
+    badgeImg: '/themes/imperial-badge.webp',
   },
 ];
 
 export const DEFAULT_OWNED_THEMES: StyleThemeId[] = ['toybox'];
 export const ALL_STYLE_THEMES: StyleThemeId[] = [
   'toybox',
-  'sakura',
-  'matte',
-  'pixel',
-  'cyber',
-  'prism',
+  'nebula',
+  'mecha',
+  'knight',
+  'cinnacloud',
   'imperial',
 ];
+
+const LEGACY_THEME_MIGRATION: Record<string, StyleThemeId> = {
+  matte: 'knight',
+  prism: 'nebula',
+  sakura: 'cinnacloud',
+  cyber: 'mecha',
+  pixel: 'toybox',
+};
 
 export function isValidStyleTheme(val: unknown): val is StyleThemeId {
   return (
     val === 'toybox' ||
+    val === 'nebula' ||
+    val === 'mecha' ||
+    val === 'knight' ||
+    val === 'cinnacloud' ||
+    val === 'imperial'
+  );
+}
+
+export function isValidFirestoreTheme(val: unknown): val is LegacyStyleThemeId {
+  return (
+    isValidStyleTheme(val) ||
     val === 'matte' ||
     val === 'prism' ||
     val === 'sakura' ||
     val === 'cyber' ||
-    val === 'imperial' ||
     val === 'pixel'
   );
+}
+
+export function normalizeStyleTheme(val: unknown): StyleThemeId {
+  if (isValidStyleTheme(val)) return val;
+  if (typeof val === 'string' && LEGACY_THEME_MIGRATION[val]) {
+    return LEGACY_THEME_MIGRATION[val];
+  }
+  return 'toybox';
+}
+
+export function getThemeConfigById(themeId: StyleThemeId): StyleThemeConfig {
+  return STYLE_THEMES.find((t) => t.id === themeId) || STYLE_THEMES[0];
 }
 
 /**
@@ -87,38 +121,6 @@ export function isValidStyleTheme(val: unknown): val is StyleThemeId {
  * so switching themes instantaneously transforms existing board blocks, tray pieces,
  * and dragged pieces uniformly.
  */
-const MATTE_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#d4664b', // Muted Terracotta
-  '#f97316': '#d98348', // Warm Clay Orange
-  '#eab308': '#d49b35', // Brushed Ochre
-  '#22c55e': '#5d9673', // Architectural Sage
-  '#06b6d4': '#4a898e', // Nordic Slate Teal
-  '#3b82f6': '#4e749b', // Steel Cobalt
-  '#8b5cf6': '#85638b', // Dusty Plum
-  '#ec4899': '#c56c7e', // Terracotta Rose
-  '#475569': '#57534e', // Warm Granite
-  '#0ea5e9': '#558ba5', // Frost Slate
-  '#7dd3fc': '#85afc4', // Cracked Slate
-  '#7c3aed': '#6e5282', // Muted Void Plum
-  '#a855f7': '#8a6298', // Matte Prism
-};
-
-const PRISM_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#fb3b6e', // Ruby Crystal
-  '#f97316': '#ff7b3a', // Amber Topaz
-  '#eab308': '#facc15', // Citrine Quartz
-  '#22c55e': '#10e89b', // Emerald Prism
-  '#06b6d4': '#22d3ee', // Cyan Quartz
-  '#3b82f6': '#3b9eff', // Sapphire Glass
-  '#8b5cf6': '#a855f7', // Amethyst Glow
-  '#ec4899': '#f472b6', // Rose Tourmaline
-  '#475569': '#334155', // Obsidian Basalt
-  '#0ea5e9': '#38bdf8', // Glacial Crystal
-  '#7dd3fc': '#7dd3fc', // Shimmer Ice
-  '#7c3aed': '#9333ea', // Void Amethyst
-  '#a855f7': '#c084fc', // Radiant Prism
-};
-
 const TOYBOX_COLOR_MAP: Record<string, string> = {
   '#ef4444': '#f43f5e', // Glossy Toy Coral Red
   '#f97316': '#fb923c', // Tangerine Brick
@@ -135,36 +137,68 @@ const TOYBOX_COLOR_MAP: Record<string, string> = {
   '#a855f7': '#a855f7', // Crystal Prism
 };
 
-const SAKURA_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#e86a87', // Cherry Blossom Rose
-  '#f97316': '#e8895a', // Kyoto Persimmon
-  '#eab308': '#e5b94c', // Yuzu Gold Leaf
-  '#22c55e': '#5ca37d', // Uji Matcha Jade
-  '#06b6d4': '#4f9aa6', // Kamo River Teal
-  '#3b82f6': '#5a74b8', // Aizome Indigo Silk
-  '#8b5cf6': '#9a73bd', // Wisteria Lavender
-  '#ec4899': '#dc6b97', // Camellia Petal
-  '#475569': '#4b4856', // Garden Basalt Stone
-  '#0ea5e9': '#7ab8d4', // Winter Mist Ice
-  '#7dd3fc': '#a4d1e6', // Cracked Mist
-  '#7c3aed': '#7a4d9e', // Twilight Void
-  '#a855f7': '#c278d6', // Blossom Prism
+const NEBULA_COLOR_MAP: Record<string, string> = {
+  '#ef4444': '#f43f8e', // Supernova Rose
+  '#f97316': '#ff9e44', // Solar Flare Amber
+  '#eab308': '#f5c451', // Astrolabe Champagne Gold
+  '#22c55e': '#2dd4bf', // Aurora Teal Jade
+  '#06b6d4': '#22d3ee', // Starlight Cyan
+  '#3b82f6': '#3b82f6', // Celestial Sapphire
+  '#8b5cf6': '#a855f7', // Amethyst Nebula
+  '#ec4899': '#f472b6', // Stardust Quartz
+  '#475569': '#313a58', // Meteorite Meteorite Slate
+  '#0ea5e9': '#60a5fa', // Cryo Comet
+  '#7dd3fc': '#93c5fd', // Cracked Star Ice
+  '#7c3aed': '#8b5cf6', // Pulsar Void
+  '#a855f7': '#c084fc', // Prism Constellation
 };
 
-const CYBER_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#ff2a6d', // Laser Crimson
-  '#f97316': '#ff7a00', // Solar Neon Orange
-  '#eab308': '#ffe600', // High-Volt Yellow
-  '#22c55e': '#00f59b', // Acid Cyber Green
-  '#06b6d4': '#00e5ff', // Electric Cyan
-  '#3b82f6': '#2979ff', // Hyper Plasma Blue
-  '#8b5cf6': '#b829ff', // Ultraviolet Grid
-  '#ec4899': '#ff3df0', // Magenta Pulse
-  '#475569': '#273043', // Armor Carbon Stone
-  '#0ea5e9': '#00c8ff', // Cryo Neon Ice
-  '#7dd3fc': '#7ce8ff', // Cracked Cryo
-  '#7c3aed': '#9d00ff', // Core Void
-  '#a855f7': '#e040fb', // Holo Prism
+const MECHA_COLOR_MAP: Record<string, string> = {
+  '#ef4444': '#ff2a6d', // Thermal Hazard Crimson
+  '#f97316': '#ff9100', // Caution Forge Amber
+  '#eab308': '#ffd600', // High-Volt Beacon Gold
+  '#22c55e': '#00f59b', // Ion Coolant Mint
+  '#06b6d4': '#00e5ff', // Tactical Plasma Cyan
+  '#3b82f6': '#2979ff', // Core Servo Cobalt
+  '#8b5cf6': '#7c4dff', // Thruster Violet
+  '#ec4899': '#ff4081', // Overdrive Magenta
+  '#475569': '#334155', // Anodized Titanium Plate
+  '#0ea5e9': '#38bdf8', // Cryo Vent Plate
+  '#7dd3fc': '#7dd3fc', // Cracked Vent
+  '#7c3aed': '#651fff', // Singularity Core
+  '#a855f7': '#d500f9', // Holo Optic Prism
+};
+
+const KNIGHT_COLOR_MAP: Record<string, string> = {
+  '#ef4444': '#c83737', // Royal Crimson Banner
+  '#f97316': '#d4792a', // Forge Ember Bronze
+  '#eab308': '#eab308', // Antique Heraldic Gold
+  '#22c55e': '#2d9b72', // Sherwood Emerald
+  '#06b6d4': '#388e9c', // Steel Verdigris
+  '#3b82f6': '#2563eb', // Knight Cobalt Enamel
+  '#8b5cf6': '#7c4dff', // Crown Amethyst
+  '#ec4899': '#b84b7a', // Rose Crest Enamel
+  '#475569': '#4e596e', // Castled Ashlar Stone
+  '#0ea5e9': '#6096ba', // Winter Moat Ice
+  '#7dd3fc': '#93c5fd', // Cracked Frost Stone
+  '#7c3aed': '#683aa8', // Arcane Ward
+  '#a855f7': '#a46ce0', // Chiseled Amethyst
+};
+
+const CINNACLOUD_COLOR_MAP: Record<string, string> = {
+  '#ef4444': '#ff8fab', // Berry Cream Macaron
+  '#f97316': '#ffb07c', // Warm Cinnamon Sugar Peach
+  '#eab308': '#ffd166', // Butter Star Cookie Gold
+  '#22c55e': '#6ee7b7', // Mint Marshmallow Cream
+  '#06b6d4': '#5ce1e6', // Soda Pop Frosting
+  '#3b82f6': '#6ec6ff', // Sky Puppy Satin Blue
+  '#8b5cf6': '#b8a9ff', // Dreamy Cloud Lavender
+  '#ec4899': '#ff9ebb', // Cotton Candy Blush
+  '#475569': '#8d99ae', // Frosted Sugar Stone
+  '#0ea5e9': '#7dd3fc', // Soft Ice Glaze
+  '#7dd3fc': '#bae6fd', // Whipped Ice Puff
+  '#7c3aed': '#a78bfa', // Twilight Marshmallow
+  '#a855f7': '#c4b5fd', // Sugar Star Prism
 };
 
 const IMPERIAL_COLOR_MAP: Record<string, string> = {
@@ -183,31 +217,14 @@ const IMPERIAL_COLOR_MAP: Record<string, string> = {
   '#a855f7': '#d4a234', // Dragon Gold Prism
 };
 
-const PIXEL_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#e62e2d', // 8-Bit Hero Red
-  '#f97316': '#ff771c', // Cartridge Orange
-  '#eab308': '#ffd000', // Arcade Coin Yellow
-  '#22c55e': '#28c744', // 1-Up Pixel Green
-  '#06b6d4': '#00b8e6', // Sky Level Cyan
-  '#3b82f6': '#2568ef', // Console Classic Blue
-  '#8b5cf6': '#9b42f5', // Magic Potion Purple
-  '#ec4899': '#ff5ca8', // Star Candy Pink
-  '#475569': '#5a6378', // Dungeon Brick Grey
-  '#0ea5e9': '#38bdf8', // Pixel Ice Stage
-  '#7dd3fc': '#7dd3fc', // Cracked Pixel Ice
-  '#7c3aed': '#7c3aed', // Glitch Void Block
-  '#a855f7': '#c084fc', // Power-Star Prism
-};
-
 export function mapThemeBlockColor(rawColor: string | null, styleTheme: StyleThemeId): string | null {
   if (!rawColor) return null;
   const key = rawColor.toLowerCase();
-  if (styleTheme === 'matte') return MATTE_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'prism') return PRISM_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'sakura') return SAKURA_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'cyber') return CYBER_COLOR_MAP[key] || rawColor;
+  if (styleTheme === 'nebula') return NEBULA_COLOR_MAP[key] || rawColor;
+  if (styleTheme === 'mecha') return MECHA_COLOR_MAP[key] || rawColor;
+  if (styleTheme === 'knight') return KNIGHT_COLOR_MAP[key] || rawColor;
+  if (styleTheme === 'cinnacloud') return CINNACLOUD_COLOR_MAP[key] || rawColor;
   if (styleTheme === 'imperial') return IMPERIAL_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'pixel') return PIXEL_COLOR_MAP[key] || rawColor;
   return TOYBOX_COLOR_MAP[key] || rawColor;
 }
 
@@ -258,79 +275,17 @@ export interface ThemeClassRecipe {
   readonly displayFont: string;
 }
 
-const MATTE_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-[#FFFFFF]/95 dark:bg-[#1C1E22]/95 border border-[#E4DFD5] dark:border-[#2C2F36] shadow-[0_6px_24px_rgba(28,30,33,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.35)]',
-  cardHover: 'hover:border-[#C59B38]/60 dark:hover:border-[#D4A742]/50 hover:-translate-y-0.5',
-  subSurface: 'bg-[#F3EFE8] dark:bg-[#141619] border border-[#E4DFD5] dark:border-[#2A2D34]',
-  boardFrame:
-    'bg-[#FAF8F4] dark:bg-[#191B1F] border-2 border-[#DDD6C9] dark:border-[#2E323A] shadow-[0_18px_45px_rgba(28,30,33,0.10)] dark:shadow-[0_22px_50px_rgba(0,0,0,0.55)]',
-  cellRadius: 'rounded-[5px]',
-  emptyCell:
-    'bg-[#EFECE4] dark:bg-[#111316] border-[#DFD8CA] dark:border-[#262930]',
-  iconBtn:
-    'bg-[#FFFFFF] dark:bg-[#1F2227] border border-[#DDD6C9] dark:border-[#30343D] text-[#2A2D32] dark:text-[#E8E4DC] hover:bg-[#F5F1E9] dark:hover:bg-[#272B31] active:translate-y-[1px] shadow-[0_2px_0_rgba(28,30,33,0.08)] dark:shadow-[0_2px_0_rgba(0,0,0,0.45)]',
-  primaryBtn:
-    'bg-[#1F2329] hover:bg-[#2C313A] dark:bg-[#E8E3D9] dark:hover:bg-[#F5F1E8] text-[#FAF8F4] dark:text-[#16181C] border-b-[3px] border-black/30 dark:border-[#B8AFA0] active:border-b-0 active:translate-y-[2px]',
-  adventureCard:
-    'bg-gradient-to-br from-[#A64833] via-[#B8563E] to-[#8C3826] text-[#FAF7F2] border border-[#D47A63]/35 border-b-[4px] border-b-[#612316] shadow-[0_12px_28px_rgba(166,72,51,0.28)] hover:brightness-105 active:translate-y-[2px]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#355A7A] via-[#3F6B8F] to-[#294863] text-[#FAF7F2] border border-[#6E9BBF]/35 border-b-[4px] border-b-[#1B3247] shadow-[0_12px_28px_rgba(53,90,122,0.28)] hover:brightness-105 active:translate-y-[2px]',
-  traySlot:
-    'bg-[#F3EFE8] dark:bg-[#131518] border-[#DFD8CA] dark:border-[#2A2D34] hover:bg-[#FAF8F4] dark:hover:bg-[#1B1E23]',
-  traySlotSelected:
-    'bg-[#FFFBF2] dark:bg-[#23211C] border-[#C59B38] ring-2 ring-[#C59B38]/40 shadow-md scale-[1.04]',
-  modal:
-    'bg-[#FAF8F4] dark:bg-[#191B1F] border border-[#DDD6C9] dark:border-[#30343D] shadow-2xl',
-  headerBar:
-    'bg-[#FAF8F4]/95 dark:bg-[#16181C]/95 border-b border-[#E4DFD5] dark:border-[#2A2D34] md:backdrop-blur-lg',
-  dockBar:
-    'bg-[#FAF8F4]/95 dark:bg-[#16181C]/95 border-t border-[#E4DFD5] dark:border-[#2A2D34] md:backdrop-blur-lg',
-  displayFont: "font-['Outfit','Noto_Sans_TC',sans-serif]",
-});
-
-const PRISM_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-white/90 dark:bg-[#10182C]/90 md:backdrop-blur-lg border border-sky-200/80 dark:border-white/[0.12] shadow-[0_10px_32px_rgba(14,165,233,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]',
-  cardHover:
-    'hover:border-sky-400/70 dark:hover:border-sky-400/50 hover:shadow-[0_0_24px_rgba(56,189,248,0.18)] hover:-translate-y-0.5',
-  subSurface:
-    'bg-sky-50/85 dark:bg-[#080E1E]/85 border border-sky-200/60 dark:border-white/[0.08]',
-  boardFrame:
-    'bg-white/95 dark:bg-[#0B1224]/95 md:backdrop-blur-xl border border-sky-200/90 dark:border-sky-300/20 shadow-[0_18px_50px_rgba(56,189,248,0.14)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65),0_0_40px_rgba(56,189,248,0.12),inset_0_1px_0_rgba(255,255,255,0.14)]',
-  cellRadius: 'rounded-[6px]',
-  emptyCell:
-    'bg-slate-100/85 dark:bg-[#070C19]/90 border-sky-200/60 dark:border-white/[0.07]',
-  iconBtn:
-    'bg-white/90 dark:bg-white/[0.08] border border-sky-200/80 dark:border-white/[0.14] text-slate-800 dark:text-slate-100 hover:bg-sky-50 dark:hover:bg-white/[0.12] hover:border-sky-400/60 active:scale-95',
-  primaryBtn:
-    'bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 hover:brightness-110 text-white border border-white/25 shadow-[0_8px_24px_rgba(56,189,248,0.32)] active:scale-[0.98]',
-  adventureCard:
-    'bg-gradient-to-br from-[#3730A3] via-[#4F46E5] to-[#7C3AED] text-white border border-violet-300/35 shadow-[0_14px_34px_rgba(99,102,241,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] hover:shadow-[0_16px_40px_rgba(124,58,237,0.45)] hover:-translate-y-0.5 active:scale-[0.99]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#0369A1] via-[#0284C7] to-[#06B6D4] text-white border border-cyan-300/35 shadow-[0_14px_34px_rgba(6,182,212,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] hover:shadow-[0_16px_40px_rgba(56,189,248,0.45)] hover:-translate-y-0.5 active:scale-[0.99]',
-  traySlot:
-    'bg-slate-100/80 dark:bg-[#080E1F]/85 border-sky-200/70 dark:border-white/[0.10] hover:border-sky-400/50',
-  traySlotSelected:
-    'bg-sky-50/95 dark:bg-sky-950/65 border-sky-400 ring-2 ring-sky-400/45 shadow-[0_0_20px_rgba(56,189,248,0.3)] scale-[1.05]',
-  modal:
-    'bg-white/95 dark:bg-[#0D1426]/95 md:backdrop-blur-xl border border-sky-200/80 dark:border-white/[0.14] shadow-[0_24px_64px_rgba(0,0,0,0.65)]',
-  headerBar:
-    'bg-white/90 dark:bg-[#090F20]/90 border-b border-sky-200/60 dark:border-white/[0.09] md:backdrop-blur-lg',
-  dockBar:
-    'bg-white/95 dark:bg-[#090F20]/95 border-t border-sky-200/70 dark:border-white/[0.10] md:backdrop-blur-lg',
-  displayFont: "font-['Space_Grotesk','Noto_Sans_TC',sans-serif]",
-});
-
 const TOYBOX_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-white/95 dark:bg-[#151E32]/95 border border-slate-200/90 dark:border-white/[0.11] shadow-[0_8px_28px_rgba(15,23,42,0.08),0_2px_0_rgba(148,163,184,0.25)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.09)]',
+  card: 'bg-white/95 dark:bg-[#131C31]/90 md:backdrop-blur-md border border-slate-200/90 dark:border-white/[0.12] shadow-[0_8px_28px_rgba(15,23,42,0.08),0_2px_0_rgba(148,163,184,0.25)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.09)]',
   cardHover:
-    'hover:border-sky-400/60 dark:hover:border-sky-400/45 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.16)]',
+    'hover:border-sky-400/60 dark:hover:border-sky-400/45 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.18)]',
   subSurface:
-    'bg-slate-100/85 dark:bg-[#0D1424]/90 border border-slate-200/85 dark:border-white/[0.08]',
+    'bg-slate-100/90 dark:bg-[#0D1424]/90 border border-slate-200/85 dark:border-white/[0.08]',
   boardFrame:
-    'bg-white dark:bg-[#11192C] border-2 border-slate-200 dark:border-white/[0.12] shadow-[0_18px_46px_rgba(15,23,42,0.14),0_6px_0_rgba(148,163,184,0.35)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65),0_6px_0_#070B14,inset_0_1px_0_rgba(255,255,255,0.12)]',
+    'bg-white/95 dark:bg-[#10182B]/95 border-2 border-slate-200 dark:border-white/[0.14] shadow-[0_18px_46px_rgba(15,23,42,0.14),0_6px_0_rgba(148,163,184,0.35)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.68),0_6px_0_#070B14,inset_0_1px_0_rgba(255,255,255,0.12)]',
   cellRadius: 'rounded-[7px]',
   emptyCell:
-    'bg-slate-100 dark:bg-[#0A101E] border-slate-200/90 dark:border-white/[0.06]',
+    'bg-slate-100 dark:bg-[#09101E] border-slate-200/90 dark:border-white/[0.07]',
   iconBtn:
     'bg-white dark:bg-[#1B253B] border border-slate-200 dark:border-white/[0.12] border-b-[3px] border-b-slate-300 dark:border-b-[#0A101E] text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#23304C] active:border-b active:translate-y-[2px] shadow-sm',
   primaryBtn:
@@ -340,7 +295,7 @@ const TOYBOX_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
   infiniteCard:
     'bg-gradient-to-br from-[#0891B2] via-[#06B6D4] to-[#0E7490] text-white border border-cyan-200/40 border-b-[5px] border-b-[#155E75] shadow-[0_14px_32px_rgba(6,182,212,0.34),inset_0_1px_0_rgba(255,255,255,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
   traySlot:
-    'bg-slate-100/90 dark:bg-[#0B1222]/90 border-slate-200/90 dark:border-white/[0.08] hover:bg-white dark:hover:bg-[#18233B] shadow-[inset_0_2px_4px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45)]',
+    'bg-slate-100/90 dark:bg-[#0B1222]/90 border-slate-200/90 dark:border-white/[0.09] hover:bg-white dark:hover:bg-[#18233B] shadow-[inset_0_2px_4px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45)]',
   traySlotSelected:
     'bg-sky-50 dark:bg-[#162849] border-sky-400 ring-2 ring-sky-400/50 shadow-[0_8px_22px_rgba(56,189,248,0.32)] scale-[1.06]',
   modal:
@@ -352,68 +307,132 @@ const TOYBOX_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
   displayFont: "font-['Fredoka','Plus_Jakarta_Sans','Noto_Sans_TC',sans-serif]",
 });
 
-const SAKURA_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-[#FFF9FA]/95 dark:bg-[#211520]/95 border border-rose-200/80 dark:border-rose-300/15 shadow-[0_10px_30px_rgba(225,112,145,0.10)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,228,236,0.08)]',
+const NEBULA_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
+  card: 'bg-white/90 dark:bg-[#0D1328]/90 md:backdrop-blur-lg border border-indigo-200/80 dark:border-indigo-300/20 shadow-[0_10px_32px_rgba(56,189,248,0.10)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)]',
   cardHover:
-    'hover:border-rose-400/70 dark:hover:border-rose-300/45 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(244,114,182,0.18)]',
+    'hover:border-amber-300/75 dark:hover:border-amber-300/55 hover:shadow-[0_0_24px_rgba(168,85,247,0.22)] hover:-translate-y-0.5',
   subSurface:
-    'bg-[#FDEFF3] dark:bg-[#160D16] border border-rose-200/70 dark:border-rose-200/10',
+    'bg-indigo-50/85 dark:bg-[#070B1A]/90 border border-indigo-200/60 dark:border-indigo-300/15',
   boardFrame:
-    'bg-[#FFF6F8] dark:bg-[#191019] border-2 border-rose-200/90 dark:border-rose-300/20 shadow-[0_18px_46px_rgba(190,75,115,0.14),0_5px_0_#F3D5DF] dark:shadow-[0_24px_60px_rgba(0,0,0,0.68),0_5px_0_#0D070E]',
+    'bg-white/95 dark:bg-[#090F22]/95 md:backdrop-blur-xl border-2 border-indigo-200/90 dark:border-amber-300/30 shadow-[0_18px_50px_rgba(99,102,241,0.16)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.72),0_0_38px_rgba(129,140,248,0.15),inset_0_1px_0_rgba(253,224,71,0.15)]',
   cellRadius: 'rounded-[6px]',
   emptyCell:
-    'bg-[#F8E7EE] dark:bg-[#110912] border-rose-200/70 dark:border-rose-200/10',
+    'bg-indigo-100/70 dark:bg-[#050814]/90 border-indigo-200/60 dark:border-indigo-300/10',
   iconBtn:
-    'bg-[#FFF9FA] dark:bg-[#291A27] border border-rose-200 dark:border-rose-300/20 border-b-[3px] border-b-rose-300/80 dark:border-b-[#0D070D] text-rose-950 dark:text-rose-100 hover:bg-rose-50 dark:hover:bg-[#332130] active:border-b active:translate-y-[2px]',
+    'bg-white/95 dark:bg-[#151E3C]/90 border border-indigo-200/80 dark:border-indigo-300/20 text-slate-800 dark:text-indigo-100 hover:bg-indigo-50 dark:hover:bg-[#1E2A52] active:scale-95',
   primaryBtn:
-    'bg-gradient-to-b from-[#EC6F90] to-[#D64F75] hover:brightness-105 text-white border-b-[4px] border-b-[#9B2D4E] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_22px_rgba(232,106,135,0.34)]',
+    'bg-gradient-to-r from-indigo-500 via-violet-500 to-amber-500 hover:brightness-110 text-white border border-white/25 shadow-[0_8px_24px_rgba(129,140,248,0.36)] active:scale-[0.98]',
   adventureCard:
-    'bg-gradient-to-br from-[#D94E72] via-[#E86A87] to-[#B83B5E] text-white border border-rose-200/40 border-b-[5px] border-b-[#831F3D] shadow-[0_14px_32px_rgba(217,78,114,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+    'bg-gradient-to-br from-[#312E81] via-[#5B21B6] to-[#7C3AED] text-white border border-amber-200/35 shadow-[0_14px_34px_rgba(109,40,217,0.38),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110 active:scale-[0.99]',
   infiniteCard:
-    'bg-gradient-to-br from-[#3C7C73] via-[#4C9488] to-[#2C625B] text-white border border-emerald-200/35 border-b-[5px] border-b-[#1B423D] shadow-[0_14px_32px_rgba(60,124,115,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+    'bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#0284C7] text-white border border-sky-300/35 shadow-[0_14px_34px_rgba(14,165,233,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110 active:scale-[0.99]',
   traySlot:
-    'bg-[#F9ECF0] dark:bg-[#130B13] border-rose-200/80 dark:border-rose-200/10 hover:bg-white dark:hover:bg-[#221520]',
+    'bg-indigo-50/80 dark:bg-[#060A18]/90 border-indigo-200/70 dark:border-indigo-300/15 hover:border-amber-300/60',
   traySlotSelected:
-    'bg-rose-50 dark:bg-[#321928] border-rose-400 ring-2 ring-rose-400/45 shadow-[0_8px_20px_rgba(244,114,182,0.28)] scale-[1.05]',
+    'bg-indigo-100/95 dark:bg-[#1B1D4A] border-amber-300 ring-2 ring-amber-300/50 shadow-[0_0_20px_rgba(245,196,81,0.3)] scale-[1.05]',
   modal:
-    'bg-[#FFF9FA] dark:bg-[#1A1019] border border-rose-200 dark:border-rose-300/20 shadow-[0_28px_70px_rgba(0,0,0,0.62)]',
+    'bg-white/95 dark:bg-[#0B1022]/95 md:backdrop-blur-xl border border-indigo-200/80 dark:border-amber-300/25 shadow-[0_28px_72px_rgba(0,0,0,0.72)]',
   headerBar:
-    'bg-[#FFF9FA]/95 dark:bg-[#180E17]/95 border-b border-rose-200/80 dark:border-rose-200/10 md:backdrop-blur-lg',
+    'bg-white/90 dark:bg-[#080D1F]/95 border-b border-indigo-200/60 dark:border-indigo-300/15 md:backdrop-blur-lg',
   dockBar:
-    'bg-[#FFF9FA]/95 dark:bg-[#180E17]/95 border-t border-rose-200/80 dark:border-rose-200/10 md:backdrop-blur-lg',
+    'bg-white/95 dark:bg-[#080D1F]/95 border-t border-indigo-200/70 dark:border-indigo-300/15 md:backdrop-blur-lg',
+  displayFont: "font-['Space_Grotesk','Noto_Sans_TC',sans-serif]",
+});
+
+const MECHA_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
+  card: 'bg-slate-50/95 dark:bg-[#0D131F]/90 border border-cyan-500/40 dark:border-cyan-400/25 shadow-[0_10px_28px_rgba(0,229,255,0.10)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(0,229,255,0.14)]',
+  cardHover:
+    'hover:border-cyan-400/85 hover:shadow-[0_0_24px_rgba(0,229,255,0.25)] hover:-translate-y-0.5',
+  subSurface:
+    'bg-slate-100/90 dark:bg-[#070B14]/90 border border-cyan-500/25 dark:border-cyan-400/15',
+  boardFrame:
+    'bg-slate-50/95 dark:bg-[#090E18]/95 border-2 border-cyan-500/55 dark:border-cyan-400/40 shadow-[0_18px_48px_rgba(0,229,255,0.18),0_5px_0_#0E7490] dark:shadow-[0_24px_60px_rgba(0,0,0,0.80),0_5px_0_#062C3B]',
+  cellRadius: 'rounded-[3px]',
+  emptyCell:
+    'bg-slate-200/85 dark:bg-[#060911] border-cyan-500/20 dark:border-cyan-400/15',
+  iconBtn:
+    'bg-white dark:bg-[#131C2D] border border-cyan-500/40 dark:border-cyan-400/25 border-b-[3px] border-b-cyan-700/50 dark:border-b-[#04070E] text-slate-900 dark:text-cyan-100 hover:bg-cyan-50 dark:hover:bg-[#19263D] active:border-b active:translate-y-[2px]',
+  primaryBtn:
+    'bg-gradient-to-r from-[#00B4D8] via-[#2979FF] to-[#00E5FF] hover:brightness-110 text-slate-950 font-black border-b-[4px] border-b-[#0369A1] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_24px_rgba(0,229,255,0.34)]',
+  adventureCard:
+    'bg-gradient-to-br from-[#FF2A6D] via-[#D9266B] to-[#991B48] text-white border border-pink-300/40 border-b-[5px] border-b-[#590D29] shadow-[0_14px_34px_rgba(255,42,109,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+  infiniteCard:
+    'bg-gradient-to-br from-[#0284C7] via-[#00B4D8] to-[#0E7490] text-white border border-cyan-300/45 border-b-[5px] border-b-[#083344] shadow-[0_14px_34px_rgba(0,229,255,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+  traySlot:
+    'bg-slate-100 dark:bg-[#070B14] border-cyan-500/30 dark:border-cyan-400/20 hover:border-cyan-400/65',
+  traySlotSelected:
+    'bg-cyan-50 dark:bg-[#0F243B] border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_20px_rgba(0,229,255,0.35)] scale-[1.05]',
+  modal:
+    'bg-slate-50 dark:bg-[#0B101D] border border-cyan-500/45 dark:border-cyan-400/30 shadow-[0_28px_70px_rgba(0,0,0,0.78)]',
+  headerBar:
+    'bg-white/95 dark:bg-[#080C16]/95 border-b border-cyan-500/25 md:backdrop-blur-lg',
+  dockBar:
+    'bg-white/95 dark:bg-[#080C16]/95 border-t border-cyan-500/25 md:backdrop-blur-lg',
+  displayFont: "font-['Space_Grotesk','Noto_Sans_TC',sans-serif]",
+});
+
+const KNIGHT_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
+  card: 'bg-[#F8F5EE]/95 dark:bg-[#181B24]/95 border border-amber-500/30 dark:border-amber-400/25 shadow-[0_10px_28px_rgba(30,41,59,0.10)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.08)]',
+  cardHover:
+    'hover:border-amber-400/75 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(234,179,8,0.18)]',
+  subSurface:
+    'bg-[#EFE9DC] dark:bg-[#11131A]/90 border border-slate-300/80 dark:border-slate-700/80',
+  boardFrame:
+    'bg-[#FBF9F4]/95 dark:bg-[#151822]/95 border-2 border-amber-500/50 dark:border-amber-400/40 shadow-[0_20px_48px_rgba(15,23,42,0.18),0_6px_0_#94A3B8] dark:shadow-[0_24px_60px_rgba(0,0,0,0.78),0_6px_0_#0A0C12]',
+  cellRadius: 'rounded-[5px]',
+  emptyCell:
+    'bg-[#E6DFD1] dark:bg-[#0E1017] border-slate-300/90 dark:border-slate-700/60',
+  iconBtn:
+    'bg-[#FBF9F4] dark:bg-[#222634] border border-amber-500/35 dark:border-slate-600 border-b-[3px] border-b-slate-400 dark:border-b-[#080A0F] text-slate-900 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-[#2B3042] active:border-b active:translate-y-[2px]',
+  primaryBtn:
+    'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:brightness-110 text-white border border-amber-300/40 border-b-[4px] border-b-[#1E3A8A] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_22px_rgba(37,99,235,0.34)]',
+  adventureCard:
+    'bg-gradient-to-br from-[#1E3A8A] via-[#2563EB] to-[#172554] text-amber-50 border border-amber-300/40 border-b-[5px] border-b-[#0F172A] shadow-[0_14px_34px_rgba(30,58,138,0.38)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+  infiniteCard:
+    'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#7F1D1D] text-amber-50 border border-amber-300/35 border-b-[5px] border-b-[#450A0A] shadow-[0_14px_34px_rgba(185,28,28,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+  traySlot:
+    'bg-[#EBE4D6] dark:bg-[#10131C] border-slate-300 dark:border-slate-700 hover:border-amber-400/60',
+  traySlotSelected:
+    'bg-amber-50 dark:bg-[#232A3E] border-amber-400 ring-2 ring-amber-400/55 shadow-[0_8px_22px_rgba(234,179,8,0.28)] scale-[1.05]',
+  modal:
+    'bg-[#FAF7F0] dark:bg-[#161923] border border-amber-500/40 dark:border-amber-400/25 shadow-[0_28px_70px_rgba(0,0,0,0.75)]',
+  headerBar:
+    'bg-[#FAF7F0]/95 dark:bg-[#141720]/95 border-b border-amber-500/20 md:backdrop-blur-lg',
+  dockBar:
+    'bg-[#FAF7F0]/95 dark:bg-[#141720]/95 border-t border-amber-500/20 md:backdrop-blur-lg',
   displayFont: "font-['Outfit','Noto_Sans_TC',sans-serif]",
 });
 
-const CYBER_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-slate-50/95 dark:bg-[#0B1020]/95 border border-cyan-400/40 dark:border-cyan-400/25 shadow-[0_10px_28px_rgba(0,229,255,0.10)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(0,229,255,0.12)]',
+const CINNACLOUD_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
+  card: 'bg-white/90 dark:bg-[#1B2B4A]/90 md:backdrop-blur-md border border-sky-200/90 dark:border-sky-300/25 shadow-[0_10px_30px_rgba(110,198,255,0.18)] dark:shadow-[0_14px_36px_rgba(15,28,58,0.52),inset_0_1px_0_rgba(255,255,255,0.14)]',
   cardHover:
-    'hover:border-cyan-400/80 hover:shadow-[0_0_24px_rgba(0,229,255,0.25)] hover:-translate-y-0.5',
+    'hover:border-pink-300/80 dark:hover:border-sky-300/55 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(110,198,255,0.28)]',
   subSurface:
-    'bg-slate-100/90 dark:bg-[#060913] border border-cyan-500/25 dark:border-cyan-400/15',
+    'bg-[#EFF8FF] dark:bg-[#14223D] border border-sky-200/80 dark:border-sky-300/20',
   boardFrame:
-    'bg-slate-50 dark:bg-[#070B16] border-2 border-cyan-400/50 dark:border-cyan-400/35 shadow-[0_18px_48px_rgba(0,229,255,0.18),0_5px_0_#0E7490] dark:shadow-[0_24px_60px_rgba(0,0,0,0.78),0_5px_0_#083344]',
-  cellRadius: 'rounded-[4px]',
+    'bg-[#FFFDF9]/95 dark:bg-[#162542]/95 border-2 border-sky-200 dark:border-sky-300/35 shadow-[0_18px_46px_rgba(110,198,255,0.24),0_6px_0_#BAE6FD] dark:shadow-[0_24px_60px_rgba(10,18,38,0.62),0_6px_0_#0E1A30]',
+  cellRadius: 'rounded-[8px]',
   emptyCell:
-    'bg-slate-200/80 dark:bg-[#050811] border-cyan-500/20 dark:border-cyan-400/10',
+    'bg-[#E6F4FF] dark:bg-[#0F1B33] border-sky-200/90 dark:border-sky-300/15',
   iconBtn:
-    'bg-white dark:bg-[#10182E] border border-cyan-400/40 dark:border-cyan-400/25 border-b-[3px] border-b-cyan-600/50 dark:border-b-[#040812] text-slate-900 dark:text-cyan-100 hover:bg-cyan-50 dark:hover:bg-[#152242] active:border-b active:translate-y-[2px]',
+    'bg-white dark:bg-[#223559] border border-sky-200 dark:border-sky-300/25 border-b-[3px] border-b-sky-300/80 dark:border-b-[#0E1A30] text-sky-900 dark:text-sky-100 hover:bg-sky-50 dark:hover:bg-[#2B436E] active:border-b active:translate-y-[2px]',
   primaryBtn:
-    'bg-gradient-to-r from-[#00B4D8] via-[#2979FF] to-[#B829FF] hover:brightness-110 text-white border-b-[4px] border-b-[#1D3557] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_24px_rgba(0,229,255,0.34)]',
+    'bg-gradient-to-b from-[#60B8FF] to-[#3B9EFF] hover:brightness-105 text-white border-b-[4px] border-b-[#1D6FD6] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_22px_rgba(96,184,255,0.38)]',
   adventureCard:
-    'bg-gradient-to-br from-[#FF2A6D] via-[#D9268E] to-[#7B2CBF] text-white border border-pink-300/40 border-b-[5px] border-b-[#590D36] shadow-[0_14px_34px_rgba(255,42,109,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+    'bg-gradient-to-br from-[#5CB8FF] via-[#7CC8FF] to-[#3898EC] text-white border border-white/45 border-b-[5px] border-b-[#1E6BB8] shadow-[0_14px_32px_rgba(92,184,255,0.36)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
   infiniteCard:
-    'bg-gradient-to-br from-[#0083B0] via-[#00B4DB] to-[#005F99] text-white border border-cyan-300/40 border-b-[5px] border-b-[#003B5C] shadow-[0_14px_34px_rgba(0,229,255,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
+    'bg-gradient-to-br from-[#FF8FAB] via-[#FFA4BD] to-[#EC6F94] text-white border border-white/45 border-b-[5px] border-b-[#B83B63] shadow-[0_14px_32px_rgba(255,143,171,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
   traySlot:
-    'bg-slate-100 dark:bg-[#060913] border-cyan-400/25 dark:border-cyan-400/15 hover:border-cyan-400/60',
+    'bg-[#F2F9FF] dark:bg-[#13203A] border-sky-200/85 dark:border-sky-300/20 hover:bg-white dark:hover:bg-[#1D3052]',
   traySlotSelected:
-    'bg-cyan-50 dark:bg-[#0F213B] border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_20px_rgba(0,229,255,0.35)] scale-[1.05]',
+    'bg-pink-50 dark:bg-[#273B63] border-pink-400 ring-2 ring-sky-300/75 shadow-[0_8px_20px_rgba(110,198,255,0.35)] scale-[1.06]',
   modal:
-    'bg-slate-50 dark:bg-[#0A0F1F] border border-cyan-400/40 dark:border-cyan-400/25 shadow-[0_28px_70px_rgba(0,0,0,0.75)]',
+    'bg-[#FFFDFB] dark:bg-[#182745] border border-sky-200 dark:border-sky-300/30 shadow-[0_28px_70px_rgba(15,35,75,0.45)]',
   headerBar:
-    'bg-white/95 dark:bg-[#070B16]/95 border-b border-cyan-400/25 md:backdrop-blur-lg',
+    'bg-[#FFFDFB]/95 dark:bg-[#162440]/95 border-b border-sky-200/80 dark:border-sky-300/20 md:backdrop-blur-lg',
   dockBar:
-    'bg-white/95 dark:bg-[#070B16]/95 border-t border-cyan-400/25 md:backdrop-blur-lg',
-  displayFont: "font-['Space_Grotesk','Noto_Sans_TC',sans-serif]",
+    'bg-[#FFFDFB]/95 dark:bg-[#162440]/95 border-t border-sky-200/80 dark:border-sky-300/20 md:backdrop-blur-lg',
+  displayFont: "font-['Fredoka','Plus_Jakarta_Sans','Noto_Sans_TC',sans-serif]",
 });
 
 const IMPERIAL_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
@@ -421,9 +440,9 @@ const IMPERIAL_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
   cardHover:
     'hover:border-amber-400/75 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(234,179,8,0.22)]',
   subSurface:
-    'bg-[#F3ECE0] dark:bg-[#0F0C08] border border-amber-500/25 dark:border-amber-400/15',
+    'bg-[#F3ECE0] dark:bg-[#0F0C08]/90 border border-amber-500/25 dark:border-amber-400/15',
   boardFrame:
-    'bg-[#FAF5EB] dark:bg-[#14100B] border-2 border-amber-500/55 dark:border-amber-400/40 shadow-[0_20px_48px_rgba(120,80,10,0.18),0_6px_0_#C29B47] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75),0_6px_0_#452F0C]',
+    'bg-[#FAF5EB]/95 dark:bg-[#14100B]/95 border-2 border-amber-500/55 dark:border-amber-400/40 shadow-[0_20px_48px_rgba(120,80,10,0.18),0_6px_0_#C29B47] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75),0_6px_0_#452F0C]',
   cellRadius: 'rounded-[6px]',
   emptyCell:
     'bg-[#ECE3D3] dark:bg-[#0C0906] border-amber-500/25 dark:border-amber-400/15',
@@ -448,46 +467,14 @@ const IMPERIAL_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
   displayFont: "font-['Outfit','Noto_Sans_TC',sans-serif]",
 });
 
-const PIXEL_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-[#F8FAFC] dark:bg-[#1A2036] border-2 border-slate-400 dark:border-slate-500 shadow-[0_4px_0_rgba(15,23,42,0.22)] dark:shadow-[0_4px_0_#070A12]',
-  cardHover: 'hover:border-yellow-400 hover:-translate-y-0.5',
-  subSurface:
-    'bg-[#E2E8F0] dark:bg-[#111526] border-2 border-slate-300 dark:border-slate-600',
-  boardFrame:
-    'bg-[#F1F5F9] dark:bg-[#151A2E] border-[3px] border-slate-500 dark:border-slate-400 shadow-[0_6px_0_#475569] dark:shadow-[0_6px_0_#060810]',
-  cellRadius: 'rounded-[2px]',
-  emptyCell:
-    'bg-[#CBD5E1] dark:bg-[#0D101D] border-slate-400/70 dark:border-slate-700',
-  iconBtn:
-    'bg-white dark:bg-[#232B45] border-2 border-slate-400 dark:border-slate-500 border-b-[4px] border-b-slate-600 dark:border-b-[#070910] text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#2C3656] active:border-b-2 active:translate-y-[2px]',
-  primaryBtn:
-    'bg-[#2568EF] hover:bg-[#3B7BF6] text-white border-2 border-[#1746A8] border-b-[4px] border-b-[#0F2F73] active:border-b-2 active:translate-y-[2px]',
-  adventureCard:
-    'bg-[#E62E2D] hover:brightness-105 text-white border-2 border-[#B91C1C] border-b-[5px] border-b-[#7F1D1D] active:border-b-2 active:translate-y-[3px]',
-  infiniteCard:
-    'bg-[#28C744] hover:brightness-105 text-slate-950 font-black border-2 border-[#16A34A] border-b-[5px] border-b-[#14532D] active:border-b-2 active:translate-y-[3px]',
-  traySlot:
-    'bg-[#E2E8F0] dark:bg-[#0F1322] border-2 border-slate-300 dark:border-slate-600 hover:bg-white dark:hover:bg-[#1B223A]',
-  traySlotSelected:
-    'bg-yellow-50 dark:bg-[#2B2510] border-2 border-yellow-400 ring-2 ring-yellow-400/60 scale-[1.04]',
-  modal:
-    'bg-[#F8FAFC] dark:bg-[#171C30] border-2 border-slate-500 dark:border-slate-400 shadow-[0_8px_0_rgba(0,0,0,0.45)]',
-  headerBar:
-    'bg-[#F8FAFC] dark:bg-[#151A2E] border-b-2 border-slate-300 dark:border-slate-600',
-  dockBar:
-    'bg-[#F8FAFC] dark:bg-[#151A2E] border-t-2 border-slate-300 dark:border-slate-600',
-  displayFont: "font-['JetBrains_Mono','Noto_Sans_TC',monospace]",
-});
-
 /**
  * Returns pre-allocated frozen theme-tailored Tailwind class recipes (zero per-render allocation).
  */
 export function getThemeClasses(styleTheme: StyleThemeId): ThemeClassRecipe {
-  if (styleTheme === 'matte') return MATTE_THEME_CLASSES;
-  if (styleTheme === 'prism') return PRISM_THEME_CLASSES;
-  if (styleTheme === 'sakura') return SAKURA_THEME_CLASSES;
-  if (styleTheme === 'cyber') return CYBER_THEME_CLASSES;
+  if (styleTheme === 'nebula') return NEBULA_THEME_CLASSES;
+  if (styleTheme === 'mecha') return MECHA_THEME_CLASSES;
+  if (styleTheme === 'knight') return KNIGHT_THEME_CLASSES;
+  if (styleTheme === 'cinnacloud') return CINNACLOUD_THEME_CLASSES;
   if (styleTheme === 'imperial') return IMPERIAL_THEME_CLASSES;
-  if (styleTheme === 'pixel') return PIXEL_THEME_CLASSES;
   return TOYBOX_THEME_CLASSES;
 }
