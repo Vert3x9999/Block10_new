@@ -190,6 +190,29 @@ export const playPerfectClearSound = () => {
   playTone(1318.51, 'sine', 0.42, 0.28, 0.14);
 };
 
+export const playWheelTickSound = (stepIndex = 0) => {
+  const freq = 820 + (stepIndex % 6) * 45;
+  playTone(freq, 'triangle', 0.018, 0, 0.04);
+};
+
+export const playPetChimeSound = (petId?: string) => {
+  const pitchShift = petId
+    ? ((petId.charCodeAt(0) + (petId.charCodeAt(petId.length - 1) || 0)) % 5) * 32
+    : 0;
+  playTone(659.25 + pitchShift, 'sine', 0.09, 0, 0.08);
+  playTone(880 + pitchShift, 'sine', 0.12, 0.05, 0.09);
+  playTone(1046.5 + pitchShift, 'triangle', 0.15, 0.1, 0.08);
+};
+
+export const playGrandPrizeFanfare = () => {
+  playTone(523.25, 'triangle', 0.15, 0, 0.12);
+  playTone(659.25, 'triangle', 0.15, 0.07, 0.12);
+  playTone(783.99, 'triangle', 0.18, 0.14, 0.12);
+  playTone(1046.5, 'triangle', 0.25, 0.22, 0.14);
+  playTone(1318.51, 'sine', 0.36, 0.3, 0.14);
+  playTone(1567.98, 'sine', 0.48, 0.38, 0.13);
+};
+
 export const playBombSound = () => {
   const effectiveVol = getEffectiveGain(0.18);
   if (effectiveVol <= 0.0005) return;

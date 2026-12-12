@@ -9,12 +9,29 @@ import {
   OnlineMilestoneConfig,
 } from './types';
 
+import { SanrioCharacterId } from './types';
+
 export const BOARD_SIZE = 10;
 export const MAX_ONLINE_REWARD_SECONDS = 120 * 60; // 120 minutes cap
 export const MERIT_PER_COIN = 10; // Every 10 merit = 1 coin
-export const LATEST_CHANGELOG_VERSION = 'v4.0.0';
+export const LATEST_CHANGELOG_VERSION = 'v0.5.0-alpha';
 export const CHANGELOG_SKIP_KEY = `blockfit-changelog-skip-${LATEST_CHANGELOG_VERSION}`;
 export const CHANGELOG_SESSION_KEY = `blockfit-changelog-seen-${LATEST_CHANGELOG_VERSION}`;
+
+// Sanrio Boutique Escalating Roulette & Daily Star Ticket Settings
+export const SANRIO_CHARACTER_IDS: readonly SanrioCharacterId[] = [
+  'cinnamoroll',
+  'mymelody',
+  'kuromi',
+  'pompompurin',
+  'pochacco',
+  'hangyodon',
+  'hellokitty',
+  'badtzmaru',
+] as const;
+export const GACHA_ESCALATING_COSTS = [1, 2, 3, 4, 5, 6] as const;
+export const GACHA_COIN_TICKET_PRICE = 800;
+export const STARTER_GACHA_TICKETS = 3;
 
 // Daily Seeded Global Challenge Settings
 export const DAILY_CHALLENGE_MAX_MOVES = 25;

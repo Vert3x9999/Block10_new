@@ -128,7 +128,7 @@ service cloud.firestore {
         && (!('movesPlayed' in data) || (data.movesPlayed is int && data.movesPlayed >= 0 && data.movesPlayed <= 100000))
         && (!('blocksPlaced' in data) || (data.blocksPlaced is int && data.blocksPlaced >= 0 && data.blocksPlaced <= 500000))
         && (!('durationSec' in data) || (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400))
-        && (!('styleTheme' in data) || (data.styleTheme is string && (data.styleTheme == 'toybox' || data.styleTheme == 'nebula' || data.styleTheme == 'mecha' || data.styleTheme == 'knight' || data.styleTheme == 'cinnacloud' || data.styleTheme == 'imperial' || data.styleTheme == 'matte' || data.styleTheme == 'prism' || data.styleTheme == 'sakura' || data.styleTheme == 'cyber' || data.styleTheme == 'pixel')))
+        && (!('styleTheme' in data) || (data.styleTheme is string && (data.styleTheme == 'toybox' || data.styleTheme == 'nordic' || data.styleTheme == 'matcha' || data.styleTheme == 'sunset' || data.styleTheme == 'nebula' || data.styleTheme == 'cinnamoroll' || data.styleTheme == 'mymelody' || data.styleTheme == 'kuromi' || data.styleTheme == 'pompompurin' || data.styleTheme == 'pochacco' || data.styleTheme == 'hangyodon' || data.styleTheme == 'hellokitty' || data.styleTheme == 'badtzmaru' || data.styleTheme == 'cinnacloud' || data.styleTheme == 'mecha' || data.styleTheme == 'knight' || data.styleTheme == 'imperial' || data.styleTheme == 'matte' || data.styleTheme == 'prism' || data.styleTheme == 'sakura' || data.styleTheme == 'cyber' || data.styleTheme == 'pixel')))
         && data.createdAt is timestamp;
     }
 

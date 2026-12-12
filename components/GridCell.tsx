@@ -1,7 +1,7 @@
 import React from 'react';
 import { SpecialCellType, StyleThemeId } from '../types';
 import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
-import { getThemeClasses, mapThemeBlockColor, shadeHex } from '../utils/themes';
+import { getThemeClasses, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
 
 interface GridCellProps {
   row?: number;
@@ -17,6 +17,7 @@ interface GridCellProps {
   willClear?: boolean;
   is25D?: boolean;
   styleTheme?: StyleThemeId;
+  boardTheme?: StyleThemeId;
   onCellClick?: (r: number, c: number) => void;
   onCellMouseEnter?: (r: number, c: number) => void;
   onClick?: () => void;
@@ -43,52 +44,73 @@ const getBlockMaterial = (
   baseHex: string,
   is25D = false
 ): React.CSSProperties => {
-  const key = `${styleTheme}|${baseHex}|${is25D ? 1 : 0}`;
+  const norm = normalizeStyleTheme(styleTheme);
+  const key = `${norm}|${baseHex}|${is25D ? 1 : 0}`;
   const cached = blockMaterialCache.get(key);
   if (cached) return cached;
 
   const depthShadow = is25D
-    ? ', inset 0 -4.5px 0 rgba(0,0,0,0.30), 0 2px 0 rgba(0,0,0,0.28)'
+    ? ', inset 0 -4.5px 0 rgba(0,0,0,0.28), 0 2px 0 rgba(0,0,0,0.24)'
     : '';
 
   let style: React.CSSProperties;
-  if (styleTheme === 'nebula') {
-    // Astral Nebula — faceted refractive cosmic crystal + subtle top-left starlight shimmer
+
+  if (norm === 'nebula' || norm === 'kuromi') {
+    // Luminous faceted jewel crystal with cosmic shimmer
+    const glint = norm === 'kuromi' ? 'rgba(244,114,182,0.22)' : 'rgba(253,224,71,0.16)';
     style = Object.freeze({
-      background: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, rgba(253,224,71,0.14) 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)}eb 0%, ${baseHex}db 52%, ${shadeHex(baseHex, -0.20)}ee 100%)`,
-      boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.44), inset 0 2px 5px rgba(255,255,255,0.26)${depthShadow}`,
+      background: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, ${glint} 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
+      boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 2px 4px rgba(255,255,255,0.26)${depthShadow}`,
     });
-  } else if (styleTheme === 'mecha') {
-    // Aegis Mecha — CNC-machined chamfered titanium armor plate with plasma neon edge bevel
+  } else if (norm === 'badtzmaru') {
+    // Sleek dark obsidian bevel with neon top catchlight
     style = Object.freeze({
-      background: `linear-gradient(135deg, rgba(255,255,255,0.24) 0%, transparent 42%), linear-gradient(160deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 54%, ${shadeHex(baseHex, -0.28)} 100%)`,
-      boxShadow: `inset 0 0 0 1.5px ${shadeHex(baseHex, 0.34)}, inset 0 1.5px 0 rgba(255,255,255,0.45), inset 0 -3px 0 rgba(0,0,0,0.52)${depthShadow}`,
+      background: `linear-gradient(145deg, ${shadeHex(baseHex, 0.20)} 0%, ${baseHex} 56%, ${shadeHex(baseHex, -0.28)} 100%)`,
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 0 0 1.2px rgba(250,204,21,0.34), inset 0 -3px 0 rgba(0,0,0,0.45)${depthShadow}`,
     });
-  } else if (styleTheme === 'knight') {
-    // Royal Knight — chiseled castle heraldic enamel plate with hammered metallic bevel
+  } else if (norm === 'cinnamoroll' || norm === 'mymelody' || norm === 'pompompurin' || norm === 'hangyodon' || norm === 'hellokitty') {
+    // Sculpted ceramic / marshmallow porcelain glaze (matching Sanrio vinyl aesthetic)
+    const rimShade =
+      norm === 'pompompurin'
+        ? 'rgba(120,53,15,0.20)'
+        : norm === 'mymelody' || norm === 'hellokitty'
+        ? 'rgba(190,24,93,0.16)'
+        : norm === 'hangyodon'
+        ? 'rgba(15,118,110,0.18)'
+        : 'rgba(30,64,120,0.16)';
+    const softDepth = is25D ? `, inset 0 -4px 0 ${rimShade}, 0 2px 0 rgba(15,23,42,0.12)` : '';
     style = Object.freeze({
-      background: `linear-gradient(160deg, ${shadeHex(baseHex, 0.14)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.22)} 100%)`,
-      boxShadow: `inset 0 1.5px 0 rgba(253,224,71,0.42), inset 0 0 0 1px rgba(255,255,255,0.22), inset 0 -3px 0 rgba(0,0,0,0.42)${depthShadow}`,
+      background: `radial-gradient(66% 24% at 38% 17%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.22) 66%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.10)} 100%)`,
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.82), inset 0 -2.5px 0 ${rimShade}${softDepth}`,
     });
-  } else if (styleTheme === 'cinnacloud') {
-    // Cinnamon Cloud — puffy whipped-cream porcelain glaze with pearlescent crescent gleam
-    const cloudDepth = is25D
-      ? ', inset 0 -3.5px 0 rgba(30,64,120,0.16), 0 2px 0 rgba(56,115,175,0.18)'
-      : '';
+  } else if (norm === 'pochacco') {
+    // High-contrast crisp athletic sneaker tile with clean court bevel
     style = Object.freeze({
-      background: `radial-gradient(64% 26% at 38% 18%, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.22) 66%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 62%, ${shadeHex(baseHex, -0.09)} 100%)`,
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.75), inset 0 -2.5px 0 rgba(45,80,140,0.14)${cloudDepth}`,
+      background: `linear-gradient(160deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.18)} 100%)`,
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.6), inset 0 0 0 1px rgba(15,23,42,0.22), inset 0 -3px 0 rgba(15,23,42,0.28)${depthShadow}`,
     });
-  } else if (styleTheme === 'imperial') {
-    // Imperial Palace — polished Hetian jade & cinnabar lacquer with 24K brushed gold lip
+  } else if (norm === 'nordic') {
+    // Matte architectural pigment stone with subtle top rim highlight
     style = Object.freeze({
-      background: `linear-gradient(160deg, ${shadeHex(baseHex, 0.12)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.22)} 100%)`,
-      boxShadow: `inset 0 1.5px 0 rgba(253,224,71,0.58), inset 0 -3.5px 0 rgba(0,0,0,0.45)${depthShadow}`,
+      background: `linear-gradient(170deg, ${shadeHex(baseHex, 0.12)} 0%, ${baseHex} 64%, ${shadeHex(baseHex, -0.14)} 100%)`,
+      boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2.5px 0 rgba(15,23,42,0.2)${depthShadow}`,
+    });
+  } else if (norm === 'matcha') {
+    // Warm ceramic wagashi glaze with delicate speckled highlight
+    style = Object.freeze({
+      background: `radial-gradient(58% 22% at 36% 18%, rgba(255,255,255,0.48) 0%, transparent 70%), linear-gradient(165deg, ${shadeHex(baseHex, 0.14)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.16)} 100%)`,
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 -2.5px 0 rgba(20,40,24,0.24)${depthShadow}`,
+    });
+  } else if (norm === 'sunset') {
+    // Translucent sea-glass amber candy brick
+    style = Object.freeze({
+      background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, transparent 48%), linear-gradient(160deg, ${shadeHex(baseHex, 0.18)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.16)} 100%)`,
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.65), inset 0 -3px 0 rgba(124,45,18,0.24)${depthShadow}`,
     });
   } else {
-    // Toybox Studio — molded glossy ABS interlocking brick with embossed stud ring baked into radial CSS
+    // Toybox Studio — molded glossy ABS interlocking brick with stud ring
     style = Object.freeze({
-      background: `radial-gradient(40% 40% at 50% 48%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 55%, rgba(0,0,0,0.12) 70%, transparent 74%), radial-gradient(62% 22% at 38% 15%, rgba(255,255,255,0.44) 0%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.14)} 100%)`,
+      background: `radial-gradient(40% 40% at 50% 48%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 55%, rgba(0,0,0,0.12) 70%, transparent 74%), radial-gradient(62% 22% at 38% 15%, rgba(255,255,255,0.46) 0%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.14)} 100%)`,
       boxShadow: `inset 0 2px 0 rgba(255,255,255,0.48), inset 0 -3px 0 rgba(0,0,0,0.28)${depthShadow}`,
     });
   }
@@ -97,19 +119,18 @@ const getBlockMaterial = (
   return style;
 };
 
+/**
+ * Clean translucent landing slot projection (eliminates double-image drag ghost smudge!).
+ */
 const getGhostStyle = (styleTheme: StyleThemeId, baseHex: string): React.CSSProperties => {
-  const key = `${styleTheme}|${baseHex}`;
+  const norm = normalizeStyleTheme(styleTheme);
+  const key = `${norm}|${baseHex}`;
   const cached = ghostStyleCache.get(key);
   if (cached) return cached;
-  const ringColor =
-    styleTheme === 'cinnacloud'
-      ? 'rgba(29,78,216,0.65)'
-      : styleTheme === 'imperial' || styleTheme === 'knight'
-      ? 'rgba(253,224,71,0.82)'
-      : 'rgba(255,255,255,0.82)';
   const style = Object.freeze({
-    backgroundColor: `${baseHex}a8`,
-    boxShadow: `inset 0 0 0 2px ${ringColor}`,
+    backgroundColor: `${baseHex}30`,
+    borderColor: baseHex,
+    boxShadow: `inset 0 0 0 1.5px ${baseHex}cc`,
   });
   ghostStyleCache.set(key, style);
   return style;
@@ -128,26 +149,31 @@ const getHintStyle = (styleTheme: StyleThemeId, baseHex: string): React.CSSPrope
 };
 
 const getStoneStyle = (styleTheme: StyleThemeId): React.CSSProperties => {
-  const cached = stoneStyleCache.get(styleTheme);
+  const norm = normalizeStyleTheme(styleTheme);
+  const cached = stoneStyleCache.get(norm);
   if (cached) return cached;
   const stoneBase =
-    styleTheme === 'nebula'
+    norm === 'nebula'
       ? '#313a58'
-      : styleTheme === 'mecha'
-      ? '#334155'
-      : styleTheme === 'knight'
-      ? '#4e596e'
-      : styleTheme === 'cinnacloud'
-      ? '#8d99ae'
-      : styleTheme === 'imperial'
-      ? '#33302c'
+      : norm === 'kuromi'
+      ? '#3b2e52'
+      : norm === 'badtzmaru'
+      ? '#272a36'
+      : norm === 'cinnamoroll'
+      ? '#7c96b3'
+      : norm === 'mymelody' || norm === 'hellokitty'
+      ? '#9f8594'
+      : norm === 'pompompurin'
+      ? '#785a3c'
+      : norm === 'matcha'
+      ? '#556b52'
       : '#475569';
   const style = Object.freeze({
     background: `linear-gradient(155deg, ${shadeHex(stoneBase, 0.14)} 0%, ${stoneBase} 60%, ${shadeHex(stoneBase, -0.22)} 100%)`,
     boxShadow:
-      'inset 0 2px 0 rgba(255,255,255,0.24), inset 0 -3px 0 rgba(0,0,0,0.45), inset 0 0 0 1.5px rgba(148,163,184,0.35)',
+      'inset 0 2px 0 rgba(255,255,255,0.24), inset 0 -3px 0 rgba(0,0,0,0.42), inset 0 0 0 1.5px rgba(148,163,184,0.35)',
   });
-  stoneStyleCache.set(styleTheme, style);
+  stoneStyleCache.set(norm, style);
   return style;
 };
 
@@ -169,18 +195,22 @@ const GridCell: React.FC<GridCellProps> = ({
   willClear,
   is25D = false,
   styleTheme = 'toybox',
+  boardTheme,
   onCellClick,
   onCellMouseEnter,
   onClick,
   onMouseEnter,
 }) => {
-  const themeCls = getThemeClasses(styleTheme);
-  const mappedColor = mapThemeBlockColor(color, styleTheme);
+  const activeBlockTheme = normalizeStyleTheme(styleTheme);
+  const activeBoardTheme = normalizeStyleTheme(boardTheme ?? styleTheme);
+  const blockThemeCls = getThemeClasses(activeBlockTheme);
+  const boardThemeCls = getThemeClasses(activeBoardTheme);
+  const mappedColor = mapThemeBlockColor(color, activeBlockTheme);
 
   let opacity = 'opacity-100';
   let animation = isClearing ? 'animate-clear z-10' : isPlacement ? 'animate-place' : '';
   let cellStyle: React.CSSProperties = EMPTY_STYLE;
-  let tailwindBgClass = themeCls.emptyCell;
+  let tailwindBgClass = boardThemeCls.emptyCell;
 
   // Empty special modifier wells (Prism 2x / Hourglass +2)
   if (!mappedColor && !isGhost && !isHint) {
@@ -194,25 +224,27 @@ const GridCell: React.FC<GridCellProps> = ({
   }
 
   const isFilledBlock = Boolean(mappedColor) && !isGhost && !isHint && special !== 'stone';
-  const isPresetGold = isFilledBlock && styleTheme === 'toybox' && color?.toLowerCase() === '#eab308' && !special;
-  const raised25DClass = is25D && (isFilledBlock || special === 'stone') && !isClearing ? 'cell-25d-raised' : '';
+  const isPresetGold =
+    isFilledBlock && activeBlockTheme === 'toybox' && color?.toLowerCase() === '#eab308' && !special;
+  const raised25DClass =
+    is25D && (isFilledBlock || special === 'stone') && !isClearing ? 'cell-25d-raised' : '';
 
   if (isGhost) {
     if (isValid && mappedColor) {
-      cellStyle = getGhostStyle(styleTheme, mappedColor);
-      opacity = 'opacity-90';
-      tailwindBgClass = 'border-transparent z-10';
+      cellStyle = getGhostStyle(activeBlockTheme, mappedColor);
+      opacity = 'opacity-100';
+      tailwindBgClass = 'border z-10';
     } else {
-      tailwindBgClass = 'bg-rose-500/75 border-rose-400 ring-1 ring-rose-300/80';
-      opacity = 'opacity-95';
+      tailwindBgClass = 'bg-rose-500/20 border-2 border-dashed border-rose-500';
+      opacity = 'opacity-100';
     }
   } else if (isHint && mappedColor) {
-    cellStyle = getHintStyle(styleTheme, mappedColor);
+    cellStyle = getHintStyle(activeBlockTheme, mappedColor);
     if (!isClearing) animation = 'animate-pulse';
     opacity = 'opacity-85';
     tailwindBgClass = 'ring-2 ring-amber-400 border-amber-200/80';
   } else if (special === 'stone') {
-    cellStyle = getStoneStyle(styleTheme);
+    cellStyle = getStoneStyle(activeBoardTheme);
     tailwindBgClass = 'border-slate-500/80 dark:border-slate-400/35';
   } else if (special === 'void' && mappedColor) {
     cellStyle = VOID_STYLE;
@@ -221,15 +253,19 @@ const GridCell: React.FC<GridCellProps> = ({
     cellStyle = BOMB_STYLE;
     tailwindBgClass = 'border-amber-300/70';
   } else if (mappedColor) {
-    cellStyle = getBlockMaterial(styleTheme, mappedColor, is25D);
+    cellStyle = getBlockMaterial(activeBlockTheme, mappedColor, is25D);
     tailwindBgClass =
-      styleTheme === 'nebula' || styleTheme === 'mecha'
+      activeBlockTheme === 'nebula' || activeBlockTheme === 'kuromi'
         ? 'border-white/30'
-        : styleTheme === 'imperial' || styleTheme === 'knight'
-        ? 'border-amber-300/40'
-        : styleTheme === 'cinnacloud'
-        ? 'border-white/55'
-        : 'border-black/10 dark:border-white/15';
+        : activeBlockTheme === 'badtzmaru'
+        ? 'border-yellow-300/40'
+        : activeBlockTheme === 'cinnamoroll' ||
+          activeBlockTheme === 'mymelody' ||
+          activeBlockTheme === 'hellokitty' ||
+          activeBlockTheme === 'hangyodon' ||
+          activeBlockTheme === 'pompompurin'
+        ? 'border-white/65'
+        : 'border-black/15 dark:border-white/15';
   }
 
   const frostGlow =
@@ -264,13 +300,15 @@ const GridCell: React.FC<GridCellProps> = ({
     }
   };
 
+  const radiusClass = isFilledBlock ? blockThemeCls.cellRadius : boardThemeCls.cellRadius;
+
   return (
     <div
       onClick={handleClick}
       onMouseEnter={handleMouseEnter}
       style={cellStyle}
       className={`
-        grid-cell-opt w-full h-full ${themeCls.cellRadius} border select-none cursor-pointer relative overflow-hidden
+        grid-cell-opt w-full h-full ${radiusClass} border select-none cursor-pointer relative overflow-hidden
         flex items-center justify-center transition-opacity duration-75
         ${tailwindBgClass}
         ${frostGlow}

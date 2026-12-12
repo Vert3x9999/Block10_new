@@ -16,100 +16,14 @@
 }
 
 /* =========================================================
-   UNIFIED 6-THEME BLENDER / OCTANE 3D SCENIC BACKDROPS
+   UNIFIED 13-THEME LIVE ANIMATED CANVAS SHELL
    ========================================================= */
 
 .app-canvas {
   position: relative;
   min-height: 100dvh;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  transition: background-color 0.35s ease, color 0.35s ease;
-}
-
-/* 1. TOYBOX STUDIO (Default) */
-html[data-style-theme='toybox'].dark .app-canvas {
-  background-color: #0b1222;
-  background-image:
-    linear-gradient(180deg, rgba(10, 17, 34, 0.72) 0%, rgba(10, 16, 32, 0.56) 52%, rgba(9, 14, 28, 0.80) 100%),
-    url('/themes/toybox-bg.webp');
-}
-html[data-style-theme='toybox']:not(.dark) .app-canvas {
-  background-color: #eef4fc;
-  background-image:
-    linear-gradient(180deg, rgba(238, 244, 252, 0.82) 0%, rgba(235, 242, 252, 0.72) 50%, rgba(226, 236, 250, 0.84) 100%),
-    url('/themes/toybox-bg.webp');
-}
-
-/* 2. ASTRAL NEBULA */
-html[data-style-theme='nebula'].dark .app-canvas {
-  background-color: #060a19;
-  background-image:
-    radial-gradient(ellipse 70% 55% at 50% 48%, rgba(6, 10, 26, 0.48), rgba(4, 7, 18, 0.78)),
-    url('/themes/nebula-bg.webp');
-}
-html[data-style-theme='nebula']:not(.dark) .app-canvas {
-  background-color: #edf2ff;
-  background-image:
-    linear-gradient(180deg, rgba(238, 243, 255, 0.84) 0%, rgba(232, 239, 255, 0.75) 55%, rgba(224, 233, 254, 0.86) 100%),
-    url('/themes/nebula-bg.webp');
-}
-
-/* 3. AEGIS MECHA HANGAR */
-html[data-style-theme='mecha'].dark .app-canvas {
-  background-color: #060a13;
-  background-image:
-    radial-gradient(ellipse 75% 58% at 50% 50%, rgba(6, 10, 19, 0.45), rgba(4, 7, 14, 0.78)),
-    url('/themes/mecha-bg.webp');
-}
-html[data-style-theme='mecha']:not(.dark) .app-canvas {
-  background-color: #eaf5fc;
-  background-image:
-    linear-gradient(180deg, rgba(236, 246, 252, 0.84) 0%, rgba(228, 241, 250, 0.76) 55%, rgba(219, 236, 248, 0.86) 100%),
-    url('/themes/mecha-bg.webp');
-}
-
-/* 4. ROYAL KNIGHT CASTLE HALL */
-html[data-style-theme='knight'].dark .app-canvas {
-  background-color: #10131b;
-  background-image:
-    radial-gradient(ellipse 75% 58% at 50% 50%, rgba(16, 19, 27, 0.46), rgba(10, 12, 18, 0.78)),
-    url('/themes/knight-bg.webp');
-}
-html[data-style-theme='knight']:not(.dark) .app-canvas {
-  background-color: #f4efe6;
-  background-image:
-    linear-gradient(180deg, rgba(246, 242, 234, 0.84) 0%, rgba(242, 236, 224, 0.76) 55%, rgba(236, 229, 214, 0.86) 100%),
-    url('/themes/knight-bg.webp');
-}
-
-/* 5. CINNAMON CLOUD PUPPY (Cozy pastel sky-blue in Light & Starry Sky-Blue in Dark!) */
-html[data-style-theme='cinnacloud'].dark .app-canvas {
-  background-color: #15223e;
-  background-image:
-    linear-gradient(180deg, rgba(21, 35, 64, 0.76) 0%, rgba(24, 41, 74, 0.68) 50%, rgba(18, 30, 56, 0.80) 100%),
-    url('/themes/cinnacloud-bg.webp');
-}
-html[data-style-theme='cinnacloud']:not(.dark) .app-canvas {
-  background-color: #e6f4ff;
-  background-image:
-    radial-gradient(ellipse 80% 60% at 50% 45%, rgba(255, 253, 249, 0.35), rgba(203, 234, 255, 0.22)),
-    url('/themes/cinnacloud-bg.webp');
-}
-
-/* 6. IMPERIAL BLACK-GOLD PALACE */
-html[data-style-theme='imperial'].dark .app-canvas {
-  background-color: #0b0805;
-  background-image:
-    radial-gradient(ellipse 72% 56% at 50% 50%, rgba(11, 8, 5, 0.42), rgba(8, 6, 4, 0.76)),
-    url('/themes/imperial-bg.webp');
-}
-html[data-style-theme='imperial']:not(.dark) .app-canvas {
-  background-color: #f6efe3;
-  background-image:
-    linear-gradient(180deg, rgba(248, 242, 230, 0.84) 0%, rgba(243, 235, 220, 0.76) 55%, rgba(236, 226, 208, 0.86) 100%),
-    url('/themes/imperial-bg.webp');
+  background-color: transparent;
+  transition: color 0.25s ease;
 }
 
 .no-touch-action {
@@ -474,6 +388,71 @@ html[data-style-theme='imperial']:not(.dark) .app-canvas {
 .animate-relic-locked-rattle { animation: relic-locked-rattle 0.42s ease-out; }
 .animate-relic-shockwave { animation: relic-shockwave 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
+/* Live Scene Backdrop & Sanrio 3D Companion GPU Animations */
+@keyframes backdrop-drift-slow {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(18px, -12px, 0) scale(1.03); }
+}
+@keyframes backdrop-drift-alt {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0deg); }
+  50% { transform: translate3d(-16px, 12px, 0) rotate(6deg); }
+}
+@keyframes backdrop-float-up {
+  0% { transform: translate3d(0px, 24px, 0) scale(0.94); opacity: 0.2; }
+  50% { transform: translate3d(8px, -16px, 0) scale(1.06); opacity: 0.72; }
+  100% { transform: translate3d(-6px, -48px, 0) scale(0.95); opacity: 0.2; }
+}
+@keyframes backdrop-twinkle {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.35; }
+  50% { transform: scale(1.18) rotate(12deg); opacity: 0.92; }
+}
+@keyframes backdrop-wave {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scaleY(1); }
+  50% { transform: translate3d(-14px, -6px, 0) scaleY(1.06); }
+}
+
+@keyframes pet-hover {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-1.5deg); }
+  50% { transform: translate3d(0px, -9px, 0) rotate(1.5deg); }
+}
+@keyframes pet-bounce {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1, 1); }
+  45% { transform: translate3d(0px, -8px, 0) scale(0.97, 1.04); }
+  75% { transform: translate3d(0px, 1px, 0) scale(1.04, 0.96); }
+}
+@keyframes pet-wobble {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-2deg) scale(1.02, 0.98); }
+  50% { transform: translate3d(0px, -4px, 0) rotate(2deg) scale(0.98, 1.03); }
+}
+@keyframes pet-strut {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-2.5deg); }
+  50% { transform: translate3d(3px, -5px, 0) rotate(2.5deg); }
+}
+@keyframes pet-bubble {
+  0%, 100% { transform: translate3d(-2px, 0px, 0) rotate(-2deg); }
+  50% { transform: translate3d(3px, -7px, 0) rotate(2deg); }
+}
+@keyframes pet-react-jump {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  25% { transform: translate3d(0, -18px, 0) scale(1.1, 0.93) rotate(-6deg); }
+  55% { transform: translate3d(0, 2px, 0) scale(0.95, 1.06) rotate(4deg); }
+  80% { transform: translate3d(0, -5px, 0) scale(1.03); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.animate-backdrop-drift-slow { animation: backdrop-drift-slow 13s ease-in-out infinite; }
+.animate-backdrop-drift-alt { animation: backdrop-drift-alt 16s ease-in-out infinite; }
+.animate-backdrop-float-up { animation: backdrop-float-up 9s ease-in-out infinite; }
+.animate-backdrop-twinkle { animation: backdrop-twinkle 4.2s ease-in-out infinite; }
+.animate-backdrop-wave { animation: backdrop-wave 10s ease-in-out infinite; }
+
+.animate-pet-float { animation: pet-hover 3.5s ease-in-out infinite; }
+.animate-pet-hop { animation: pet-bounce 2.2s ease-in-out infinite; }
+.animate-pet-squish { animation: pet-wobble 3.1s ease-in-out infinite; }
+.animate-pet-sassy { animation: pet-strut 2.7s ease-in-out infinite; }
+.animate-pet-sway { animation: pet-bubble 3.6s ease-in-out infinite; }
+.animate-pet-react-jump { animation: pet-react-jump 0.58s cubic-bezier(0.22, 1.4, 0.36, 1); }
+
 /* Freeze all CSS animations immediately when app tab is hidden / backgrounded to save battery */
 html.app-paused *,
 html.app-paused *::before,
@@ -514,7 +493,18 @@ html.app-paused *::after {
   .animate-relic-infinity-surge,
   .animate-relic-crown-rise,
   .animate-relic-locked-rattle,
-  .animate-relic-shockwave {
+  .animate-relic-shockwave,
+  .animate-backdrop-drift-slow,
+  .animate-backdrop-drift-alt,
+  .animate-backdrop-float-up,
+  .animate-backdrop-twinkle,
+  .animate-backdrop-wave,
+  .animate-pet-float,
+  .animate-pet-hop,
+  .animate-pet-squish,
+  .animate-pet-sassy,
+  .animate-pet-sway,
+  .animate-pet-react-jump {
     animation: none !important;
   }
 }

@@ -19,6 +19,12 @@ import {
   SpecialCellType,
   RunTelemetry,
   DailyChallengeStore,
+  CosmeticLoadout,
+  CosmeticSlot,
+  GachaSliceId,
+  SanrioCharacterId,
+  SanrioGachaStore,
+  UnlockedCosmetics,
 } from './types';
 import {
   BOARD_SIZE,
@@ -37,6 +43,7 @@ import {
   LATEST_CHANGELOG_VERSION,
   DAILY_CHALLENGE_MAX_MOVES,
   DAILY_MEDAL_TARGETS,
+  GACHA_COIN_TICKET_PRICE,
 } from './constants';
 import {
   createEmptyGrid,
@@ -105,12 +112,23 @@ import {
 } from './utils/firebase';
 import { t } from './utils/translations';
 import {
-  STYLE_THEMES,
-  DEFAULT_OWNED_THEMES,
   getThemeClasses,
   getThemeConfigById,
   normalizeStyleTheme,
 } from './utils/themes';
+import {
+  SANRIO_CHARACTER_META,
+  countClaimableMissions,
+  createEmptyDailyMissions,
+  getNextSpinCost,
+  loadCosmeticLoadout,
+  loadSanrioGachaStore,
+  loadUnlockedCosmetics,
+  rollSanrioWheel,
+  saveCosmeticLoadout,
+  saveSanrioGachaStore,
+  saveUnlockedCosmetics,
+} from './utils/sanrioGacha';
 import {
   loadActiveGameSession,
   saveActiveGameSession,
@@ -126,6 +144,8 @@ import PlayerAvatar from './components/PlayerAvatar';
 import Block10Logo, { LOGO_PALETTES } from './components/Block10Logo';
 import GoldCoinIcon from './components/GoldCoinIcon';
 import LandingView from './components/LandingView';
+import AnimatedSceneBackdrop from './components/AnimatedSceneBackdrop';
+import InteractiveCornerPet, { PetReactionSignal } from './components/InteractiveCornerPet';
 
 // Lazy-loaded heavy views & modals to keep initial JS RAM & parse cost lean on mobile
 const AccountModal = lazy(() => import('./components/AccountModal'));
@@ -137,6 +157,7 @@ const SouvenirArt = lazy(() => import('./components/SouvenirArt'));
 const SouvenirsVaultView = lazy(() => import('./components/SouvenirsVaultView'));
 const ThemeWardrobeModal = lazy(() => import('./components/ThemeWardrobeModal'));
 const ChangelogModal = lazy(() => import('./components/ChangelogModal'));
+const SanrioGachaModal = lazy(() => import('./components/SanrioGachaModal'));
 import {
   Trophy,
   RefreshCw,
@@ -182,6 +203,7 @@ import {
   Flame,
   Award,
   Layers,
+  Ticket,
 } from 'lucide-react';
 
 interface DragInfo {
@@ -390,78 +412,96 @@ const App: React.FC = () => {
   });
   const pendingEnterAfterSignInRef = useRef<boolean>(false);
 
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return (localStorage.getItem('blockfit-theme') as 'dark' | 'light') || 'dark';
-  });
-  const [styleTheme, setStyleTheme] = useState<StyleThemeId>(() => {
-    const saved = localStorage.getItem('blockfit-style-theme');
-    return normalizeStyleTheme(saved);
-  });
-  const [previewStyleTheme, setPreviewStyleTheme] = useState<StyleThemeId | null>(null);
-  const [ownedThemes, setOwnedThemes] = useState<StyleThemeId[]>(() => {
-    try {
-      const saved = localStorage.getItem('blockfit-owned-themes');
-      if (!saved) return [...DEFAULT_OWNED_THEMES];
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        const set = new Set<StyleThemeId>(['toybox']);
-        parsed.forEach((id) => {
-          if (typeof id === 'string') set.add(normalizeStyleTheme(id));
-        });
-        return Array.from(set);
-      }
-      return [...DEFAULT_OWNED_THEMES];
-    } catch {
-      return [...DEFAULT_OWNED_THEMES];
-    }
-  });
+  const [gachaStore, setGachaStore] = useState<SanrioGachaStore>(() => loadSanrioGachaStore());
+  const [unlockedCosmetics, setUnlockedCosmetics] = useState<UnlockedCosmetics>(() =>
+    loadUnlockedCosmetics(loadSanrioGachaStore())
+  );
+  const [cosmeticLoadout, setCosmeticLoadout] = useState<CosmeticLoadout>(() =>
+    loadCosmeticLoadout()
+  );
+  const [previewLoadout, setPreviewLoadout] = useState<Partial<CosmeticLoadout> | null>(null);
+  const [showSanrioGacha, setShowSanrioGacha] = useState(false);
+  const [gachaInitialPool, setGachaInitialPool] = useState<SanrioCharacterId | undefined>(undefined);
+  const [petReaction, setPetReaction] = useState<PetReactionSignal | null>(null);
+  const petGazeRef = useRef<HTMLDivElement>(null);
+
+  const effectiveLoadout: CosmeticLoadout = useMemo(
+    () => ({
+      background: previewLoadout?.background ?? cosmeticLoadout.background,
+      board: previewLoadout?.board ?? cosmeticLoadout.board,
+      blocks: previewLoadout?.blocks ?? cosmeticLoadout.blocks,
+      pet: previewLoadout?.pet !== undefined ? previewLoadout.pet : cosmeticLoadout.pet,
+    }),
+    [previewLoadout, cosmeticLoadout]
+  );
+
+  const styleTheme: StyleThemeId = cosmeticLoadout.board;
+  const effectiveStyleTheme: StyleThemeId = effectiveLoadout.board;
+  const setStyleTheme = useCallback((nextId: StyleThemeId) => {
+    const normalized = normalizeStyleTheme(nextId);
+    setCosmeticLoadout({
+      background: normalized,
+      board: normalized,
+      blocks: normalized,
+      pet: null,
+    });
+  }, []);
+
   const [logoPaletteIndex, setLogoPaletteIndex] = useState<number>(() =>
     Math.floor(Math.random() * LOGO_PALETTES.length)
   );
-  const [shopModalTab, setShopModalTab] = useState<'themes' | 'items'>('themes');
+  const [shopModalTab, setShopModalTab] = useState<
+    'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items'
+  >('themes');
   const [lang, setLang] = useState<'zh' | 'en'>(() => {
     return (localStorage.getItem('blockfit-lang') as 'zh' | 'en') || 'zh';
   });
 
-  const effectiveStyleTheme: StyleThemeId = previewStyleTheme || styleTheme;
+  const themeCls = useMemo(() => getThemeClasses(effectiveLoadout.board), [effectiveLoadout.board]);
+  const activeStyleThemeConfig = useMemo(
+    () => getThemeConfigById(effectiveLoadout.board),
+    [effectiveLoadout.board]
+  );
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (themeCls.isDark ? 'dark' : 'light'));
 
+  // Keep Tailwind dark class synchronized directly with active board theme polarity (prevents light-on-light text!)
   useEffect(() => {
+    const desired: 'dark' | 'light' = themeCls.isDark ? 'dark' : 'light';
+    setTheme(desired);
     const root = document.documentElement;
-    if (theme === 'dark') root.classList.add('dark');
-    else root.classList.remove('dark');
-    localStorage.setItem('blockfit-theme', theme);
-  }, [theme]);
+    root.classList.toggle('dark', themeCls.isDark);
+    root.setAttribute('data-style-theme', effectiveLoadout.board);
+    localStorage.setItem('blockfit-theme', desired);
+  }, [themeCls.isDark, effectiveLoadout.board]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-style-theme', effectiveStyleTheme);
-  }, [effectiveStyleTheme]);
+    saveSanrioGachaStore(gachaStore);
+  }, [gachaStore]);
 
   useEffect(() => {
-    localStorage.setItem('blockfit-style-theme', styleTheme);
-  }, [styleTheme]);
+    saveUnlockedCosmetics(unlockedCosmetics);
+  }, [unlockedCosmetics]);
 
   useEffect(() => {
-    localStorage.setItem('blockfit-owned-themes', JSON.stringify(ownedThemes));
-  }, [ownedThemes]);
+    saveCosmeticLoadout(cosmeticLoadout);
+    localStorage.setItem('blockfit-style-theme', cosmeticLoadout.board);
+  }, [cosmeticLoadout]);
 
   useEffect(() => {
     localStorage.setItem('blockfit-lang', lang);
   }, [lang]);
 
-  const themeCls = useMemo(() => getThemeClasses(effectiveStyleTheme), [effectiveStyleTheme]);
-  const activeStyleThemeConfig = useMemo(
-    () => getThemeConfigById(effectiveStyleTheme),
-    [effectiveStyleTheme]
-  );
-
   const handleCycleLogoPalette = useCallback(() => {
     setLogoPaletteIndex((prev) => (prev + 1) % LOGO_PALETTES.length);
   }, []);
 
-  const openShopOrWardrobe = useCallback((initialTab: 'themes' | 'items' = 'themes') => {
-    setShopModalTab(initialTab);
-    setShowShop(true);
-  }, []);
+  const openShopOrWardrobe = useCallback(
+    (initialTab: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items' = 'themes') => {
+      setShopModalTab(initialTab);
+      setShowShop(true);
+    },
+    []
+  );
 
   // --- Audio & Placement Settings ---
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1680,31 +1720,230 @@ const App: React.FC = () => {
     }
   };
 
-  const handleSelectStyleTheme = (themeId: StyleThemeId) => {
-    if (isDeveloper || ownedThemes.includes(themeId)) {
-      setStyleTheme(themeId);
-      setPreviewStyleTheme(null);
+  const handleSelectFullBasicTheme = (themeId: StyleThemeId) => {
+    const norm = normalizeStyleTheme(themeId);
+    if (isDeveloper || unlockedCosmetics.boards.includes(norm)) {
+      setCosmeticLoadout((prev) => ({
+        ...prev,
+        background: norm,
+        board: norm,
+        blocks: norm,
+      }));
+      setPreviewLoadout(null);
       playPlaceSound();
     }
   };
 
-  const handleBuyStyleTheme = (themeId: StyleThemeId, price: number) => {
-    if (isDeveloper || ownedThemes.includes(themeId)) {
-      setStyleTheme(themeId);
-      setPreviewStyleTheme(null);
+  const handleBuyBasicTheme = (themeId: StyleThemeId, price: number) => {
+    const norm = normalizeStyleTheme(themeId);
+    const unlockAllParts = () => {
+      setUnlockedCosmetics((prev) => ({
+        ...prev,
+        backgrounds: prev.backgrounds.includes(norm) ? prev.backgrounds : [...prev.backgrounds, norm],
+        boards: prev.boards.includes(norm) ? prev.boards : [...prev.boards, norm],
+        blocks: prev.blocks.includes(norm) ? prev.blocks : [...prev.blocks, norm],
+      }));
+      setCosmeticLoadout((prev) => ({
+        ...prev,
+        background: norm,
+        board: norm,
+        blocks: norm,
+      }));
+      setPreviewLoadout(null);
+    };
+    if (isDeveloper || unlockedCosmetics.boards.includes(norm)) {
+      unlockAllParts();
       playLevelWinSound();
       return;
     }
     if (inventory.coins >= price) {
       updateGlobalInventory('coins', -price);
-      setOwnedThemes((prev) => (prev.includes(themeId) ? prev : [...prev, themeId]));
-      setStyleTheme(themeId);
-      setPreviewStyleTheme(null);
+      unlockAllParts();
       playLevelWinSound();
     } else {
       playLevelFailSound();
     }
   };
+
+  const handleEquipCosmeticSlot = (
+    slot: CosmeticSlot,
+    value: StyleThemeId | SanrioCharacterId | null
+  ) => {
+    setCosmeticLoadout((prev) => {
+      if (slot === 'background' && value) return { ...prev, background: normalizeStyleTheme(value) };
+      if (slot === 'board' && value) return { ...prev, board: normalizeStyleTheme(value) };
+      if (slot === 'blocks' && value) return { ...prev, blocks: normalizeStyleTheme(value) };
+      if (slot === 'pet') return { ...prev, pet: (value as SanrioCharacterId | null) ?? null };
+      return prev;
+    });
+    setPreviewLoadout(null);
+    playPlaceSound();
+  };
+
+  const handleOpenSanrioGacha = useCallback((pool?: SanrioCharacterId) => {
+    if (pool) setGachaInitialPool(pool);
+    setShowShop(false);
+    setPreviewLoadout(null);
+    setShowSanrioGacha(true);
+  }, []);
+
+  const handleSelectGachaPool = useCallback((pool: SanrioCharacterId) => {
+    setGachaStore((prev) => ({ ...prev, selectedPool: pool }));
+  }, []);
+
+  const handleSpinGachaPool = useCallback(
+    (pool: SanrioCharacterId): { sliceId: GachaSliceId; unlockedFinalPet: boolean } | null => {
+      const currentPool = gachaStore.pools[pool] || { claimedSlices: [], finalPetClaimed: false };
+      const cost = getNextSpinCost(currentPool.claimedSlices.length);
+      if (cost === null) return null;
+      if (!isDeveloper && gachaStore.tickets < cost) return null;
+
+      const sliceId = rollSanrioWheel(currentPool.claimedSlices);
+      if (!sliceId) return null;
+
+      const nextClaimed = [...currentPool.claimedSlices, sliceId];
+      const unlockedFinalPet = nextClaimed.length >= 6 && !currentPool.finalPetClaimed;
+
+      setGachaStore((prev) => {
+        const p = prev.pools[pool] || { claimedSlices: [], finalPetClaimed: false };
+        return {
+          ...prev,
+          tickets: (prev.tickets - cost) + (sliceId === 'ticket_refund' ? 1 : 0),
+          pools: {
+            ...prev.pools,
+            [pool]: {
+              claimedSlices: [...p.claimedSlices, sliceId],
+              finalPetClaimed: p.finalPetClaimed || unlockedFinalPet,
+            },
+          },
+        };
+      });
+
+      setUnlockedCosmetics((prev) => ({
+        backgrounds:
+          sliceId === 'background' && !prev.backgrounds.includes(pool)
+            ? [...prev.backgrounds, pool]
+            : prev.backgrounds,
+        boards:
+          sliceId === 'board' && !prev.boards.includes(pool)
+            ? [...prev.boards, pool]
+            : prev.boards,
+        blocks:
+          sliceId === 'blocks' && !prev.blocks.includes(pool)
+            ? [...prev.blocks, pool]
+            : prev.blocks,
+        titles:
+          sliceId === 'title' && !prev.titles.includes(pool)
+            ? [...prev.titles, pool]
+            : prev.titles,
+        pets:
+          unlockedFinalPet && !prev.pets.includes(pool)
+            ? [...prev.pets, pool]
+            : prev.pets,
+      }));
+
+      if (sliceId === 'ticket_refund') {
+        handleAddMerit(200);
+      } else if (sliceId === 'powerup_pack') {
+        updateGlobalInventory('coins', 500);
+        updateGlobalInventory('hints', 1);
+        updateGlobalInventory('undos', 1);
+        updateGlobalInventory('refreshes', 1);
+        updateGlobalInventory('rotators', 1);
+        updateGlobalInventory('revives', 1);
+      }
+
+      if (unlockedFinalPet) {
+        setCosmeticLoadout((prev) => ({ ...prev, pet: prev.pet || pool }));
+      }
+
+      return { sliceId, unlockedFinalPet };
+    },
+    [gachaStore, isDeveloper, handleAddMerit, updateGlobalInventory]
+  );
+
+  const handleClaimGachaMission = useCallback(
+    (key: 'login' | 'lines' | 'combo' | 'blocks') => {
+      const todayKey = getTodayDateKey();
+      setGachaStore((prev) => {
+        const baseMissions =
+          prev.missions.dateKey === todayKey
+            ? prev.missions
+            : createEmptyDailyMissions(todayKey);
+        if (key === 'login' && !baseMissions.loginClaimed) {
+          return {
+            ...prev,
+            tickets: prev.tickets + 1,
+            missions: { ...baseMissions, loginClaimed: true },
+          };
+        }
+        if (key === 'lines' && !baseMissions.linesMissionClaimed && baseMissions.linesClearedToday >= 3) {
+          return {
+            ...prev,
+            tickets: prev.tickets + 1,
+            missions: { ...baseMissions, linesMissionClaimed: true },
+          };
+        }
+        if (key === 'combo' && !baseMissions.comboMissionClaimed && baseMissions.comboOrDailyDone) {
+          return {
+            ...prev,
+            tickets: prev.tickets + 1,
+            missions: { ...baseMissions, comboMissionClaimed: true },
+          };
+        }
+        if (key === 'blocks' && !baseMissions.blocksMissionClaimed && baseMissions.blocksPlacedToday >= 15) {
+          return {
+            ...prev,
+            tickets: prev.tickets + 1,
+            missions: { ...baseMissions, blocksMissionClaimed: true },
+          };
+        }
+        return prev;
+      });
+      playLevelWinSound();
+    },
+    []
+  );
+
+  const handleExchangeCoinTicket = useCallback(() => {
+    const todayKey = getTodayDateKey();
+    const curMissions =
+      gachaStore.missions.dateKey === todayKey
+        ? gachaStore.missions
+        : createEmptyDailyMissions(todayKey);
+    if (curMissions.coinExchangeBought) return;
+    if (!isDeveloper && inventory.coins < GACHA_COIN_TICKET_PRICE) {
+      playLevelFailSound();
+      return;
+    }
+    if (!isDeveloper) {
+      updateGlobalInventory('coins', -GACHA_COIN_TICKET_PRICE);
+    }
+    setGachaStore((prev) => ({
+      ...prev,
+      tickets: prev.tickets + 1,
+      missions: {
+        ...(prev.missions.dateKey === todayKey ? prev.missions : createEmptyDailyMissions(todayKey)),
+        coinExchangeBought: true,
+      },
+    }));
+    playLevelWinSound();
+  }, [gachaStore.missions, isDeveloper, inventory.coins, updateGlobalInventory]);
+
+  const handleEquipSanrioCharacterSet = useCallback(
+    (pool: SanrioCharacterId) => {
+      setCosmeticLoadout((prev) => ({
+        background:
+          isDeveloper || unlockedCosmetics.backgrounds.includes(pool) ? pool : prev.background,
+        board: isDeveloper || unlockedCosmetics.boards.includes(pool) ? pool : prev.board,
+        blocks: isDeveloper || unlockedCosmetics.blocks.includes(pool) ? pool : prev.blocks,
+        pet: isDeveloper || unlockedCosmetics.pets.includes(pool) ? pool : prev.pet,
+      }));
+      playLevelWinSound();
+      setShowSanrioGacha(false);
+    },
+    [isDeveloper, unlockedCosmetics]
+  );
 
   // --- Shape Generation (Unified for Infinite / Level / Daily Seeded Challenge) ---
   const generateNewShapes = useCallback(() => {
@@ -1845,6 +2084,16 @@ const App: React.FC = () => {
       setDailyDateKey(todayKey);
       dailyDealIndexRef.current = 1;
       setAvailableShapes(generateDailyDeal(todayKey, 0, initialGrid));
+      setGachaStore((prev) => {
+        const cur =
+          prev.missions.dateKey === todayKey
+            ? prev.missions
+            : createEmptyDailyMissions(todayKey);
+        return {
+          ...prev,
+          missions: { ...cur, comboOrDailyDone: true },
+        };
+      });
     } else {
       dailyDealIndexRef.current = 0;
       setAvailableShapes([]);
@@ -2286,6 +2535,24 @@ const App: React.FC = () => {
       setMovesPlayed(nextMovesPlayed);
       setBlocksPlaced(nextBlocksPlaced);
 
+      {
+        const todayKey = getTodayDateKey();
+        setGachaStore((prev) => {
+          const cur =
+            prev.missions.dateKey === todayKey
+              ? prev.missions
+              : createEmptyDailyMissions(todayKey);
+          return {
+            ...prev,
+            missions: {
+              ...cur,
+              blocksPlacedToday: cur.blocksPlacedToday + 1,
+              comboOrDailyDone: cur.comboOrDailyDone || gameMode === 'daily',
+            },
+          };
+        });
+      }
+
       setPlacedAnimationCells(justPlaced);
       if (placedAnimTimerRef.current !== null) {
         window.clearTimeout(placedAnimTimerRef.current);
@@ -2364,6 +2631,34 @@ const App: React.FC = () => {
         setMaxSingleClear(nextMaxSingle);
         setLinesClearedTotal(nextLinesTotal);
         playClearSound(totalLines, newCombo);
+
+        {
+          const todayKey = getTodayDateKey();
+          setGachaStore((prev) => {
+            const cur =
+              prev.missions.dateKey === todayKey
+                ? prev.missions
+                : createEmptyDailyMissions(todayKey);
+            return {
+              ...prev,
+              missions: {
+                ...cur,
+                linesClearedToday: cur.linesClearedToday + totalClearedThisTurn,
+                comboOrDailyDone: cur.comboOrDailyDone || newCombo >= 2 || gameMode === 'daily',
+              },
+            };
+          });
+        }
+        setPetReaction({
+          id: Date.now(),
+          type: perfectClear
+            ? 'perfect'
+            : triggeredFeverNow
+            ? 'fever'
+            : newCombo >= 2
+            ? 'combo'
+            : 'clear',
+        });
         if (totalLines >= 2 || resolution.bombsTriggered > 0 || perfectClear) {
           triggerBoardBump();
         }
@@ -2885,6 +3180,11 @@ const App: React.FC = () => {
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
       }
+      if (petGazeRef.current) {
+        petGazeRef.current.style.setProperty('--pet-lx', '0px');
+        petGazeRef.current.style.setProperty('--pet-ly', '0px');
+        petGazeRef.current.style.setProperty('--pet-rot', '0deg');
+      }
     },
     [
       isGameOver,
@@ -2982,11 +3282,21 @@ const App: React.FC = () => {
                 playSnapTickSound();
                 if (dragInfo.isTouch) vibrateIfEnabled(6);
               }
-              // True 1:1 pointer glide over valid slot (crisp board Ghost underneath marks exact landing cells!)
-              scheduleFloatingStyle(visualX, visualY, 1.04, '0.96');
+              // Crisp opacity: 1.0 eliminates double-image drag ghost ("拖影") over 22% recessed slot frame!
+              scheduleFloatingStyle(visualX, visualY, 1.03, '1');
             } else {
               lockedCellRef.current = null;
-              scheduleFloatingStyle(visualX, visualY, 0.98, '0.86');
+              scheduleFloatingStyle(visualX, visualY, 0.98, '0.96');
+            }
+
+            if (petGazeRef.current) {
+              const cx = window.innerWidth * 0.5;
+              const cy = window.innerHeight * 0.5;
+              const lx = Math.max(-7, Math.min(7, (e.clientX - cx) * 0.025));
+              const ly = Math.max(-5, Math.min(5, (e.clientY - cy) * 0.02));
+              petGazeRef.current.style.setProperty('--pet-lx', `${lx.toFixed(1)}px`);
+              petGazeRef.current.style.setProperty('--pet-ly', `${ly.toFixed(1)}px`);
+              petGazeRef.current.style.setProperty('--pet-rot', `${(lx * 0.7).toFixed(1)}deg`);
             }
 
             if (lastHoverPosRef.current?.r !== targetR || lastHoverPosRef.current?.c !== targetC) {
@@ -3000,7 +3310,16 @@ const App: React.FC = () => {
       }
 
       lockedCellRef.current = null;
-      scheduleFloatingStyle(visualX, visualY, inCancelZone ? 0.76 : 0.96, inCancelZone ? '0.45' : '0.92');
+      scheduleFloatingStyle(visualX, visualY, inCancelZone ? 0.76 : 0.98, inCancelZone ? '0.45' : '1');
+      if (petGazeRef.current) {
+        const cx = window.innerWidth * 0.5;
+        const cy = window.innerHeight * 0.5;
+        const lx = Math.max(-7, Math.min(7, (e.clientX - cx) * 0.025));
+        const ly = Math.max(-5, Math.min(5, (e.clientY - cy) * 0.02));
+        petGazeRef.current.style.setProperty('--pet-lx', `${lx.toFixed(1)}px`);
+        petGazeRef.current.style.setProperty('--pet-ly', `${ly.toFixed(1)}px`);
+        petGazeRef.current.style.setProperty('--pet-rot', `${(lx * 0.7).toFixed(1)}deg`);
+      }
       if (lastHoverPosRef.current !== null) {
         lastHoverPosRef.current = null;
         setHoverPos(null);
@@ -3118,6 +3437,11 @@ const App: React.FC = () => {
       pendingDragStyleRef.current = null;
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
+      }
+      if (petGazeRef.current) {
+        petGazeRef.current.style.setProperty('--pet-lx', '0px');
+        petGazeRef.current.style.setProperty('--pet-ly', '0px');
+        petGazeRef.current.style.setProperty('--pet-rot', '0deg');
       }
       dragInfoRef.current = null;
       lockedCellRef.current = null;
@@ -3360,10 +3684,10 @@ const App: React.FC = () => {
       <Palette size={19} className="text-sky-500 dark:text-sky-400 shrink-0" />
       {!compact && (
         <>
-          <span className="hidden xl:inline">{t(activeStyleThemeConfig.nameKey, lang)}</span>
+          <span className="hidden xl:inline">{activeStyleThemeConfig.name[lang]}</span>
           <span className="hidden md:inline xl:hidden">{t('switchThemeBtn', lang)}</span>
           <span className="hidden sm:flex items-center gap-0.5">
-            {activeStyleThemeConfig.swatches.slice(0, 3).map((sw, idx) => (
+            {activeStyleThemeConfig.previewColors.slice(0, 3).map((sw, idx) => (
               <span
                 key={idx}
                 className="w-2.5 h-2.5 rounded-[3px] border border-black/15"
@@ -3609,21 +3933,30 @@ const App: React.FC = () => {
                       hintText={t('logoRandomHint', lang)}
                     />
                   </div>
-                  <div
-                    className={`w-16 h-16 rounded-2xl overflow-hidden border-2 shadow-lg shrink-0 ${
-                      effectiveStyleTheme === 'cinnacloud'
-                        ? 'border-white bg-[#DFF3FF] animate-mascot-float'
-                        : effectiveStyleTheme === 'imperial' || effectiveStyleTheme === 'knight' || effectiveStyleTheme === 'nebula'
-                        ? 'border-amber-300/65 bg-slate-950'
-                        : 'border-sky-300/50 bg-slate-950'
-                    }`}
-                  >
-                    <img
-                      src={activeStyleThemeConfig.badgeImg}
-                      alt={t(activeStyleThemeConfig.nameKey, lang)}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  {effectiveLoadout.pet ? (
+                    <div className="shrink-0">
+                      <InteractiveCornerPet
+                        petId={effectiveLoadout.pet}
+                        lang={lang}
+                        placement="lobby-shelf"
+                        sizeClass="w-16 h-16"
+                      />
+                    </div>
+                  ) : activeStyleThemeConfig.badgeImg ? (
+                    <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-300/60 bg-slate-950 shadow-lg shrink-0">
+                      <img
+                        src={activeStyleThemeConfig.badgeImg}
+                        alt={activeStyleThemeConfig.name[lang]}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className={`w-16 h-16 rounded-2xl border-2 p-2 grid grid-cols-2 gap-1 shrink-0 ${themeCls.subSurface}`}>
+                      {activeStyleThemeConfig.previewColors.map((hex, i) => (
+                        <span key={i} className="rounded-md" style={{ backgroundColor: hex }} />
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-sm text-slate-600 dark:text-slate-300/90 text-left leading-relaxed">
@@ -3770,6 +4103,64 @@ const App: React.FC = () => {
                 </div>
                 <span className={`h-9 px-3 sm:px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 ${themeCls.primaryBtn}`}>
                   <span>{todayDailyRec?.bestScore ? t('dailyReplayBtn', lang) : t('dailyChallengeBtn', lang)}</span>
+                  <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </div>
+            </button>
+
+            {/* Sanrio Star Wheel Boutique Banner (Mobile + Desktop) */}
+            <button
+              type="button"
+              onClick={() => handleOpenSanrioGacha()}
+              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-pink-400/45 flex items-center justify-between gap-3 active:scale-[0.99] transition-all ${themeCls.card}`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex -space-x-2 shrink-0">
+                  <img
+                    src="/pets/cinnamoroll.webp"
+                    alt="Cinnamoroll"
+                    className="w-10 h-10 object-contain"
+                  />
+                  <img
+                    src="/pets/kuromi.webp"
+                    alt="Kuromi"
+                    className="w-10 h-10 object-contain"
+                  />
+                  <img
+                    src="/pets/mymelody.webp"
+                    alt="My Melody"
+                    className="hidden sm:block w-10 h-10 object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`text-sm sm:text-base font-black truncate ${themeCls.displayFont}`}>
+                      {lang === 'zh' ? '三麗鷗星願盲盒轉盤' : 'Sanrio Star Wheel'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/35 text-[10px] font-black text-pink-600 dark:text-pink-300">
+                      {lang === 'zh' ? '8 位 3D 寵物' : '8 3D Pets'}
+                    </span>
+                    {countClaimableMissions(gachaStore.missions) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
+                        +{countClaimableMissions(gachaStore.missions)} {lang === 'zh' ? '可領券' : 'Ready'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs opacity-75 font-medium truncate mt-0.5">
+                    {lang === 'zh'
+                      ? '1% 動態背景 · 風格棋盤 · 方塊，全 6 抽完抽必送 3D 角落寵物！'
+                      : '1% Animated BG, Boards, Blocks + Guaranteed 3D Pet Final Prize!'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={`px-2.5 py-1.5 rounded-xl text-xs font-mono font-black inline-flex items-center gap-1 ${themeCls.subSurface}`}>
+                  <Ticket size={13} className="text-pink-500" />
+                  <span>{isDeveloper ? '∞' : gachaStore.tickets}</span>
+                </span>
+                <span className="h-9 px-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm">
+                  <span>{lang === 'zh' ? '抽獎' : 'Spin'}</span>
                   <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                 </span>
               </div>
@@ -5311,7 +5702,8 @@ const App: React.FC = () => {
                             color={s.color}
                             special={s.special}
                             hp={s.hp}
-                            styleTheme={effectiveStyleTheme}
+                            styleTheme={effectiveLoadout.blocks}
+                          boardTheme={effectiveLoadout.board}
                             onClick={NOOP}
                             onMouseEnter={NOOP}
                           />
@@ -5370,22 +5762,18 @@ const App: React.FC = () => {
                 }`}
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Bespoke 3D Theme Emblem / Cinnacloud Companion Crest (Non-blocking corner charm) */}
-                <div
-                  className={`pointer-events-none absolute -top-5 -right-2 sm:-top-6 sm:-right-3 w-11 h-11 sm:w-14 sm:h-14 rounded-2xl overflow-hidden border-2 shadow-lg z-10 ${
-                    effectiveStyleTheme === 'cinnacloud'
-                      ? 'border-white bg-[#DFF3FF] animate-mascot-float'
-                      : effectiveStyleTheme === 'imperial' || effectiveStyleTheme === 'knight' || effectiveStyleTheme === 'nebula'
-                      ? 'border-amber-300/75 bg-slate-950'
-                      : 'border-cyan-300/65 bg-slate-950'
-                  }`}
-                >
-                  <img
-                    src={activeStyleThemeConfig.badgeImg}
-                    alt={t(activeStyleThemeConfig.nameKey, lang)}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+                {/* Interactive 3D Sanrio Corner Companion (Non-blocking floating shelf charm) */}
+                {effectiveLoadout.pet && (
+                  <div className="pointer-events-none absolute -top-9 right-1 sm:-top-11 sm:right-2 lg:static z-20">
+                    <InteractiveCornerPet
+                      petId={effectiveLoadout.pet}
+                      lang={lang}
+                      reaction={petReaction}
+                      gazeContainerRef={petGazeRef}
+                      placement="board-corner"
+                    />
+                  </div>
+                )}
 
                 {/* Slim Fever Energy Bar (Zero layout shift · 4px edge bar) */}
                 <div
@@ -5492,7 +5880,8 @@ const App: React.FC = () => {
                           isClearing={isClearing}
                           isValid={isValid}
                           willClear={willClear}
-                          styleTheme={effectiveStyleTheme}
+                          styleTheme={effectiveLoadout.blocks}
+                          boardTheme={effectiveLoadout.board}
                           is25D={is25D}
                           onCellClick={stableCellClick}
                           onCellMouseEnter={stableCellMouseEnter}
@@ -5805,7 +6194,7 @@ const App: React.FC = () => {
                   isDragging && dragInfoRef.current?.hasDragged ? dragInfoRef.current.shapeIdx : null
                 }
                 isCancelHover={isCancelHover}
-                styleTheme={effectiveStyleTheme}
+                styleTheme={effectiveLoadout.blocks}
                 onSelectShape={handleSelectShape}
                 onDragStart={handleDragStart}
                 trayRef={trayRef}
@@ -5988,7 +6377,7 @@ const App: React.FC = () => {
                 matrix={availableShapes[dragInfoRef.current.shapeIdx].matrix}
                 color={availableShapes[dragInfoRef.current.shapeIdx].color}
                 cellSize={dragInfoRef.current.gridCellSize}
-                styleTheme={effectiveStyleTheme}
+                styleTheme={effectiveLoadout.blocks}
               />
             )}
         </div>
@@ -5997,8 +6386,13 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="app-canvas text-slate-900 dark:text-slate-100">
-      {view === 'landing' && (
+    <div className="app-canvas overflow-x-hidden text-slate-900 dark:text-slate-100">
+      <AnimatedSceneBackdrop
+        bgTheme={effectiveLoadout.background}
+        viewMode={view === 'game' ? 'game' : view === 'landing' ? 'landing' : 'home'}
+      />
+      <div className="relative z-10 min-h-[100dvh]">
+        {view === 'landing' && (
         <LandingView
           lang={lang}
           styleTheme={effectiveStyleTheme}
@@ -6101,7 +6495,7 @@ const App: React.FC = () => {
         />
       )}
 
-      {/* Global Theme Wardrobe & Premium Shop Modal (Supports Live Background Preview!) */}
+      {/* Modular Theme Wardrobe & Cosmetic Mixer Modal */}
       {showShop && (
         <Suspense fallback={null}>
           <ThemeWardrobeModal
@@ -6109,19 +6503,43 @@ const App: React.FC = () => {
             initialTab={shopModalTab}
             onClose={() => {
               setShowShop(false);
-              setPreviewStyleTheme(null);
+              setPreviewLoadout(null);
             }}
             lang={lang}
-            activeStyleTheme={styleTheme}
-            previewThemeId={previewStyleTheme}
-            ownedThemes={ownedThemes}
+            loadout={cosmeticLoadout}
+            previewLoadout={previewLoadout}
+            unlockedCosmetics={unlockedCosmetics}
+            coins={inventory.coins}
             isDeveloper={isDeveloper}
             inventory={inventory}
-            onSelectTheme={handleSelectStyleTheme}
-            onBuyTheme={handleBuyStyleTheme}
-            onPreviewTheme={setPreviewStyleTheme}
+            onSelectFullBasicTheme={handleSelectFullBasicTheme}
+            onBuyBasicTheme={handleBuyBasicTheme}
+            onEquipSlot={handleEquipCosmeticSlot}
+            onSetPreviewLoadout={setPreviewLoadout}
+            onOpenSanrioGacha={handleOpenSanrioGacha}
             onBuyItem={handleBuyItem}
             formatItemDisplay={formatItemDisplay}
+          />
+        </Suspense>
+      )}
+
+      {/* Sanrio Selectable-Pool Escalating Star Wheel Roulette */}
+      {showSanrioGacha && (
+        <Suspense fallback={null}>
+          <SanrioGachaModal
+            isOpen={showSanrioGacha}
+            onClose={() => setShowSanrioGacha(false)}
+            lang={lang}
+            styleTheme={effectiveStyleTheme}
+            store={gachaStore}
+            coins={inventory.coins}
+            isDeveloper={isDeveloper}
+            initialPool={gachaInitialPool}
+            onSelectPool={handleSelectGachaPool}
+            onSpinPool={handleSpinGachaPool}
+            onClaimMission={handleClaimGachaMission}
+            onExchangeCoinTicket={handleExchangeCoinTicket}
+            onEquipCharacterSet={handleEquipSanrioCharacterSet}
           />
         </Suspense>
       )}
@@ -6200,6 +6618,7 @@ const App: React.FC = () => {
           />
         </Suspense>
       )}
+      </div>
     </div>
   );
 };

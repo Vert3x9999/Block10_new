@@ -1,33 +1,94 @@
 export type SpecialCellType = 'stone' | 'frost' | 'prism' | 'void' | 'hourglass' | 'bomb';
 
-export type StyleThemeId =
-  | 'toybox'
-  | 'nebula'
-  | 'mecha'
-  | 'knight'
-  | 'cinnacloud'
-  | 'imperial';
+export type BasicThemeId = 'toybox' | 'nordic' | 'matcha' | 'sunset' | 'nebula';
+
+export type SanrioCharacterId =
+  | 'cinnamoroll'
+  | 'mymelody'
+  | 'kuromi'
+  | 'pompompurin'
+  | 'pochacco'
+  | 'hangyodon'
+  | 'hellokitty'
+  | 'badtzmaru';
+
+export type StyleThemeId = BasicThemeId | SanrioCharacterId;
 
 export type LegacyStyleThemeId =
   | StyleThemeId
+  | 'cinnacloud'
+  | 'mecha'
+  | 'knight'
+  | 'imperial'
   | 'matte'
   | 'prism'
   | 'sakura'
   | 'cyber'
   | 'pixel';
 
+export type CosmeticSlot = 'background' | 'board' | 'blocks' | 'pet';
+
+export interface CosmeticLoadout {
+  background: StyleThemeId;
+  board: StyleThemeId;
+  blocks: StyleThemeId;
+  pet: SanrioCharacterId | null;
+}
+
+export interface UnlockedCosmetics {
+  backgrounds: StyleThemeId[];
+  boards: StyleThemeId[];
+  blocks: StyleThemeId[];
+  pets: SanrioCharacterId[];
+  titles: SanrioCharacterId[];
+}
+
+export type GachaSliceId =
+  | 'background'
+  | 'board'
+  | 'blocks'
+  | 'title'
+  | 'ticket_refund'
+  | 'powerup_pack';
+
+export interface SanrioPoolProgress {
+  claimedSlices: GachaSliceId[];
+  finalPetClaimed: boolean;
+}
+
+export interface DailyTicketMissionState {
+  dateKey: string;
+  loginClaimed: boolean;
+  linesClearedToday: number;
+  linesMissionClaimed: boolean;
+  comboOrDailyDone: boolean;
+  comboMissionClaimed: boolean;
+  blocksPlacedToday: number;
+  blocksMissionClaimed: boolean;
+  coinExchangeBought: boolean;
+}
+
+export interface SanrioGachaStore {
+  tickets: number;
+  selectedPool: SanrioCharacterId;
+  pools: Record<SanrioCharacterId, SanrioPoolProgress>;
+  missions: DailyTicketMissionState;
+}
+
 export type BoardViewMode = '2.5d' | '2d';
 
 export interface StyleThemeConfig {
   id: StyleThemeId;
-  price: number;
-  nameKey: string;
-  tagKey: string;
-  descKey: string;
-  swatches: [string, string, string, string];
-  artBg: string;
-  badgeImg: string;
-  mascotImg?: string;
+  category: 'basic' | 'sanrio';
+  cost: number;
+  isDark: boolean;
+  name: { en: string; zh: string };
+  subtitle: { en: string; zh: string };
+  description: { en: string; zh: string };
+  previewColors: [string, string, string, string];
+  artBg?: string;
+  badgeImg?: string;
+  petImg?: string;
 }
 
 export interface BoardCell {

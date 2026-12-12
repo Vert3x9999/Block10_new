@@ -10,29 +10,54 @@ import {
   Shuffle,
   RotateCw,
   HeartPulse,
-  ArrowRightLeft,
   Eye,
   EyeOff,
+  Ticket,
+  Layers,
+  Image as ImageIcon,
+  Grid,
+  Boxes,
+  Crown,
+  type LucideIcon,
 } from 'lucide-react';
-import { Inventory, StyleThemeConfig, StyleThemeId } from '../types';
+import {
+  CosmeticLoadout,
+  CosmeticSlot,
+  Inventory,
+  SanrioCharacterId,
+  StyleThemeConfig,
+  StyleThemeId,
+  UnlockedCosmetics,
+} from '../types';
 import { SHOP_PRICES } from '../constants';
-import { STYLE_THEMES, getThemeClasses, mapThemeBlockColor, shadeHex } from '../utils/themes';
+import {
+  ALL_COSMETIC_THEMES,
+  BASIC_THEMES,
+  getThemeClasses,
+  mapThemeBlockColor,
+  normalizeStyleTheme,
+  shadeHex,
+} from '../utils/themes';
+import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
 import { t } from '../utils/translations';
 import GoldCoinIcon from './GoldCoinIcon';
 
 interface ThemeWardrobeModalProps {
   isOpen: boolean;
-  initialTab?: 'themes' | 'items';
+  initialTab?: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items';
   onClose: () => void;
   lang: 'zh' | 'en';
-  activeStyleTheme: StyleThemeId;
-  previewThemeId?: StyleThemeId | null;
-  ownedThemes: StyleThemeId[];
+  loadout: CosmeticLoadout;
+  previewLoadout: Partial<CosmeticLoadout> | null;
+  unlockedCosmetics: UnlockedCosmetics;
+  coins: number;
   isDeveloper: boolean;
   inventory: Inventory;
-  onSelectTheme: (themeId: StyleThemeId) => void;
-  onBuyTheme: (themeId: StyleThemeId, price: number) => void;
-  onPreviewTheme?: (themeId: StyleThemeId | null) => void;
+  onSelectFullBasicTheme: (themeId: StyleThemeId) => void;
+  onBuyBasicTheme: (themeId: StyleThemeId, price: number) => void;
+  onEquipSlot: (slot: CosmeticSlot, value: StyleThemeId | SanrioCharacterId | null) => void;
+  onSetPreviewLoadout: (preview: Partial<CosmeticLoadout> | null) => void;
+  onOpenSanrioGacha: (pool?: SanrioCharacterId) => void;
   onBuyItem: (item: keyof typeof SHOP_PRICES) => void;
   formatItemDisplay: (val: number) => string;
 }
@@ -44,154 +69,32 @@ const MINI_BOARD_LAYOUT: (string | null)[][] = [
   ['#22c55e', '#22c55e', '#8b5cf6', '#ec4899'],
 ];
 
-/**
- * Miniature 4x4 CRISP SQUARE-TILE showcase embedded over each theme's 3D Blender/Octane backdrop & badge!
- */
-const ThemeShowcaseBanner: React.FC<{ cfg: StyleThemeConfig; lang: 'zh' | 'en' }> = ({ cfg, lang }) => {
-  const themeId = cfg.id;
-
-  const slotBg =
-    themeId === 'nebula'
-      ? 'bg-[#090F22]/85 border-indigo-300/20'
-      : themeId === 'mecha'
-      ? 'bg-[#080C16]/90 border-cyan-400/25'
-      : themeId === 'knight'
-      ? 'bg-[#11141D]/85 border-amber-400/25'
-      : themeId === 'cinnacloud'
-      ? 'bg-white/85 border-sky-200'
-      : themeId === 'imperial'
-      ? 'bg-[#0C0906]/85 border-amber-400/25'
-      : 'bg-[#0E1629]/85 border-white/15';
-
-  const cellRadius =
-    themeId === 'mecha'
-      ? 'rounded-[2.5px]'
-      : themeId === 'cinnacloud'
-      ? 'rounded-[7px]'
-      : 'rounded-[5px]';
-
-  const materialBadge =
-    themeId === 'nebula'
-      ? lang === 'zh'
-        ? '星輝水晶切面'
-        : 'STARLIGHT CRYSTAL'
-      : themeId === 'mecha'
-      ? lang === 'zh'
-        ? '鈦金機甲裝甲'
-        : 'CNC TITANIUM'
-      : themeId === 'knight'
-      ? lang === 'zh'
-        ? '鍛鋼琺瑯徽章'
-        : 'FORGED HERALDRY'
-      : themeId === 'cinnacloud'
-      ? lang === 'zh'
-        ? '雲朵奶霜陶瓷'
-        : 'PORCELAIN CLOUD'
-      : themeId === 'imperial'
-      ? lang === 'zh'
-        ? '和闐翠玉鎏金'
-        : 'JADE & 24K GOLD'
-      : lang === 'zh'
-      ? '3D 樂高模具磚'
-      : 'STUDIO ABS BRICK';
-
+const MiniBoardTilePreview: React.FC<{
+  boardTheme: StyleThemeId;
+  blockTheme: StyleThemeId;
+}> = ({ boardTheme, blockTheme }) => {
+  const bCls = getThemeClasses(normalizeStyleTheme(boardTheme));
   return (
-    <div className="relative w-full h-36 sm:h-40 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900">
-      {/* Bespoke 3D Scenic Backdrop Image */}
-      <img
-        src={cfg.artBg}
-        alt={t(cfg.nameKey, lang)}
-        loading="lazy"
-        decoding="async"
-        className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-      />
-      <div
-        className={`absolute inset-0 ${
-          themeId === 'cinnacloud'
-            ? 'bg-gradient-to-t from-[#E8F6FF]/95 via-[#F4FAFF]/35 to-transparent'
-            : 'bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent'
-        }`}
-      />
-
-      {/* Material Spec Tag Top-Left */}
-      <span
-        className={`absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-extrabold tracking-wide backdrop-blur-sm border ${
-          themeId === 'cinnacloud'
-            ? 'bg-white/90 border-sky-200 text-sky-700'
-            : 'bg-slate-950/70 border-white/15 text-slate-100'
-        }`}
-      >
-        {materialBadge}
-      </span>
-
-      {/* Foreground 3D Hero Figurine/Emblem + Matching 4x4 Tile Sample */}
-      <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-3">
-        {/* 3D Sculpted Emblem / Cloud Puppy Portrait */}
-        <div
-          className={`w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-2xl overflow-hidden border-2 shadow-lg shrink-0 ${
-            themeId === 'cinnacloud'
-              ? 'border-white bg-[#DFF3FF]'
-              : themeId === 'imperial' || themeId === 'knight' || themeId === 'nebula'
-              ? 'border-amber-300/70 bg-slate-950'
-              : 'border-cyan-300/65 bg-slate-950'
-          }`}
-        >
-          <img
-            src={cfg.badgeImg}
-            alt={t(cfg.nameKey, lang)}
-            loading="lazy"
-            decoding="async"
-            className="w-full h-full object-cover"
-          />
-        </div>
-
-        {/* 4x4 Live Material Tiles Sample */}
-        <div
-          className={`grid grid-cols-4 gap-1 p-1.5 rounded-xl border backdrop-blur-sm w-[78px] h-[78px] shrink-0 ${
-            themeId === 'cinnacloud'
-              ? 'bg-white/85 border-sky-200 shadow-sm'
-              : 'bg-slate-950/75 border-white/15'
-          }`}
-        >
-          {MINI_BOARD_LAYOUT.flat().map((rawHex, idx) => {
-            const hex = mapThemeBlockColor(rawHex, themeId);
-            if (!hex) {
-              return <div key={idx} className={`w-full h-full ${cellRadius} border ${slotBg}`} />;
+    <div className={`p-2 rounded-2xl border-2 ${bCls.boardFrame}`}>
+      <div className="grid grid-cols-4 gap-1 w-[84px] h-[84px]">
+        {MINI_BOARD_LAYOUT.flatMap((row, r) =>
+          row.map((raw, c) => {
+            if (!raw) {
+              return <div key={`${r}-${c}`} className={`w-full h-full ${bCls.cellRadius} ${bCls.emptyCell}`} />;
             }
-            const tileStyle: React.CSSProperties =
-              themeId === 'nebula'
-                ? {
-                    background: `linear-gradient(135deg, ${shadeHex(hex, 0.22)}eb, ${shadeHex(hex, -0.18)}eb)`,
-                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.45)',
-                  }
-                : themeId === 'mecha'
-                ? {
-                    background: `linear-gradient(160deg, ${shadeHex(hex, 0.16)}, ${shadeHex(hex, -0.26)})`,
-                    boxShadow: `inset 0 0 0 1.2px ${shadeHex(hex, 0.34)}`,
-                  }
-                : themeId === 'knight'
-                ? {
-                    background: `linear-gradient(160deg, ${shadeHex(hex, 0.14)}, ${shadeHex(hex, -0.22)})`,
-                    boxShadow: 'inset 0 1px 0 rgba(253,224,71,0.5), inset 0 -2px 0 rgba(0,0,0,0.4)',
-                  }
-                : themeId === 'cinnacloud'
-                ? {
-                    background: `linear-gradient(165deg, ${shadeHex(hex, 0.16)}, ${hex})`,
-                    boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.75), inset 0 -2px 0 rgba(45,80,140,0.14)',
-                  }
-                : themeId === 'imperial'
-                ? {
-                    background: `linear-gradient(160deg, ${shadeHex(hex, 0.12)}, ${shadeHex(hex, -0.22)})`,
-                    boxShadow: 'inset 0 1.2px 0 rgba(253,224,71,0.6), inset 0 -2.5px 0 rgba(0,0,0,0.45)',
-                  }
-                : {
-                    background: `linear-gradient(165deg, ${shadeHex(hex, 0.16)}, ${hex})`,
-                    boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.5), inset 0 -2.5px 0 rgba(0,0,0,0.28)',
-                  };
-
-            return <div key={idx} className={`w-full h-full ${cellRadius}`} style={tileStyle} />;
-          })}
-        </div>
+            const col = mapThemeBlockColor(raw, blockTheme) || raw;
+            return (
+              <div
+                key={`${r}-${c}`}
+                className={`w-full h-full ${bCls.cellRadius} border border-white/40`}
+                style={{
+                  background: `linear-gradient(155deg, ${shadeHex(col, 0.16)} 0%, ${col} 62%, ${shadeHex(col, -0.16)} 100%)`,
+                  boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.5), inset 0 -2px 0 rgba(0,0,0,0.2)',
+                }}
+              />
+            );
+          })
+        )}
       </div>
     </div>
   );
@@ -202,244 +105,451 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   initialTab = 'themes',
   onClose,
   lang,
-  activeStyleTheme,
-  previewThemeId = null,
-  ownedThemes,
+  loadout,
+  previewLoadout,
+  unlockedCosmetics,
+  coins,
   isDeveloper,
   inventory,
-  onSelectTheme,
-  onBuyTheme,
-  onPreviewTheme,
+  onSelectFullBasicTheme,
+  onBuyBasicTheme,
+  onEquipSlot,
+  onSetPreviewLoadout,
+  onOpenSanrioGacha,
   onBuyItem,
   formatItemDisplay,
 }) => {
-  const [tab, setTab] = useState<'themes' | 'items'>(initialTab);
+  const [activeTab, setActiveTab] = useState<NonNullable<ThemeWardrobeModalProps['initialTab']>>(initialTab);
 
   useEffect(() => {
     if (isOpen) {
-      setTab(initialTab);
+      setActiveTab(initialTab);
+    } else {
+      onSetPreviewLoadout(null);
     }
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, onSetPreviewLoadout]);
 
   if (!isOpen) return null;
 
-  const displayTheme = previewThemeId || activeStyleTheme;
-  const themeCls = getThemeClasses(displayTheme);
+  const effectiveBoard = previewLoadout?.board ?? loadout.board;
+  const effectiveBlocks = previewLoadout?.blocks ?? loadout.blocks;
+  const effectiveBg = previewLoadout?.background ?? loadout.background;
+  const effectivePet = previewLoadout?.pet !== undefined ? previewLoadout.pet : loadout.pet;
 
-  const itemCards: {
+  const themeCls = getThemeClasses(effectiveBoard);
+
+  const tabs = [
+    { id: 'themes' as const, icon: Palette, label: lang === 'zh' ? '基本主題' : 'Basics' },
+    { id: 'backgrounds' as const, icon: ImageIcon, label: lang === 'zh' ? '動態背景' : 'Backdrops' },
+    { id: 'boards' as const, icon: Grid, label: lang === 'zh' ? '風格棋盤' : 'Boards' },
+    { id: 'blocks' as const, icon: Boxes, label: lang === 'zh' ? '風格方塊' : 'Blocks' },
+    { id: 'pets' as const, icon: Sparkles, label: lang === 'zh' ? '3D 寵物' : '3D Pets' },
+    { id: 'items' as const, icon: ShoppingBag, label: lang === 'zh' ? '道具商店' : 'Power-Ups' },
+  ];
+
+  const isSlotUnlocked = (slot: 'background' | 'board' | 'blocks', id: StyleThemeId): boolean => {
+    if (isDeveloper) return true;
+    const list =
+      slot === 'background'
+        ? unlockedCosmetics.backgrounds
+        : slot === 'board'
+        ? unlockedCosmetics.boards
+        : unlockedCosmetics.blocks;
+    return list.includes(id);
+  };
+
+  const renderSlotList = (slot: 'background' | 'board' | 'blocks') => {
+    const currentEquipped =
+      slot === 'background' ? loadout.background : slot === 'board' ? loadout.board : loadout.blocks;
+    const currentPreview =
+      slot === 'background'
+        ? previewLoadout?.background
+        : slot === 'board'
+        ? previewLoadout?.board
+        : previewLoadout?.blocks;
+
+    return (
+      <div className="space-y-3">
+        <div className={`p-3 rounded-2xl flex items-center justify-between gap-2 text-xs ${themeCls.subSurface}`}>
+          <span className="font-bold">
+            {lang === 'zh'
+              ? '自由混搭！任意組合背景、棋盤框與積木材質（點擊眼睛圖示即時預覽畫面！）'
+              : 'Mix & match unlocked Backdrops, Boards, and Blocks independently!'}
+          </span>
+          {previewLoadout && (
+            <button
+              type="button"
+              onClick={() => onSetPreviewLoadout(null)}
+              className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-white font-black text-[11px]"
+            >
+              {lang === 'zh' ? '結束預覽' : 'Stop Preview'}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {ALL_COSMETIC_THEMES.map((cfg) => {
+            const owned = isSlotUnlocked(slot, cfg.id);
+            const equipped = currentEquipped === cfg.id;
+            const previewing = currentPreview === cfg.id;
+            const isSanrio = cfg.category === 'sanrio';
+            const sanrioId = isSanrio ? (cfg.id as SanrioCharacterId) : null;
+            const basicCfg = BASIC_THEMES.find((b) => b.id === cfg.id);
+
+            return (
+              <div
+                key={`${slot}-${cfg.id}`}
+                className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 transition-all ${
+                  equipped
+                    ? 'border-amber-500 ring-2 ring-amber-400/35 ' + themeCls.card
+                    : themeCls.card
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {cfg.petImg ? (
+                    <img src={cfg.petImg} alt={cfg.name.zh} className="w-12 h-12 object-contain shrink-0" />
+                  ) : (
+                    <div
+                      className="w-12 h-12 rounded-xl border border-black/10 grid grid-cols-2 gap-0.5 p-1.5 shrink-0"
+                      style={{ backgroundColor: `${cfg.previewColors[0]}22` }}
+                    >
+                      {cfg.previewColors.map((hex, i) => (
+                        <div key={i} className="rounded-[4px]" style={{ backgroundColor: hex }} />
+                      ))}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-black truncate">
+                        {lang === 'zh' ? cfg.name.zh : cfg.name.en}
+                      </span>
+                      {equipped && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-black shrink-0">
+                          ✓
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] opacity-75 truncate">
+                      {lang === 'zh' ? cfg.subtitle.zh : cfg.subtitle.en}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSetPreviewLoadout(previewing ? null : { [slot]: cfg.id })
+                    }
+                    title={lang === 'zh' ? '即時預覽' : 'Live Preview'}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
+                      previewing ? 'bg-amber-500 text-white' : themeCls.iconBtn
+                    }`}
+                  >
+                    {previewing ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+
+                  {owned ? (
+                    <button
+                      type="button"
+                      disabled={equipped}
+                      onClick={() => {
+                        onSetPreviewLoadout(null);
+                        onEquipSlot(slot, cfg.id);
+                      }}
+                      className={`px-3 h-9 rounded-xl text-xs font-black transition-all ${
+                        equipped ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : themeCls.primaryBtn
+                      }`}
+                    >
+                      {equipped ? (lang === 'zh' ? '使用中' : 'Equipped') : lang === 'zh' ? '裝備' : 'Equip'}
+                    </button>
+                  ) : sanrioId ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenSanrioGacha(sanrioId)}
+                      className="px-3 h-9 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm hover:brightness-110"
+                    >
+                      <Ticket size={13} />
+                      <span>{lang === 'zh' ? '去抽獎' : 'Gacha'}</span>
+                    </button>
+                  ) : basicCfg ? (
+                    <button
+                      type="button"
+                      disabled={coins < basicCfg.cost}
+                      onClick={() => onBuyBasicTheme(basicCfg.id, basicCfg.cost)}
+                      className="px-3 h-9 rounded-xl bg-amber-400 text-amber-950 text-xs font-black inline-flex items-center gap-1 disabled:opacity-45"
+                    >
+                      <GoldCoinIcon size={13} /> {basicCfg.cost}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const shopItems: Array<{
     key: keyof typeof SHOP_PRICES;
-    labelKey: string;
-    icon: React.ElementType;
+    icon: LucideIcon;
     accent: string;
-    bg: string;
-    rare?: boolean;
-  }[] = [
-    { key: 'hints', labelKey: 'hint', icon: Lightbulb, accent: 'text-amber-500', bg: 'bg-amber-500/15 border-amber-400/30' },
-    { key: 'undos', labelKey: 'undo', icon: RotateCcw, accent: 'text-blue-500', bg: 'bg-blue-500/15 border-blue-400/30' },
-    { key: 'refreshes', labelKey: 'shuffle', icon: Shuffle, accent: 'text-emerald-500', bg: 'bg-emerald-500/15 border-emerald-400/30' },
-    { key: 'rotators', labelKey: 'rotate', icon: RotateCw, accent: 'text-violet-500', bg: 'bg-violet-500/15 border-violet-400/30' },
-    { key: 'revives', labelKey: 'revive', icon: HeartPulse, accent: 'text-rose-500', bg: 'bg-rose-500/15 border-amber-400/60', rare: true },
+    name: string;
+    desc: string;
+    owned: number;
+  }> = [
+    {
+      key: 'hints',
+      icon: Lightbulb,
+      accent: 'text-amber-500',
+      name: t('hint', lang),
+      desc: lang === 'zh' ? '分析盤面並自動高亮最佳落子點' : 'Highlights the optimal placement on board',
+      owned: inventory.hints,
+    },
+    {
+      key: 'undos',
+      icon: RotateCcw,
+      accent: 'text-sky-500',
+      name: t('undo', lang),
+      desc: lang === 'zh' ? '撤銷上一步操作並還原發牌狀態' : 'Reverts last placement cleanly',
+      owned: inventory.undos,
+    },
+    {
+      key: 'refreshes',
+      icon: Shuffle,
+      accent: 'text-emerald-500',
+      name: t('shuffle', lang),
+      desc: lang === 'zh' ? '重新發放一組全新的 3 枚候選方塊' : 'Deals 3 fresh candidate pieces',
+      owned: inventory.refreshes,
+    },
+    {
+      key: 'rotators',
+      icon: RotateCw,
+      accent: 'text-indigo-500',
+      name: t('rotate', lang),
+      desc: lang === 'zh' ? '將目前選取的方塊順時針旋轉 90°' : 'Rotates selected piece clockwise 90°',
+      owned: inventory.rotators,
+    },
+    {
+      key: 'revives',
+      icon: HeartPulse,
+      accent: 'text-rose-500',
+      name: t('revive', lang),
+      desc: lang === 'zh' ? '卡關時清出盤面空間繼續衝擊高分' : 'Clears center zone when no moves remain',
+      owned: inventory.revives,
+    },
   ];
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 transition-colors ${
-        previewThemeId ? 'bg-slate-950/35' : 'bg-slate-950/75 backdrop-blur-md'
-      }`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 md:backdrop-blur-md p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className={`animate-modal-enter relative w-full max-w-4xl max-h-[90dvh] rounded-3xl flex flex-col overflow-hidden ${themeCls.modal}`}
+        className={`animate-modal-enter relative w-full max-w-4xl max-h-[92dvh] rounded-3xl flex flex-col overflow-hidden ${themeCls.modal}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Pinned Large Top-Right Close Button */}
+        {/* Prominent Top-Right Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className={`absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 w-12 h-12 rounded-2xl flex items-center justify-center shadow-md active:scale-95 transition-all ${themeCls.iconBtn}`}
           aria-label={t('close', lang)}
-          title={t('close', lang)}
+          className={`absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-12 h-12 rounded-2xl flex items-center justify-center shadow-md transition-all ${themeCls.iconBtn}`}
         >
           <X size={24} strokeWidth={2.5} />
         </button>
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-4 sm:px-6 pt-4 pb-4 pr-16 sm:pr-20 border-b border-slate-200/80 dark:border-white/10">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-amber-950 flex items-center justify-center shadow-md shrink-0">
-              {tab === 'themes' ? <Palette size={22} /> : <ShoppingBag size={22} />}
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
-                {t('themeWardrobe', lang)}
+        <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 pr-20 sm:pr-24 border-b border-slate-200/70 dark:border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-500">
+                <Layers size={13} />
+                <span>{lang === 'zh' ? '主題風格衣櫃 & 混搭工坊' : 'Cosmetic Wardrobe & Mixer'}</span>
+              </div>
+              <h2 className="text-lg sm:text-2xl font-black">
+                {lang === 'zh' ? '專屬主題與自由搭配工坊' : 'Themes & Modular Cosmetics'}
               </h2>
-              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
-                {t('themeSyncBanner', lang)}
-              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-sm font-black ${themeCls.subSurface}`}>
+                <GoldCoinIcon size={16} />
+                <span>{coins.toLocaleString()}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSanrioGacha()}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm"
+              >
+                <Ticket size={14} />
+                <span>{lang === 'zh' ? '星願輪盤' : 'Gacha'}</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="gold-pill h-10 sm:h-11 px-3.5 rounded-xl flex items-center gap-2 font-mono text-sm sm:text-base font-extrabold tabular-nums">
-              <GoldCoinIcon size={19} />
-              <span>{formatItemDisplay(inventory.coins)}</span>
-            </div>
+          {/* Horizontal Tab Pills */}
+          <div className="flex gap-1.5 overflow-x-auto visible-scrollbar mt-3 pb-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all ${
+                    active ? themeCls.primaryBtn : themeCls.iconBtn
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Category Tabs + Active Live Preview Pill */}
-        <div className="px-4 sm:px-6 pt-3.5 pb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-1 sm:flex-none">
-            <button
-              onClick={() => setTab('themes')}
-              className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
-                tab === 'themes'
-                  ? themeCls.primaryBtn
-                  : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
-              }`}
-            >
-              <Palette size={18} />
-              {t('themesTab', lang)} ({STYLE_THEMES.length})
-            </button>
-            <button
-              onClick={() => {
-                if (onPreviewTheme && previewThemeId) onPreviewTheme(null);
-                setTab('items');
-              }}
-              className={`flex-1 sm:flex-none justify-center px-4 py-3 rounded-xl text-sm font-extrabold flex items-center gap-2 transition-all ${
-                tab === 'items'
-                  ? themeCls.primaryBtn
-                  : `${themeCls.iconBtn} opacity-80 hover:opacity-100`
-              }`}
-            >
-              <ShoppingBag size={18} />
-              {t('itemsTab', lang)} ({itemCards.length})
-            </button>
-          </div>
-
-          {previewThemeId && onPreviewTheme && (
-            <button
-              type="button"
-              onClick={() => onPreviewTheme(null)}
-              className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-xs font-extrabold text-amber-700 dark:text-amber-300 flex items-center gap-1.5"
-            >
-              <EyeOff size={14} />
-              <span>{t('themeStopPreviewBtn', lang)}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto visible-scrollbar px-4 sm:px-6 pb-6 pt-2">
-          {tab === 'themes' ? (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 text-xs sm:text-sm font-medium text-sky-700 dark:text-sky-200">
-                <Sparkles size={16} className="text-amber-500 dark:text-amber-400 shrink-0" />
-                <span>{t('themeSyncBanner', lang)}</span>
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto visible-scrollbar p-4 sm:p-6">
+          {activeTab === 'themes' && (
+            <div className="space-y-4">
+              {/* Live Mix-and-Match Status Strip */}
+              <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 ${themeCls.subSurface}`}>
+                <div className="flex items-center gap-3">
+                  <MiniBoardTilePreview boardTheme={effectiveBoard} blockTheme={effectiveBlocks} />
+                  <div>
+                    <div className="text-xs font-black opacity-75">
+                      {previewLoadout
+                        ? lang === 'zh'
+                          ? '👀 正在預覽外觀（可即時對比背後畫面）'
+                          : '👀 Live Preview Active'
+                        : lang === 'zh'
+                        ? '✨ 目前穿搭組合'
+                        : '✨ Current Active Mix'}
+                    </div>
+                    <div className="text-xs font-bold mt-1 space-y-0.5">
+                      <div>
+                        {lang === 'zh' ? '背景' : 'BG'}: {lang === 'zh' ? ALL_COSMETIC_THEMES.find((t) => t.id === effectiveBg)?.name.zh : effectiveBg} ·{' '}
+                        {lang === 'zh' ? '棋盤' : 'Board'}: {lang === 'zh' ? ALL_COSMETIC_THEMES.find((t) => t.id === effectiveBoard)?.name.zh : effectiveBoard}
+                      </div>
+                      <div>
+                        {lang === 'zh' ? '方塊' : 'Blocks'}: {lang === 'zh' ? ALL_COSMETIC_THEMES.find((t) => t.id === effectiveBlocks)?.name.zh : effectiveBlocks} ·{' '}
+                        {lang === 'zh' ? '寵物' : 'Pet'}:{' '}
+                        {effectivePet ? (lang === 'zh' ? SANRIO_CHARACTER_META[effectivePet].nameZh : effectivePet) : lang === 'zh' ? '無' : 'None'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {previewLoadout && (
+                  <button
+                    type="button"
+                    onClick={() => onSetPreviewLoadout(null)}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-black"
+                  >
+                    {lang === 'zh' ? '取消預覽' : 'Reset Preview'}
+                  </button>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {STYLE_THEMES.map((cfg) => {
-                  const isOwned = isDeveloper || ownedThemes.includes(cfg.id);
-                  const isEquipped = activeStyleTheme === cfg.id;
-                  const isPreviewing = previewThemeId === cfg.id;
-                  const canAfford = isDeveloper || inventory.coins >= cfg.price;
+              {/* 5 Basic Curated Themes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {BASIC_THEMES.map((cfg: StyleThemeConfig) => {
+                  const owned = isDeveloper || unlockedCosmetics.boards.includes(cfg.id);
+                  const activeFull =
+                    loadout.background === cfg.id &&
+                    loadout.board === cfg.id &&
+                    loadout.blocks === cfg.id;
+                  const previewing =
+                    previewLoadout?.board === cfg.id && previewLoadout?.blocks === cfg.id;
 
                   return (
                     <div
                       key={cfg.id}
-                      className={`group relative flex flex-col justify-between gap-3.5 p-4 rounded-2xl border transition-all ${
-                        isEquipped
-                          ? 'bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08] border-emerald-400/70 ring-2 ring-emerald-400/25'
-                          : isPreviewing
-                          ? 'bg-sky-500/[0.08] border-sky-400 ring-2 ring-sky-400/35'
+                      className={`rounded-3xl p-4 border-2 flex flex-col justify-between gap-3 transition-all ${
+                        activeFull
+                          ? 'border-amber-500 ring-2 ring-amber-400/35 ' + themeCls.card
                           : themeCls.card
                       }`}
                     >
-                      <div className="flex flex-col gap-3">
-                        <ThemeShowcaseBanner cfg={cfg} lang={lang} />
-
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className={`text-base sm:text-lg font-black text-slate-900 dark:text-white ${themeCls.displayFont}`}>
-                              {t(cfg.nameKey, lang)}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="text-base sm:text-lg font-black truncate">
+                              {lang === 'zh' ? cfg.name.zh : cfg.name.en}
                             </h3>
-                            <div className="flex gap-1">
-                              {cfg.swatches.map((sw, i) => (
-                                <span
-                                  key={i}
-                                  className="w-3.5 h-3.5 rounded-[4px] border border-black/15"
-                                  style={{ backgroundColor: sw }}
-                                />
-                              ))}
-                            </div>
+                            {activeFull && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
+                                {lang === 'zh' ? '全套使用中' : 'Active'}
+                              </span>
+                            )}
                           </div>
-                          <span
-                            className={`inline-block mt-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold ${
-                              isEquipped
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : isOwned
-                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            }`}
-                          >
-                            {cfg.price === 0
-                              ? t('themeDefaultTag', lang)
-                              : isOwned
-                              ? t('themeOwnedTag', lang)
-                              : t(cfg.tagKey, lang)}
-                          </span>
-                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-                            {t(cfg.descKey, lang)}
+                          <div className="text-xs font-bold opacity-70 mt-0.5">
+                            {lang === 'zh' ? cfg.subtitle.zh : cfg.subtitle.en}
+                          </div>
+                          <p className="text-xs opacity-85 leading-relaxed mt-1.5">
+                            {lang === 'zh' ? cfg.description.zh : cfg.description.en}
                           </p>
                         </div>
+
+                        <MiniBoardTilePreview boardTheme={cfg.id} blockTheme={cfg.id} />
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {isEquipped ? (
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSetPreviewLoadout(
+                              previewing
+                                ? null
+                                : { background: cfg.id, board: cfg.id, blocks: cfg.id }
+                            )
+                          }
+                          className={`px-3 min-h-[42px] rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                            previewing ? 'bg-amber-500 text-white' : themeCls.iconBtn
+                          }`}
+                        >
+                          {previewing ? <EyeOff size={15} /> : <Eye size={15} />}
+                          <span>{lang === 'zh' ? '預覽' : 'Preview'}</span>
+                        </button>
+
+                        {owned ? (
                           <button
                             type="button"
-                            disabled
-                            className="flex-1 min-h-[46px] rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-[3px] border-emerald-800 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-default"
+                            disabled={activeFull}
+                            onClick={() => {
+                              onSetPreviewLoadout(null);
+                              onSelectFullBasicTheme(cfg.id);
+                            }}
+                            className={`flex-1 min-h-[42px] rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 ${
+                              activeFull
+                                ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                : themeCls.primaryBtn
+                            }`}
                           >
-                            <Check size={18} strokeWidth={3} />
-                            {t('themeEquipped', lang)}
-                          </button>
-                        ) : isOwned ? (
-                          <button
-                            type="button"
-                            onClick={() => onSelectTheme(cfg.id)}
-                            className={`flex-1 min-h-[46px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all ${themeCls.primaryBtn}`}
-                          >
-                            <ArrowRightLeft size={16} />
-                            {t('themeEquipNow', lang)}
+                            {activeFull ? <Check size={16} /> : <Sparkles size={15} />}
+                            <span>
+                              {activeFull
+                                ? lang === 'zh'
+                                  ? '目前全套主題'
+                                  : 'Equipped'
+                                : lang === 'zh'
+                                ? '全套切換'
+                                : 'Equip Theme'}
+                            </span>
                           </button>
                         ) : (
-                          <>
-                            {onPreviewTheme && (
-                              <button
-                                type="button"
-                                onClick={() => onPreviewTheme(isPreviewing ? null : cfg.id)}
-                                className={`h-[46px] px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all ${
-                                  isPreviewing
-                                    ? 'bg-sky-500 text-white border border-sky-300'
-                                    : themeCls.iconBtn
-                                }`}
-                              >
-                                {isPreviewing ? <EyeOff size={15} /> : <Eye size={15} />}
-                                <span>{isPreviewing ? t('themeStopPreviewBtn', lang) : t('themePreviewBtn', lang)}</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onBuyTheme(cfg.id, cfg.price)}
-                              disabled={!canAfford}
-                              className="gold-btn flex-1 min-h-[46px] rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-55 disabled:cursor-not-allowed"
-                            >
-                              <GoldCoinIcon size={18} />
-                              <span className="font-mono tabular-nums">{cfg.price.toLocaleString()}</span>
-                              <span>{t('themeUnlockBtn', lang)}</span>
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            disabled={coins < cfg.cost}
+                            onClick={() => onBuyBasicTheme(cfg.id, cfg.cost)}
+                            className="flex-1 min-h-[42px] rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 disabled:opacity-45"
+                          >
+                            <GoldCoinIcon size={15} />
+                            <span>{cfg.cost.toLocaleString()}</span>
+                            <span>{lang === 'zh' ? '購買全套' : 'Unlock'}</span>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -447,41 +557,135 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 })}
               </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 pt-1">
-              {itemCards.map((item) => {
-                const price = SHOP_PRICES[item.key];
-                const canAfford = isDeveloper || inventory.coins >= price;
-                const Icon = item.icon;
-                const ownedQty = inventory[item.key];
+          )}
 
-                return (
-                  <button
-                    key={item.key}
-                    onClick={() => onBuyItem(item.key)}
-                    disabled={!canAfford}
-                    className={`group relative flex flex-col items-center justify-between gap-3 p-4 rounded-2xl border transition-all active:scale-95 disabled:opacity-55 disabled:cursor-not-allowed ${
-                      item.rare
-                        ? 'bg-amber-500/[0.06] dark:bg-amber-500/[0.08] border-amber-400/60 shadow-[0_8px_24px_rgba(245,158,11,0.16)]'
-                        : `${themeCls.card} ${themeCls.cardHover}`
-                    }`}
-                  >
-                    <span className="absolute top-2.5 right-2.5 text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
-                      ×{formatItemDisplay(ownedQty)}
-                    </span>
+          {activeTab === 'backgrounds' && renderSlotList('background')}
+          {activeTab === 'boards' && renderSlotList('board')}
+          {activeTab === 'blocks' && renderSlotList('blocks')}
+
+          {activeTab === 'pets' && (
+            <div className="space-y-4">
+              <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 ${themeCls.subSurface}`}>
+                <div>
+                  <h3 className="text-sm font-black">
+                    {lang === 'zh'
+                      ? '3D Blender 精雕伴玩夥伴（獎池全 6 格抽完贈「最終賞」）'
+                      : '3D Corner Companions (Final Prize per Pool)'}
+                  </h3>
+                  <p className="text-xs opacity-75">
+                    {lang === 'zh'
+                      ? '會坐在棋盤角落陪你遊玩，消行時彈跳歡呼、還能點擊講話並跟隨拖曳方向微動！'
+                      : 'Sits beside your board, reacts to combos, follows your drag direction & speaks when tapped!'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onEquipSlot('pet', null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black ${
+                    loadout.pet === null ? 'bg-slate-800 text-white' : themeCls.iconBtn
+                  }`}
+                >
+                  {lang === 'zh' ? '隱藏角落寵物' : 'No Pet'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {ALL_COSMETIC_THEMES.filter((c) => c.category === 'sanrio').map((cfg) => {
+                  const cid = cfg.id as SanrioCharacterId;
+                  const meta = SANRIO_CHARACTER_META[cid];
+                  const owned = isDeveloper || unlockedCosmetics.pets.includes(cid);
+                  const equipped = loadout.pet === cid;
+
+                  return (
                     <div
-                      className={`w-14 h-14 rounded-2xl border flex items-center justify-center transition-transform group-hover:scale-110 ${item.bg}`}
+                      key={cid}
+                      className={`p-3 rounded-2xl border-2 flex flex-col items-center text-center gap-2 transition-all ${
+                        equipped
+                          ? 'border-pink-500 ring-2 ring-pink-400/35 ' + themeCls.card
+                          : themeCls.card
+                      }`}
                     >
-                      <Icon size={26} className={item.accent} />
+                      <img
+                        src={meta.petImg}
+                        alt={meta.nameZh}
+                        className={`w-20 h-20 object-contain ${owned ? '' : 'grayscale opacity-65'}`}
+                      />
+                      <div className="w-full">
+                        <div className="text-sm font-black truncate">
+                          {lang === 'zh' ? meta.nameZh : meta.nameEn}
+                        </div>
+                        <div className="text-[10px] font-bold opacity-70 truncate">
+                          {lang === 'zh' ? meta.titleZh : meta.titleEn}
+                        </div>
+                      </div>
+                      {owned ? (
+                        <button
+                          type="button"
+                          disabled={equipped}
+                          onClick={() => onEquipSlot('pet', cid)}
+                          className={`w-full py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 ${
+                            equipped
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                              : themeCls.primaryBtn
+                          }`}
+                        >
+                          {equipped ? <Check size={13} /> : <Crown size={13} />}
+                          <span>{equipped ? (lang === 'zh' ? '伴玩中' : 'Active') : lang === 'zh' ? '派出伴玩' : 'Equip'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onOpenSanrioGacha(cid)}
+                          className="w-full py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black inline-flex items-center justify-center gap-1"
+                        >
+                          <Ticket size={13} />
+                          <span>{lang === 'zh' ? '輪盤最終賞' : 'Gacha Final'}</span>
+                        </button>
+                      )}
                     </div>
-                    <div className="text-base font-extrabold text-slate-900 dark:text-white">
-                      {t(item.labelKey, lang)}
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'items' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {shopItems.map((item) => {
+                const Icon = item.icon;
+                const price = SHOP_PRICES[item.key];
+                const canAfford = isDeveloper || coins >= price;
+                return (
+                  <div
+                    key={item.key}
+                    className={`p-4 rounded-2xl flex flex-col justify-between gap-3 ${themeCls.card}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${themeCls.subSurface}`}>
+                        <Icon size={21} className={item.accent} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-black">{item.name}</h3>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-500/15 text-[10px] font-mono font-bold">
+                            ×{formatItemDisplay(item.owned)}
+                          </span>
+                        </div>
+                        <p className="text-xs opacity-75 mt-1 leading-snug">{item.desc}</p>
+                      </div>
                     </div>
-                    <div className="gold-pill w-full py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-sm font-mono font-extrabold tabular-nums">
-                      <GoldCoinIcon size={16} />
-                      <span>{price.toLocaleString()}</span>
-                    </div>
-                  </button>
+
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => onBuyItem(item.key)}
+                      className={`w-full min-h-[42px] rounded-xl font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-45 ${themeCls.primaryBtn}`}
+                    >
+                      <GoldCoinIcon size={14} />
+                      <span>{price}</span>
+                      <span>· {lang === 'zh' ? '購買 +1' : 'Buy +1'}</span>
+                    </button>
+                  </div>
                 );
               })}
             </div>

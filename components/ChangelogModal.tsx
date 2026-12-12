@@ -45,16 +45,29 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
   const highlights = [
     {
       icon: Sparkles,
+      accent: 'text-pink-500',
+      bg: 'bg-pink-500/15 border-pink-400/35',
+      title:
+        lang === 'zh'
+          ? '三麗鷗家族星願轉盤 × Blender 3D 角落伴玩寵物登場'
+          : 'Sanrio Boutique Roulette & 3D Interactive Corner Pets',
+      desc:
+        lang === 'zh'
+          ? '開放 8 大三麗鷗角色獎池（大耳狗・美樂蒂・酷洛米・布丁狗・帕恰狗・人魚漢頓・凱蒂貓・酷企鵝），6 格不重複遞增抽獎：1% 動態背景 → 風格棋盤 → 風格方塊，全完抽必送「最終賞」3D 伴玩公仔！'
+          : 'Pick from 8 Sanrio pools with 6 non-repeating slices (1% Grand Backdrop -> Board -> Blocks -> Final Prize 3D interactive corner pet!).',
+    },
+    {
+      icon: Palette,
       accent: 'text-sky-500',
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '六大 Blender 3D 典藏實景主題 × 雲朵大耳狗登場'
-          : '6 Studio 3D Scenic Themes Featuring Cinnamon Cloud',
+          ? '四大組件自由混搭工坊 × 三大全新基本主題＋升級星空 V2'
+          : 'Modular Cosmetic Mixer & Curated Basics + Nebula V2',
       desc:
         lang === 'zh'
-          ? '全面升級實景光影場景與立體 3D 徽章：雲朵大耳狗、星河秘境、高科技機甲、中世紀聖殿騎士、紫禁黑金、玩具盒街機，衣櫃更支援一鍵背景即時預覽！'
-          : 'Upgraded with bespoke 3D-rendered backdrops, custom sculpted block shaders & live Wardrobe preview: Cinnamon Cloud, Astral Nebula, Aegis Mecha, Royal Knight, Imperial Palace & Toybox!',
+          ? '動態背景・風格棋盤・風格方塊・3D 寵物全數支援自由混搭！新增北歐霧灰、京都抹茶、海岸落日三大質感配色，星雲主題同步升級星空動畫並針對手機直式比例微調構圖。'
+          : 'Mix & match any unlocked Backdrop, Board, Blocks, and 3D Pet! Includes Nordic Fog, Kyoto Matcha, Coastal Sunset, and animated Nebula V2.',
     },
     {
       icon: Smartphone,
@@ -62,12 +75,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-emerald-500/15 border-emerald-400/30',
       title:
         lang === 'zh'
-          ? '零確認極速直覺手感 × 智慧磁吸防誤放演算法'
-          : 'Instant Zero-Confirm Placement & Precision Magnetic Physics',
+          ? '消除拖影！極清銳利手感 × 22% 落子槽線預覽'
+          : 'Zero-Smudge Drag Feel & Crisp Recessed Ghost Preview',
       desc:
         lang === 'zh'
-          ? '徹底移除繁瑣確認步驟！拖曳真正 1:1 跟隨指尖並於盤面精準磁吸定位，搭配置入音階微震、55ms 離指防滑與消行優先吸附。'
-          : 'Removed clunky confirmation popups! Smooth 1:1 pointer tracking with board magnetic snapping, tactile snap-tick clicks, lift-drift guard, and line-clear tie-breakers.',
+          ? '全面消除拖曳雙重重影！浮起積木保持 100% 高清銳利不發虛，盤面預覽改為低透明精緻對齊框線，讓手機單手擺放更精準爽快。'
+          : 'Eliminated double-image drag ghosting by keeping held pieces at full opacity over crisp translucent slot perimeters.',
     },
     {
       icon: Crown,
@@ -75,25 +88,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '2.5D 立體視角・Hold 暫存・Fever ×1.5・全清獎池'
-          : '2.5D Tabletop Depth · Hold Vault · Fever ×1.5 · Perfect Clear',
+          ? '親民每日領券任務 × 互動式 3D 公仔對話與視線跟隨'
+          : 'Daily Star Ticket Missions & Live Pet Reactions',
       desc:
         lang === 'zh'
-          ? '盤面內建一鍵 2.5D / 2D 切換、Hold 戰術交換槽（桌面支援 1/2/3・H・R・Z 熱鍵）、5 步 1.5 倍超載狀態與清盤 +5,000 分獎池！'
-          : '1-tap 2.5D toggle, Hold Vault swap slot, 5-turn ×1.5 Fever overdrive, +5,000-pt Perfect Clear jackpot & desktop hotkeys (1/2/3, H, R, Z).',
-    },
-    {
-      icon: Compass,
-      accent: 'text-violet-500',
-      bg: 'bg-violet-500/15 border-violet-400/30',
-      title:
-        lang === 'zh'
-          ? '每日全球同盤 25 步挑戰 · 銅銀金三階獎勵'
-          : 'Daily Global Seeded 25-Move Challenge & Medals',
-      desc:
-        lang === 'zh'
-          ? '每日同步全球種子開局與發牌序列，挑戰銅/銀/金獎牌、連勝天數與豐富金幣獎勵！'
-          : 'Play the worldwide daily seeded board & deal sequence within 25 moves for Bronze/Silver/Gold medals and streaks.',
+          ? '登入、消行、連擊或金幣兌換每天穩定領取星願券；3D 寵物不只會跟著指尖微幅轉動視線，消行或點擊還會跳躍說出專屬角色台詞！'
+          : 'Earn Star Tickets via chill daily tasks + 1/day coin trade; your 3D pet follows drags, cheers on combos, and talks when tapped!',
     },
   ];
 

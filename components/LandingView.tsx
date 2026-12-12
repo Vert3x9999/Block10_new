@@ -157,8 +157,8 @@ const LandingView: React.FC<LandingViewProps> = ({
               {lang === 'zh' ? '100 主線關卡' : '100 Stages'}
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/75 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200">
-              <Palette size={13} className="text-amber-500" />
-              {lang === 'zh' ? '3 款方塊主題' : '3 Block Themes'}
+              <Palette size={13} className="text-pink-500" />
+              {lang === 'zh' ? '三麗鷗盲盒 × 自由混搭' : 'Sanrio Gacha & Mix'}
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/75 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200">
               <Gem size={13} className="text-violet-500" />

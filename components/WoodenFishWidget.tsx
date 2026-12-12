@@ -296,16 +296,14 @@ const WoodenFishWidget: React.FC<WoodenFishWidgetProps> = ({
   };
 
   const dockShellClasses =
-    styleTheme === 'nebula'
+    styleTheme === 'nebula' || styleTheme === 'kuromi' || styleTheme === 'badtzmaru'
       ? 'bg-white/95 dark:bg-[#0D1328]/95 md:backdrop-blur-lg border border-amber-300/45 shadow-[0_12px_32px_rgba(0,0,0,0.48),0_0_20px_rgba(129,140,248,0.22)]'
-      : styleTheme === 'mecha'
-      ? 'bg-slate-50/95 dark:bg-[#0B101D]/95 border border-cyan-500/45 shadow-[0_12px_30px_rgba(0,229,255,0.16)]'
-      : styleTheme === 'knight'
-      ? 'bg-[#FAF7F0]/95 dark:bg-[#171A24]/95 border border-amber-500/40 shadow-[0_12px_30px_rgba(15,23,42,0.24)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.68)]'
-      : styleTheme === 'cinnacloud'
-      ? 'bg-[#FFFDFB]/95 dark:bg-[#1A2A48]/95 border border-sky-200 dark:border-sky-300/30 shadow-[0_12px_30px_rgba(110,198,255,0.22)] dark:shadow-[0_14px_34px_rgba(10,18,38,0.55)]'
-      : styleTheme === 'imperial'
-      ? 'bg-[#FAF5EB]/95 dark:bg-[#18120B]/95 border border-amber-500/50 shadow-[0_12px_32px_rgba(180,120,20,0.22)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.7)]'
+      : styleTheme === 'cinnamoroll' || styleTheme === 'hangyodon'
+      ? 'bg-[#FFFDFB]/95 dark:bg-[#1A2A48]/95 border border-sky-200 dark:border-sky-300/30 shadow-[0_12px_30px_rgba(110,198,255,0.22)]'
+      : styleTheme === 'mymelody' || styleTheme === 'hellokitty'
+      ? 'bg-[#FFF8FB]/95 border border-pink-200 shadow-[0_12px_30px_rgba(244,114,182,0.2)]'
+      : styleTheme === 'matcha' || styleTheme === 'nordic'
+      ? 'bg-[#FAFDF6]/95 border border-emerald-200 shadow-[0_12px_28px_rgba(30,53,36,0.14)]'
       : 'bg-gradient-to-r from-[#FFFDF7] to-[#FEF7E6] dark:from-[#211812]/95 dark:to-[#16121C]/95 border border-amber-400/55 dark:border-amber-500/35 border-b-[3px] border-b-amber-500/60 dark:border-b-[#0A0806] shadow-[0_12px_30px_rgba(180,83,9,0.22)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.62)]';
 
   const renderDockContent = (fullWidth = false) => (

@@ -1,480 +1,1023 @@
-import { LegacyStyleThemeId, StyleThemeConfig, StyleThemeId } from '../types';
+import {
+  BasicThemeId,
+  LegacyStyleThemeId,
+  SanrioCharacterId,
+  StyleThemeConfig,
+  StyleThemeId,
+} from '../types';
+import { SANRIO_CHARACTER_IDS } from '../constants';
 
-export const STYLE_THEMES: StyleThemeConfig[] = [
-  {
-    id: 'toybox',
-    price: 0,
-    nameKey: 'theme_toybox_name',
-    tagKey: 'theme_toybox_tag',
-    descKey: 'theme_toybox_desc',
-    swatches: ['#38bdf8', '#fbbf24', '#f43f5e', '#10b981'],
-    artBg: '/themes/toybox-bg.webp',
-    badgeImg: '/themes/toybox-badge.webp',
-  },
-  {
-    id: 'nebula',
-    price: 3500,
-    nameKey: 'theme_nebula_name',
-    tagKey: 'theme_nebula_tag',
-    descKey: 'theme_nebula_desc',
-    swatches: ['#38bdf8', '#a855f7', '#f5c451', '#2dd4bf'],
-    artBg: '/themes/nebula-bg.webp',
-    badgeImg: '/themes/nebula-badge.webp',
-  },
-  {
-    id: 'mecha',
-    price: 4000,
-    nameKey: 'theme_mecha_name',
-    tagKey: 'theme_mecha_tag',
-    descKey: 'theme_mecha_desc',
-    swatches: ['#00e5ff', '#ff9100', '#ff2a6d', '#00f59b'],
-    artBg: '/themes/mecha-bg.webp',
-    badgeImg: '/themes/mecha-badge.webp',
-  },
-  {
-    id: 'knight',
-    price: 4500,
-    nameKey: 'theme_knight_name',
-    tagKey: 'theme_knight_tag',
-    descKey: 'theme_knight_desc',
-    swatches: ['#2563eb', '#eab308', '#c83737', '#2d9b72'],
-    artBg: '/themes/knight-bg.webp',
-    badgeImg: '/themes/knight-badge.webp',
-  },
-  {
-    id: 'cinnacloud',
-    price: 5000,
-    nameKey: 'theme_cinnacloud_name',
-    tagKey: 'theme_cinnacloud_tag',
-    descKey: 'theme_cinnacloud_desc',
-    swatches: ['#6ec6ff', '#ff9ebb', '#ffd166', '#7be0ad'],
-    artBg: '/themes/cinnacloud-bg.webp',
-    badgeImg: '/themes/cinnacloud-mascot.webp',
-    mascotImg: '/themes/cinnacloud-mascot.webp',
-  },
-  {
-    id: 'imperial',
-    price: 6000,
-    nameKey: 'theme_imperial_name',
-    tagKey: 'theme_imperial_tag',
-    descKey: 'theme_imperial_desc',
-    swatches: ['#eab308', '#c83737', '#1c9a6c', '#2b59a8'],
-    artBg: '/themes/imperial-bg.webp',
-    badgeImg: '/themes/imperial-badge.webp',
-  },
-];
-
-export const DEFAULT_OWNED_THEMES: StyleThemeId[] = ['toybox'];
-export const ALL_STYLE_THEMES: StyleThemeId[] = [
+export const BASIC_THEME_IDS: readonly BasicThemeId[] = [
   'toybox',
+  'nordic',
+  'matcha',
+  'sunset',
   'nebula',
-  'mecha',
-  'knight',
-  'cinnacloud',
-  'imperial',
-];
+] as const;
 
-const LEGACY_THEME_MIGRATION: Record<string, StyleThemeId> = {
-  matte: 'knight',
+export const ALL_ACTIVE_THEME_IDS: readonly StyleThemeId[] = [
+  ...BASIC_THEME_IDS,
+  ...SANRIO_CHARACTER_IDS,
+] as const;
+
+const LEGACY_TO_ACTIVE_MAP: Record<string, StyleThemeId> = {
+  toybox: 'toybox',
+  nordic: 'nordic',
+  matcha: 'matcha',
+  sunset: 'sunset',
+  nebula: 'nebula',
+  cinnamoroll: 'cinnamoroll',
+  mymelody: 'mymelody',
+  kuromi: 'kuromi',
+  pompompurin: 'pompompurin',
+  pochacco: 'pochacco',
+  hangyodon: 'hangyodon',
+  hellokitty: 'hellokitty',
+  badtzmaru: 'badtzmaru',
+  // Legacy theme migrations
+  cinnacloud: 'cinnamoroll',
+  mecha: 'toybox',
+  knight: 'toybox',
+  imperial: 'toybox',
+  sakura: 'mymelody',
+  cyber: 'nebula',
+  matte: 'nordic',
   prism: 'nebula',
-  sakura: 'cinnacloud',
-  cyber: 'mecha',
   pixel: 'toybox',
 };
 
+const ALL_FIRESTORE_ALLOWED_THEMES: readonly LegacyStyleThemeId[] = [
+  'toybox',
+  'nordic',
+  'matcha',
+  'sunset',
+  'nebula',
+  'cinnamoroll',
+  'mymelody',
+  'kuromi',
+  'pompompurin',
+  'pochacco',
+  'hangyodon',
+  'hellokitty',
+  'badtzmaru',
+  'cinnacloud',
+  'mecha',
+  'knight',
+  'imperial',
+  'sakura',
+  'cyber',
+  'matte',
+  'prism',
+  'pixel',
+] as const;
+
 export function isValidStyleTheme(val: unknown): val is StyleThemeId {
   return (
-    val === 'toybox' ||
-    val === 'nebula' ||
-    val === 'mecha' ||
-    val === 'knight' ||
-    val === 'cinnacloud' ||
-    val === 'imperial'
+    typeof val === 'string' &&
+    (ALL_ACTIVE_THEME_IDS as readonly string[]).includes(val)
   );
 }
 
 export function isValidFirestoreTheme(val: unknown): val is LegacyStyleThemeId {
   return (
-    isValidStyleTheme(val) ||
-    val === 'matte' ||
-    val === 'prism' ||
-    val === 'sakura' ||
-    val === 'cyber' ||
-    val === 'pixel'
+    typeof val === 'string' &&
+    (ALL_FIRESTORE_ALLOWED_THEMES as readonly string[]).includes(val)
   );
 }
 
 export function normalizeStyleTheme(val: unknown): StyleThemeId {
-  if (isValidStyleTheme(val)) return val;
-  if (typeof val === 'string' && LEGACY_THEME_MIGRATION[val]) {
-    return LEGACY_THEME_MIGRATION[val];
-  }
-  return 'toybox';
+  if (typeof val !== 'string') return 'toybox';
+  return LEGACY_TO_ACTIVE_MAP[val] ?? 'toybox';
 }
+
+export function isSanrioThemeId(val: unknown): val is SanrioCharacterId {
+  return (
+    typeof val === 'string' &&
+    (SANRIO_CHARACTER_IDS as readonly string[]).includes(val)
+  );
+}
+
+export const BASIC_THEMES: StyleThemeConfig[] = [
+  {
+    id: 'toybox',
+    category: 'basic',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Toybox Arcade', zh: '玩具盒街機' },
+    subtitle: {
+      en: 'Signature Glossy Maple & Enamel',
+      zh: '經典暖白積木 × 溫潤楓木框',
+    },
+    description: {
+      en: 'Crisp studio ivory stage paired with glossy maple woodwork and vivid collectible enamel tiles.',
+      zh: '奶油原木棋盤搭配飽和釉面積木，清爽百看不厭的 Block10 基準高階質感。',
+    },
+    previewColors: ['#FF4D4D', '#2563EB', '#F59E0B', '#10B981'],
+    artBg: '/themes/toybox-bg.webp',
+    badgeImg: '/themes/toybox-badge.webp',
+  },
+  {
+    id: 'nordic',
+    category: 'basic',
+    cost: 800,
+    isDark: false,
+    name: { en: 'Nordic Fog', zh: '北歐極簡霧灰' },
+    subtitle: {
+      en: 'Architectural Linen & Fjord Stone',
+      zh: '低飽和峽灣灰藍 × 北歐亞麻白',
+    },
+    description: {
+      en: 'Calm gallery paper backdrop with mineral stone recesses and muted Scandinavian pigment tiles.',
+      zh: '極簡畫廊霧白紙感配合峽灣岩灰棋槽，耐看低疲勞的斯堪地那維亞配色。',
+    },
+    previewColors: ['#3A86C8', '#2B9EB3', '#3D9970', '#E06C5A'],
+  },
+  {
+    id: 'matcha',
+    category: 'basic',
+    cost: 1200,
+    isDark: false,
+    name: { en: 'Kyoto Matcha', zh: '京都抹茶和菓' },
+    subtitle: {
+      en: 'Uji Tea Silk & Bamboo Tray',
+      zh: '宇治濃茶釉彩 × 和紙竹編框',
+    },
+    description: {
+      en: 'Warm wagashi rice-paper canvas framed by brushed bamboo rails with matcha, yuzu, and azuki glazes.',
+      zh: '和紙宣白與茶席雅綠流轉，襯托抹茶、柚子蜜與紅豆和菓色磚的溫雅韻味。',
+    },
+    previewColors: ['#4C8C4A', '#2E8B7A', '#C99B1D', '#E07A2E'],
+  },
+  {
+    id: 'sunset',
+    category: 'basic',
+    cost: 1600,
+    isDark: false,
+    name: { en: 'Coastal Sunset', zh: '海岸落日珊瑚' },
+    subtitle: {
+      en: 'Golden Hour Peach & Amber Surf',
+      zh: '夕陽流金海波 × 珊瑚暖砂盤',
+    },
+    description: {
+      en: 'Animated golden horizon ripples behind sunlit sandstone slots and tropical coral-berry tiles.',
+      zh: '動態夕陽海波映照暖砂棋盤，珊瑚橘與暮霞莓粉交織出明亮爽快的海風手感。',
+    },
+    previewColors: ['#F97316', '#EC4899', '#8B5CF6', '#06B6D4'],
+  },
+  {
+    id: 'nebula',
+    category: 'basic',
+    cost: 2200,
+    isDark: true,
+    name: { en: 'Cosmic Nebula V2', zh: '極境星雲深空 V2' },
+    subtitle: {
+      en: 'Animated Starfield & Obsidian Prism',
+      zh: '漂移動態星塵 × 黑曜極光琉璃',
+    },
+    description: {
+      en: 'Deep nocturnal cosmos with drifting starlight behind beveled obsidian glass and radiant nova gems.',
+      zh: '深邃宇宙搭配動態星塵流光，黑曜槽面內嵌高對比極光晶塊，夜玩護眼又耀眼。',
+    },
+    previewColors: ['#38BDF8', '#A855F7', '#F43F5E', '#34D399'],
+    artBg: '/themes/nebula-bg.webp',
+    badgeImg: '/themes/nebula-badge.webp',
+  },
+];
+
+export const SANRIO_THEMES: StyleThemeConfig[] = [
+  {
+    id: 'cinnamoroll',
+    category: 'sanrio',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Cinnamoroll Sky', zh: '大耳狗喜拿．雲朵舒芙蕾' },
+    subtitle: {
+      en: 'Fluffy Cloud Blue & Cinnamon Cream',
+      zh: '蓬鬆天藍雲海 × 肉桂奶油瓷磚',
+    },
+    description: {
+      en: 'Floating whipped clouds, sky-blue ceramic tiles, soft blush accents, and 3D Cinnamoroll corner companion.',
+      zh: '飄浮鬆軟白雲背景配上藍天陶瓷棋盤與肉桂奶油釉磚，還有 3D 大耳狗在盤角伴玩！',
+    },
+    previewColors: ['#38BDF8', '#93C5FD', '#F472B6', '#C084FC'],
+    artBg: '/themes/cinnamoroll-bg.webp',
+    petImg: '/pets/cinnamoroll.webp',
+  },
+  {
+    id: 'mymelody',
+    category: 'sanrio',
+    cost: 0,
+    isDark: false,
+    name: { en: 'My Melody Ribbon', zh: '美樂蒂．草莓蝴蝶結' },
+    subtitle: {
+      en: 'Strawberry Hood Pink & Sky Bow',
+      zh: '甜美粉櫻兜帽 × 寶寶藍緞帶',
+    },
+    description: {
+      en: 'Floating floral petals, strawberry milkshake quilt frame, pastel bow blue, and buttercream blocks.',
+      zh: '柔粉草莓牛奶棋盤點綴淡藍蝴蝶結光影，奶油甜心配色搭配 3D 美樂蒂互動公仔！',
+    },
+    previewColors: ['#F472B6', '#FB7185', '#7DD3FC', '#FBBF24'],
+    petImg: '/pets/mymelody.webp',
+  },
+  {
+    id: 'kuromi',
+    category: 'sanrio',
+    cost: 0,
+    isDark: true,
+    name: { en: 'Kuromi Punk Jester', zh: '酷洛米．闇夜粉骷髏' },
+    subtitle: {
+      en: 'Midnight Jester & Flamingo Skull',
+      zh: '叛逆炭黑小惡魔 × 螢光粉紫',
+    },
+    description: {
+      en: 'Dark boutique stage with drifting amethyst sparks, jester velvet board, skull pink & violet jewel tiles.',
+      zh: '酷甜闇夜絲絨棋盤配合骷髏粉與電光紫寶石磚，點擊 3D 酷洛米還會傲嬌吐槽！',
+    },
+    previewColors: ['#EC4899', '#A855F7', '#F43F5E', '#38BDF8'],
+    petImg: '/pets/kuromi.webp',
+  },
+  {
+    id: 'pompompurin',
+    category: 'sanrio',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Pompompurin Custard', zh: '布丁狗．焦糖奶酪盤' },
+    subtitle: {
+      en: 'Caramel Beret & Vanilla Pudding',
+      zh: '黃金卡士達 × 濃郁焦糖貝雷帽',
+    },
+    description: {
+      en: 'Warm oven-baked caramel glow, custard cream slots, chestnut brown borders, and jelly pudding blocks.',
+      zh: '滿滿焦糖布丁香甜氛圍！奶黃棋槽嵌上可可烤焦糖光澤磚與懶萌 3D 布丁狗！',
+    },
+    previewColors: ['#EAB308', '#D97706', '#92400E', '#EC4899'],
+    petImg: '/pets/pompompurin.webp',
+  },
+  {
+    id: 'pochacco',
+    category: 'sanrio',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Pochacco Varsity', zh: '帕恰狗．元氣運動會' },
+    subtitle: {
+      en: 'Crisp Court Mint & Varsity Red',
+      zh: '白黑萌犬 × 運動紅T清爽球場',
+    },
+    description: {
+      en: 'High-contrast athletic court lines, crisp white-and-ink frame, varsity scarlet & mint soda tiles.',
+      zh: '元氣滿點紅白運動風格！清晰黑白網格線配上鮮紅球衣與薄荷汽水配色方塊。',
+    },
+    previewColors: ['#EF4444', '#10B981', '#0284C7', '#F59E0B'],
+    petImg: '/pets/pochacco.webp',
+  },
+  {
+    id: 'hangyodon',
+    category: 'sanrio',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Hangyodon Lagoon', zh: '人魚漢頓．深海舒活泡泡' },
+    subtitle: {
+      en: 'Lagoon Aqua, Coral & Sayuri Red',
+      zh: '碧藍人魚泡泡 × 小章魚百合香',
+    },
+    description: {
+      en: 'Floating underwater bubbles over lagoon turquoise slots with coral-pink lips & Sayuri-red accent blocks.',
+      zh: '水波泡泡飄浮的清涼海底秘境，孔雀藍青瓷磚配上珊瑚粉與小章魚紅點綴！',
+    },
+    previewColors: ['#06B6D4', '#0EA5E9', '#F43F5E', '#FB7185'],
+    petImg: '/pets/hangyodon.webp',
+  },
+  {
+    id: 'hellokitty',
+    category: 'sanrio',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Hello Kitty Ribbon', zh: '凱蒂貓．蘋果緞帶莊園' },
+    subtitle: {
+      en: 'Signature Scarlet Bow & Denim Blue',
+      zh: '經典蘋果紅蝴蝶結 × 丹寧吊帶藍',
+    },
+    description: {
+      en: 'Iconic apple-red bow sheen over porcelain ivory squares with denim cobalt, lemon drop & strawberry tiles.',
+      zh: '經典紅藍黃原創三色神還原！瓷白底盤配蘋果紅蝴蝶結亮面釉磚與凱蒂貓公仔！',
+    },
+    previewColors: ['#EF4444', '#2563EB', '#EAB308', '#F472B6'],
+    petImg: '/pets/hellokitty.webp',
+  },
+  {
+    id: 'badtzmaru',
+    category: 'sanrio',
+    cost: 0,
+    isDark: true,
+    name: { en: 'Badtz-Maru Midnight', zh: '酷企鵝．叛逆尖刺舞台' },
+    subtitle: {
+      en: 'Obsidian Penguin & Neon Beak Gold',
+      zh: '酷黑龐克墨盤 × 黃金鳥喙霓虹',
+    },
+    description: {
+      en: 'Sleek dark obsidian stage with neon lemon gold, punk coral-red, and icy steel blue geometric blocks.',
+      zh: '全黑龐克高反差舞台！深墨底座襯托閃耀鳥喙金與螢光桃紅方塊，酷企鵝隨時翻白眼応援！',
+    },
+    previewColors: ['#FACC15', '#FB7185', '#38BDF8', '#A78BFA'],
+    petImg: '/pets/badtzmaru.webp',
+  },
+];
+
+export const ALL_COSMETIC_THEMES: StyleThemeConfig[] = [
+  ...BASIC_THEMES,
+  ...SANRIO_THEMES,
+];
+
+export const STYLE_THEMES: StyleThemeConfig[] = BASIC_THEMES;
 
 export function getThemeConfigById(themeId: StyleThemeId): StyleThemeConfig {
-  return STYLE_THEMES.find((t) => t.id === themeId) || STYLE_THEMES[0];
+  return (
+    ALL_COSMETIC_THEMES.find((t) => t.id === normalizeStyleTheme(themeId)) ||
+    BASIC_THEMES[0]
+  );
 }
 
-/**
- * Maps canonical game hex block colors into each visual theme's cohesive palette
- * so switching themes instantaneously transforms existing board blocks, tray pieces,
- * and dragged pieces uniformly.
- */
-const TOYBOX_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#f43f5e', // Glossy Toy Coral Red
-  '#f97316': '#fb923c', // Tangerine Brick
-  '#eab308': '#f5b800', // Sunny Lego Gold
-  '#22c55e': '#10b981', // Emerald Toy Brick
-  '#06b6d4': '#06b6d4', // Aqua Toy Brick
-  '#3b82f6': '#2563eb', // Royal Toy Blue
-  '#8b5cf6': '#8b5cf6', // Vivid Berry Violet
-  '#ec4899': '#ec4899', // Bubblegum Pink
-  '#475569': '#475569', // Carved Slate Stone
-  '#0ea5e9': '#0ea5e9', // Glacier Toy Ice
-  '#7dd3fc': '#38bdf8', // Cracked Glacier
-  '#7c3aed': '#7c3aed', // Arcane Void
-  '#a855f7': '#a855f7', // Crystal Prism
+const THEME_PALETTES: Record<StyleThemeId, Record<string, string>> = {
+  toybox: {
+    '#ef4444': '#FF4D4D',
+    '#f97316': '#FF851B',
+    '#eab308': '#FACC15',
+    '#22c55e': '#10B981',
+    '#14b8a6': '#06B6D4',
+    '#0ea5e9': '#2563EB',
+    '#3b82f6': '#3B82F6',
+    '#6366f1': '#6366F1',
+    '#8b5cf6': '#8B5CF6',
+    '#a855f7': '#A855F7',
+    '#d946ef': '#E11D48',
+    '#ec4899': '#EC4899',
+    '#f43f5e': '#F43F5E',
+  },
+  nordic: {
+    '#ef4444': '#E06C5A',
+    '#f97316': '#EA8C55',
+    '#eab308': '#D9A74A',
+    '#22c55e': '#3D9970',
+    '#14b8a6': '#2B9EB3',
+    '#0ea5e9': '#3A86C8',
+    '#3b82f6': '#4A6FA5',
+    '#6366f1': '#646EA8',
+    '#8b5cf6': '#7C6FA6',
+    '#a855f7': '#936B9E',
+    '#d946ef': '#B85D82',
+    '#ec4899': '#CE6B83',
+    '#f43f5e': '#D65B6B',
+  },
+  matcha: {
+    '#ef4444': '#D9534F',
+    '#f97316': '#E07A2E',
+    '#eab308': '#C99B1D',
+    '#22c55e': '#4C8C4A',
+    '#14b8a6': '#2E8B7A',
+    '#0ea5e9': '#3E82A0',
+    '#3b82f6': '#4B6E94',
+    '#6366f1': '#6B6A94',
+    '#8b5cf6': '#8A6791',
+    '#a855f7': '#A15E82',
+    '#d946ef': '#BA5A70',
+    '#ec4899': '#D46A7E',
+    '#f43f5e': '#C84B55',
+  },
+  sunset: {
+    '#ef4444': '#F43F5E',
+    '#f97316': '#F97316',
+    '#eab308': '#F59E0B',
+    '#22c55e': '#10B981',
+    '#14b8a6': '#06B6D4',
+    '#0ea5e9': '#0EA5E9',
+    '#3b82f6': '#3B82F6',
+    '#6366f1': '#6366F1',
+    '#8b5cf6': '#8B5CF6',
+    '#a855f7': '#A855F7',
+    '#d946ef': '#D946EF',
+    '#ec4899': '#EC4899',
+    '#f43f5e': '#E11D48',
+  },
+  nebula: {
+    '#ef4444': '#FB7185',
+    '#f97316': '#FB923C',
+    '#eab308': '#FACC15',
+    '#22c55e': '#34D399',
+    '#14b8a6': '#2DD4BF',
+    '#0ea5e9': '#38BDF8',
+    '#3b82f6': '#60A5FA',
+    '#6366f1': '#818CF8',
+    '#8b5cf6': '#A78BFA',
+    '#a855f7': '#C084FC',
+    '#d946ef': '#E879F9',
+    '#ec4899': '#F472B6',
+    '#f43f5e': '#FB7185',
+  },
+  cinnamoroll: {
+    '#ef4444': '#F472B6',
+    '#f97316': '#FB923C',
+    '#eab308': '#FBBF24',
+    '#22c55e': '#34D399',
+    '#14b8a6': '#2DD4BF',
+    '#0ea5e9': '#38BDF8',
+    '#3b82f6': '#60A5FA',
+    '#6366f1': '#818CF8',
+    '#8b5cf6': '#A78BFA',
+    '#a855f7': '#C084FC',
+    '#d946ef': '#E879F9',
+    '#ec4899': '#EC4899',
+    '#f43f5e': '#FB7185',
+  },
+  mymelody: {
+    '#ef4444': '#FB7185',
+    '#f97316': '#F97316',
+    '#eab308': '#F59E0B',
+    '#22c55e': '#34D399',
+    '#14b8a6': '#38BDF8',
+    '#0ea5e9': '#60A5FA',
+    '#3b82f6': '#7DD3FC',
+    '#6366f1': '#A78BFA',
+    '#8b5cf6': '#C084FC',
+    '#a855f7': '#E879F9',
+    '#d946ef': '#EC4899',
+    '#ec4899': '#F472B6',
+    '#f43f5e': '#F43F5E',
+  },
+  kuromi: {
+    '#ef4444': '#F43F5E',
+    '#f97316': '#FB7185',
+    '#eab308': '#E879F9',
+    '#22c55e': '#2DD4BF',
+    '#14b8a6': '#22D3EE',
+    '#0ea5e9': '#38BDF8',
+    '#3b82f6': '#818CF8',
+    '#6366f1': '#8B5CF6',
+    '#8b5cf6': '#A855F7',
+    '#a855f7': '#C084FC',
+    '#d946ef': '#EC4899',
+    '#ec4899': '#F472B6',
+    '#f43f5e': '#E11D48',
+  },
+  pompompurin: {
+    '#ef4444': '#B45309',
+    '#f97316': '#D97706',
+    '#eab308': '#EAB308',
+    '#22c55e': '#65A30D',
+    '#14b8a6': '#0D9488',
+    '#0ea5e9': '#D97706',
+    '#3b82f6': '#92400E',
+    '#6366f1': '#B45309',
+    '#8b5cf6': '#EA580C',
+    '#a855f7': '#EC4899',
+    '#d946ef': '#F43F5E',
+    '#ec4899': '#FB7185',
+    '#f43f5e': '#E11D48',
+  },
+  pochacco: {
+    '#ef4444': '#EF4444',
+    '#f97316': '#F97316',
+    '#eab308': '#EAB308',
+    '#22c55e': '#10B981',
+    '#14b8a6': '#06B6D4',
+    '#0ea5e9': '#0284C7',
+    '#3b82f6': '#2563EB',
+    '#6366f1': '#4F46E5',
+    '#8b5cf6': '#7C3AED',
+    '#a855f7': '#334155',
+    '#d946ef': '#E11D48',
+    '#ec4899': '#EC4899',
+    '#f43f5e': '#DC2626',
+  },
+  hangyodon: {
+    '#ef4444': '#F43F5E',
+    '#f97316': '#FB7185',
+    '#eab308': '#F59E0B',
+    '#22c55e': '#10B981',
+    '#14b8a6': '#14B8A6',
+    '#0ea5e9': '#06B6D4',
+    '#3b82f6': '#0284C7',
+    '#6366f1': '#3B82F6',
+    '#8b5cf6': '#8B5CF6',
+    '#a855f7': '#EC4899',
+    '#d946ef': '#F472B6',
+    '#ec4899': '#FB7185',
+    '#f43f5e': '#E11D48',
+  },
+  hellokitty: {
+    '#ef4444': '#EF4444',
+    '#f97316': '#F97316',
+    '#eab308': '#EAB308',
+    '#22c55e': '#16A34A',
+    '#14b8a6': '#0EA5E9',
+    '#0ea5e9': '#2563EB',
+    '#3b82f6': '#1D4ED8',
+    '#6366f1': '#6366F1',
+    '#8b5cf6': '#EC4899',
+    '#a855f7': '#F472B6',
+    '#d946ef': '#FB7185',
+    '#ec4899': '#F43F5E',
+    '#f43f5e': '#DC2626',
+  },
+  badtzmaru: {
+    '#ef4444': '#FB7185',
+    '#f97316': '#FACC15',
+    '#eab308': '#FDE047',
+    '#22c55e': '#34D399',
+    '#14b8a6': '#22D3EE',
+    '#0ea5e9': '#38BDF8',
+    '#3b82f6': '#60A5FA',
+    '#6366f1': '#818CF8',
+    '#8b5cf6': '#A78BFA',
+    '#a855f7': '#C084FC',
+    '#d946ef': '#F472B6',
+    '#ec4899': '#FB7185',
+    '#f43f5e': '#F43F5E',
+  },
 };
 
-const NEBULA_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#f43f8e', // Supernova Rose
-  '#f97316': '#ff9e44', // Solar Flare Amber
-  '#eab308': '#f5c451', // Astrolabe Champagne Gold
-  '#22c55e': '#2dd4bf', // Aurora Teal Jade
-  '#06b6d4': '#22d3ee', // Starlight Cyan
-  '#3b82f6': '#3b82f6', // Celestial Sapphire
-  '#8b5cf6': '#a855f7', // Amethyst Nebula
-  '#ec4899': '#f472b6', // Stardust Quartz
-  '#475569': '#313a58', // Meteorite Meteorite Slate
-  '#0ea5e9': '#60a5fa', // Cryo Comet
-  '#7dd3fc': '#93c5fd', // Cracked Star Ice
-  '#7c3aed': '#8b5cf6', // Pulsar Void
-  '#a855f7': '#c084fc', // Prism Constellation
-};
-
-const MECHA_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#ff2a6d', // Thermal Hazard Crimson
-  '#f97316': '#ff9100', // Caution Forge Amber
-  '#eab308': '#ffd600', // High-Volt Beacon Gold
-  '#22c55e': '#00f59b', // Ion Coolant Mint
-  '#06b6d4': '#00e5ff', // Tactical Plasma Cyan
-  '#3b82f6': '#2979ff', // Core Servo Cobalt
-  '#8b5cf6': '#7c4dff', // Thruster Violet
-  '#ec4899': '#ff4081', // Overdrive Magenta
-  '#475569': '#334155', // Anodized Titanium Plate
-  '#0ea5e9': '#38bdf8', // Cryo Vent Plate
-  '#7dd3fc': '#7dd3fc', // Cracked Vent
-  '#7c3aed': '#651fff', // Singularity Core
-  '#a855f7': '#d500f9', // Holo Optic Prism
-};
-
-const KNIGHT_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#c83737', // Royal Crimson Banner
-  '#f97316': '#d4792a', // Forge Ember Bronze
-  '#eab308': '#eab308', // Antique Heraldic Gold
-  '#22c55e': '#2d9b72', // Sherwood Emerald
-  '#06b6d4': '#388e9c', // Steel Verdigris
-  '#3b82f6': '#2563eb', // Knight Cobalt Enamel
-  '#8b5cf6': '#7c4dff', // Crown Amethyst
-  '#ec4899': '#b84b7a', // Rose Crest Enamel
-  '#475569': '#4e596e', // Castled Ashlar Stone
-  '#0ea5e9': '#6096ba', // Winter Moat Ice
-  '#7dd3fc': '#93c5fd', // Cracked Frost Stone
-  '#7c3aed': '#683aa8', // Arcane Ward
-  '#a855f7': '#a46ce0', // Chiseled Amethyst
-};
-
-const CINNACLOUD_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#ff8fab', // Berry Cream Macaron
-  '#f97316': '#ffb07c', // Warm Cinnamon Sugar Peach
-  '#eab308': '#ffd166', // Butter Star Cookie Gold
-  '#22c55e': '#6ee7b7', // Mint Marshmallow Cream
-  '#06b6d4': '#5ce1e6', // Soda Pop Frosting
-  '#3b82f6': '#6ec6ff', // Sky Puppy Satin Blue
-  '#8b5cf6': '#b8a9ff', // Dreamy Cloud Lavender
-  '#ec4899': '#ff9ebb', // Cotton Candy Blush
-  '#475569': '#8d99ae', // Frosted Sugar Stone
-  '#0ea5e9': '#7dd3fc', // Soft Ice Glaze
-  '#7dd3fc': '#bae6fd', // Whipped Ice Puff
-  '#7c3aed': '#a78bfa', // Twilight Marshmallow
-  '#a855f7': '#c4b5fd', // Sugar Star Prism
-};
-
-const IMPERIAL_COLOR_MAP: Record<string, string> = {
-  '#ef4444': '#c83737', // Cinnabar Palace Lacquer
-  '#f97316': '#d47a2a', // Antique Bronze Amber
-  '#eab308': '#eab308', // Imperial 24K Gold
-  '#22c55e': '#1c9a6c', // Sovereign Hetian Jade
-  '#06b6d4': '#1f8a8c', // Song Celadon Teal
-  '#3b82f6': '#2b59a8', // Royal Lapis Lazuli
-  '#8b5cf6': '#7d46a8', // Regal Amethyst
-  '#ec4899': '#be3e74', // Peony Crimson Silk
-  '#475569': '#33302c', // Carved Obsidian Seal
-  '#0ea5e9': '#3ca0b8', // Jade Frost
-  '#7dd3fc': '#7bc4d6', // Cracked Celadon
-  '#7c3aed': '#6d329c', // Imperial Void Seal
-  '#a855f7': '#d4a234', // Dragon Gold Prism
-};
-
-export function mapThemeBlockColor(rawColor: string | null, styleTheme: StyleThemeId): string | null {
+export function mapThemeBlockColor(
+  rawColor: string | null,
+  styleTheme: StyleThemeId = 'toybox',
+): string | null {
   if (!rawColor) return null;
-  const key = rawColor.toLowerCase();
-  if (styleTheme === 'nebula') return NEBULA_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'mecha') return MECHA_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'knight') return KNIGHT_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'cinnacloud') return CINNACLOUD_COLOR_MAP[key] || rawColor;
-  if (styleTheme === 'imperial') return IMPERIAL_COLOR_MAP[key] || rawColor;
-  return TOYBOX_COLOR_MAP[key] || rawColor;
+  const normalized = normalizeStyleTheme(styleTheme);
+  const palette = THEME_PALETTES[normalized] || THEME_PALETTES.toybox;
+  return palette[rawColor.toLowerCase()] || rawColor;
 }
 
 /**
- * Darkens or lightens a #rrggbb hex color by a delta (-1..1) for crisp 3D bevel lips & highlights.
- * Memoized in a bounded cache to avoid repeated hex parsing across 100 board cells.
+ * Natural pigment tint/shade blender accepting fractional ratios (-1..1, e.g. 0.22 / -0.20)
+ * as well as percentage numbers (-100..100).
  */
-const shadeHexCache = new Map<string, string>();
-const MAX_SHADE_CACHE = 128;
-
-export function shadeHex(hex: string, percent: number): string {
-  const cacheKey = `${hex}|${percent}`;
-  const cached = shadeHexCache.get(cacheKey);
-  if (cached !== undefined) return cached;
-
+export function shadeHex(hex: string, amount: number): string {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return hex;
-  const num = parseInt(clean, 16);
-  const r = Math.min(255, Math.max(0, ((num >> 16) & 0xff) + Math.round(255 * percent)));
-  const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + Math.round(255 * percent)));
-  const b = Math.min(255, Math.max(0, (num & 0xff) + Math.round(255 * percent)));
-  const result = `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
-
-  if (shadeHexCache.size >= MAX_SHADE_CACHE) {
-    const firstKey = shadeHexCache.keys().next().value;
-    if (firstKey !== undefined) shadeHexCache.delete(firstKey);
-  }
-  shadeHexCache.set(cacheKey, result);
-  return result;
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (full.length !== 6) return hex;
+  const ratio = Math.abs(amount) > 1 ? amount / 100 : amount;
+  const num = parseInt(full, 16);
+  const r0 = (num >> 16) & 0xff;
+  const g0 = (num >> 8) & 0xff;
+  const b0 = num & 0xff;
+  const blend = (c: number) =>
+    ratio >= 0
+      ? Math.min(255, Math.round(c + (255 - c) * ratio))
+      : Math.max(0, Math.round(c * (1 + ratio)));
+  const r = blend(r0);
+  const g = blend(g0);
+  const b = blend(b0);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
 export interface ThemeClassRecipe {
-  readonly card: string;
-  readonly cardHover: string;
-  readonly subSurface: string;
-  readonly boardFrame: string;
-  readonly cellRadius: string;
-  readonly emptyCell: string;
-  readonly iconBtn: string;
-  readonly primaryBtn: string;
-  readonly adventureCard: string;
-  readonly infiniteCard: string;
-  readonly traySlot: string;
-  readonly traySlotSelected: string;
-  readonly modal: string;
-  readonly headerBar: string;
-  readonly dockBar: string;
-  readonly displayFont: string;
+  isDark: boolean;
+  accentColor: string;
+  card: string;
+  cardHover: string;
+  modal: string;
+  subSurface: string;
+  iconBtn: string;
+  primaryBtn: string;
+  boardFrame: string;
+  emptyCell: string;
+  cellRadius: string;
+  traySlot: string;
+  traySlotSelected: string;
+  dockBar: string;
+  adventureCard: string;
+  infiniteCard: string;
+  displayFont: string;
 }
 
-const TOYBOX_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-white/95 dark:bg-[#131C31]/90 md:backdrop-blur-md border border-slate-200/90 dark:border-white/[0.12] shadow-[0_8px_28px_rgba(15,23,42,0.08),0_2px_0_rgba(148,163,184,0.25)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.09)]',
-  cardHover:
-    'hover:border-sky-400/60 dark:hover:border-sky-400/45 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(37,99,235,0.18)]',
-  subSurface:
-    'bg-slate-100/90 dark:bg-[#0D1424]/90 border border-slate-200/85 dark:border-white/[0.08]',
-  boardFrame:
-    'bg-white/95 dark:bg-[#10182B]/95 border-2 border-slate-200 dark:border-white/[0.14] shadow-[0_18px_46px_rgba(15,23,42,0.14),0_6px_0_rgba(148,163,184,0.35)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.68),0_6px_0_#070B14,inset_0_1px_0_rgba(255,255,255,0.12)]',
-  cellRadius: 'rounded-[7px]',
-  emptyCell:
-    'bg-slate-100 dark:bg-[#09101E] border-slate-200/90 dark:border-white/[0.07]',
-  iconBtn:
-    'bg-white dark:bg-[#1B253B] border border-slate-200 dark:border-white/[0.12] border-b-[3px] border-b-slate-300 dark:border-b-[#0A101E] text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#23304C] active:border-b active:translate-y-[2px] shadow-sm',
-  primaryBtn:
-    'bg-gradient-to-b from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-white border-b-[4px] border-b-blue-800 active:border-b-0 active:translate-y-[3px] shadow-[0_8px_20px_rgba(37,99,235,0.35)]',
-  adventureCard:
-    'bg-gradient-to-br from-[#2563EB] via-[#3B82F6] to-[#1D4ED8] text-white border border-blue-300/35 border-b-[5px] border-b-[#1E3A8A] shadow-[0_14px_32px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#0891B2] via-[#06B6D4] to-[#0E7490] text-white border border-cyan-200/40 border-b-[5px] border-b-[#155E75] shadow-[0_14px_32px_rgba(6,182,212,0.34),inset_0_1px_0_rgba(255,255,255,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  traySlot:
-    'bg-slate-100/90 dark:bg-[#0B1222]/90 border-slate-200/90 dark:border-white/[0.09] hover:bg-white dark:hover:bg-[#18233B] shadow-[inset_0_2px_4px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.45)]',
-  traySlotSelected:
-    'bg-sky-50 dark:bg-[#162849] border-sky-400 ring-2 ring-sky-400/50 shadow-[0_8px_22px_rgba(56,189,248,0.32)] scale-[1.06]',
-  modal:
-    'bg-white dark:bg-[#131C30] border border-slate-200 dark:border-white/[0.12] shadow-[0_28px_70px_rgba(0,0,0,0.65)]',
-  headerBar:
-    'bg-white/95 dark:bg-[#0D1425]/95 border-b border-slate-200/80 dark:border-white/[0.08] md:backdrop-blur-lg',
-  dockBar:
-    'bg-white/95 dark:bg-[#0E1629]/95 border-t border-slate-200/90 dark:border-white/[0.10] md:backdrop-blur-lg',
-  displayFont: "font-['Fredoka','Plus_Jakarta_Sans','Noto_Sans_TC',sans-serif]",
-});
-
-const NEBULA_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-white/90 dark:bg-[#0D1328]/90 md:backdrop-blur-lg border border-indigo-200/80 dark:border-indigo-300/20 shadow-[0_10px_32px_rgba(56,189,248,0.10)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)]',
-  cardHover:
-    'hover:border-amber-300/75 dark:hover:border-amber-300/55 hover:shadow-[0_0_24px_rgba(168,85,247,0.22)] hover:-translate-y-0.5',
-  subSurface:
-    'bg-indigo-50/85 dark:bg-[#070B1A]/90 border border-indigo-200/60 dark:border-indigo-300/15',
-  boardFrame:
-    'bg-white/95 dark:bg-[#090F22]/95 md:backdrop-blur-xl border-2 border-indigo-200/90 dark:border-amber-300/30 shadow-[0_18px_50px_rgba(99,102,241,0.16)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.72),0_0_38px_rgba(129,140,248,0.15),inset_0_1px_0_rgba(253,224,71,0.15)]',
-  cellRadius: 'rounded-[6px]',
-  emptyCell:
-    'bg-indigo-100/70 dark:bg-[#050814]/90 border-indigo-200/60 dark:border-indigo-300/10',
-  iconBtn:
-    'bg-white/95 dark:bg-[#151E3C]/90 border border-indigo-200/80 dark:border-indigo-300/20 text-slate-800 dark:text-indigo-100 hover:bg-indigo-50 dark:hover:bg-[#1E2A52] active:scale-95',
-  primaryBtn:
-    'bg-gradient-to-r from-indigo-500 via-violet-500 to-amber-500 hover:brightness-110 text-white border border-white/25 shadow-[0_8px_24px_rgba(129,140,248,0.36)] active:scale-[0.98]',
-  adventureCard:
-    'bg-gradient-to-br from-[#312E81] via-[#5B21B6] to-[#7C3AED] text-white border border-amber-200/35 shadow-[0_14px_34px_rgba(109,40,217,0.38),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110 active:scale-[0.99]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#0284C7] text-white border border-sky-300/35 shadow-[0_14px_34px_rgba(14,165,233,0.35),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110 active:scale-[0.99]',
-  traySlot:
-    'bg-indigo-50/80 dark:bg-[#060A18]/90 border-indigo-200/70 dark:border-indigo-300/15 hover:border-amber-300/60',
-  traySlotSelected:
-    'bg-indigo-100/95 dark:bg-[#1B1D4A] border-amber-300 ring-2 ring-amber-300/50 shadow-[0_0_20px_rgba(245,196,81,0.3)] scale-[1.05]',
-  modal:
-    'bg-white/95 dark:bg-[#0B1022]/95 md:backdrop-blur-xl border border-indigo-200/80 dark:border-amber-300/25 shadow-[0_28px_72px_rgba(0,0,0,0.72)]',
-  headerBar:
-    'bg-white/90 dark:bg-[#080D1F]/95 border-b border-indigo-200/60 dark:border-indigo-300/15 md:backdrop-blur-lg',
-  dockBar:
-    'bg-white/95 dark:bg-[#080D1F]/95 border-t border-indigo-200/70 dark:border-indigo-300/15 md:backdrop-blur-lg',
-  displayFont: "font-['Space_Grotesk','Noto_Sans_TC',sans-serif]",
-});
-
-const MECHA_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-slate-50/95 dark:bg-[#0D131F]/90 border border-cyan-500/40 dark:border-cyan-400/25 shadow-[0_10px_28px_rgba(0,229,255,0.10)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(0,229,255,0.14)]',
-  cardHover:
-    'hover:border-cyan-400/85 hover:shadow-[0_0_24px_rgba(0,229,255,0.25)] hover:-translate-y-0.5',
-  subSurface:
-    'bg-slate-100/90 dark:bg-[#070B14]/90 border border-cyan-500/25 dark:border-cyan-400/15',
-  boardFrame:
-    'bg-slate-50/95 dark:bg-[#090E18]/95 border-2 border-cyan-500/55 dark:border-cyan-400/40 shadow-[0_18px_48px_rgba(0,229,255,0.18),0_5px_0_#0E7490] dark:shadow-[0_24px_60px_rgba(0,0,0,0.80),0_5px_0_#062C3B]',
-  cellRadius: 'rounded-[3px]',
-  emptyCell:
-    'bg-slate-200/85 dark:bg-[#060911] border-cyan-500/20 dark:border-cyan-400/15',
-  iconBtn:
-    'bg-white dark:bg-[#131C2D] border border-cyan-500/40 dark:border-cyan-400/25 border-b-[3px] border-b-cyan-700/50 dark:border-b-[#04070E] text-slate-900 dark:text-cyan-100 hover:bg-cyan-50 dark:hover:bg-[#19263D] active:border-b active:translate-y-[2px]',
-  primaryBtn:
-    'bg-gradient-to-r from-[#00B4D8] via-[#2979FF] to-[#00E5FF] hover:brightness-110 text-slate-950 font-black border-b-[4px] border-b-[#0369A1] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_24px_rgba(0,229,255,0.34)]',
-  adventureCard:
-    'bg-gradient-to-br from-[#FF2A6D] via-[#D9266B] to-[#991B48] text-white border border-pink-300/40 border-b-[5px] border-b-[#590D29] shadow-[0_14px_34px_rgba(255,42,109,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#0284C7] via-[#00B4D8] to-[#0E7490] text-white border border-cyan-300/45 border-b-[5px] border-b-[#083344] shadow-[0_14px_34px_rgba(0,229,255,0.32)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  traySlot:
-    'bg-slate-100 dark:bg-[#070B14] border-cyan-500/30 dark:border-cyan-400/20 hover:border-cyan-400/65',
-  traySlotSelected:
-    'bg-cyan-50 dark:bg-[#0F243B] border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_20px_rgba(0,229,255,0.35)] scale-[1.05]',
-  modal:
-    'bg-slate-50 dark:bg-[#0B101D] border border-cyan-500/45 dark:border-cyan-400/30 shadow-[0_28px_70px_rgba(0,0,0,0.78)]',
-  headerBar:
-    'bg-white/95 dark:bg-[#080C16]/95 border-b border-cyan-500/25 md:backdrop-blur-lg',
-  dockBar:
-    'bg-white/95 dark:bg-[#080C16]/95 border-t border-cyan-500/25 md:backdrop-blur-lg',
-  displayFont: "font-['Space_Grotesk','Noto_Sans_TC',sans-serif]",
-});
-
-const KNIGHT_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-[#F8F5EE]/95 dark:bg-[#181B24]/95 border border-amber-500/30 dark:border-amber-400/25 shadow-[0_10px_28px_rgba(30,41,59,0.10)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.08)]',
-  cardHover:
-    'hover:border-amber-400/75 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(234,179,8,0.18)]',
-  subSurface:
-    'bg-[#EFE9DC] dark:bg-[#11131A]/90 border border-slate-300/80 dark:border-slate-700/80',
-  boardFrame:
-    'bg-[#FBF9F4]/95 dark:bg-[#151822]/95 border-2 border-amber-500/50 dark:border-amber-400/40 shadow-[0_20px_48px_rgba(15,23,42,0.18),0_6px_0_#94A3B8] dark:shadow-[0_24px_60px_rgba(0,0,0,0.78),0_6px_0_#0A0C12]',
-  cellRadius: 'rounded-[5px]',
-  emptyCell:
-    'bg-[#E6DFD1] dark:bg-[#0E1017] border-slate-300/90 dark:border-slate-700/60',
-  iconBtn:
-    'bg-[#FBF9F4] dark:bg-[#222634] border border-amber-500/35 dark:border-slate-600 border-b-[3px] border-b-slate-400 dark:border-b-[#080A0F] text-slate-900 dark:text-amber-100 hover:bg-amber-50/70 dark:hover:bg-[#2B3042] active:border-b active:translate-y-[2px]',
-  primaryBtn:
-    'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:brightness-110 text-white border border-amber-300/40 border-b-[4px] border-b-[#1E3A8A] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_22px_rgba(37,99,235,0.34)]',
-  adventureCard:
-    'bg-gradient-to-br from-[#1E3A8A] via-[#2563EB] to-[#172554] text-amber-50 border border-amber-300/40 border-b-[5px] border-b-[#0F172A] shadow-[0_14px_34px_rgba(30,58,138,0.38)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#7F1D1D] text-amber-50 border border-amber-300/35 border-b-[5px] border-b-[#450A0A] shadow-[0_14px_34px_rgba(185,28,28,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  traySlot:
-    'bg-[#EBE4D6] dark:bg-[#10131C] border-slate-300 dark:border-slate-700 hover:border-amber-400/60',
-  traySlotSelected:
-    'bg-amber-50 dark:bg-[#232A3E] border-amber-400 ring-2 ring-amber-400/55 shadow-[0_8px_22px_rgba(234,179,8,0.28)] scale-[1.05]',
-  modal:
-    'bg-[#FAF7F0] dark:bg-[#161923] border border-amber-500/40 dark:border-amber-400/25 shadow-[0_28px_70px_rgba(0,0,0,0.75)]',
-  headerBar:
-    'bg-[#FAF7F0]/95 dark:bg-[#141720]/95 border-b border-amber-500/20 md:backdrop-blur-lg',
-  dockBar:
-    'bg-[#FAF7F0]/95 dark:bg-[#141720]/95 border-t border-amber-500/20 md:backdrop-blur-lg',
-  displayFont: "font-['Outfit','Noto_Sans_TC',sans-serif]",
-});
-
-const CINNACLOUD_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-white/90 dark:bg-[#1B2B4A]/90 md:backdrop-blur-md border border-sky-200/90 dark:border-sky-300/25 shadow-[0_10px_30px_rgba(110,198,255,0.18)] dark:shadow-[0_14px_36px_rgba(15,28,58,0.52),inset_0_1px_0_rgba(255,255,255,0.14)]',
-  cardHover:
-    'hover:border-pink-300/80 dark:hover:border-sky-300/55 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(110,198,255,0.28)]',
-  subSurface:
-    'bg-[#EFF8FF] dark:bg-[#14223D] border border-sky-200/80 dark:border-sky-300/20',
-  boardFrame:
-    'bg-[#FFFDF9]/95 dark:bg-[#162542]/95 border-2 border-sky-200 dark:border-sky-300/35 shadow-[0_18px_46px_rgba(110,198,255,0.24),0_6px_0_#BAE6FD] dark:shadow-[0_24px_60px_rgba(10,18,38,0.62),0_6px_0_#0E1A30]',
-  cellRadius: 'rounded-[8px]',
-  emptyCell:
-    'bg-[#E6F4FF] dark:bg-[#0F1B33] border-sky-200/90 dark:border-sky-300/15',
-  iconBtn:
-    'bg-white dark:bg-[#223559] border border-sky-200 dark:border-sky-300/25 border-b-[3px] border-b-sky-300/80 dark:border-b-[#0E1A30] text-sky-900 dark:text-sky-100 hover:bg-sky-50 dark:hover:bg-[#2B436E] active:border-b active:translate-y-[2px]',
-  primaryBtn:
-    'bg-gradient-to-b from-[#60B8FF] to-[#3B9EFF] hover:brightness-105 text-white border-b-[4px] border-b-[#1D6FD6] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_22px_rgba(96,184,255,0.38)]',
-  adventureCard:
-    'bg-gradient-to-br from-[#5CB8FF] via-[#7CC8FF] to-[#3898EC] text-white border border-white/45 border-b-[5px] border-b-[#1E6BB8] shadow-[0_14px_32px_rgba(92,184,255,0.36)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#FF8FAB] via-[#FFA4BD] to-[#EC6F94] text-white border border-white/45 border-b-[5px] border-b-[#B83B63] shadow-[0_14px_32px_rgba(255,143,171,0.34)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  traySlot:
-    'bg-[#F2F9FF] dark:bg-[#13203A] border-sky-200/85 dark:border-sky-300/20 hover:bg-white dark:hover:bg-[#1D3052]',
-  traySlotSelected:
-    'bg-pink-50 dark:bg-[#273B63] border-pink-400 ring-2 ring-sky-300/75 shadow-[0_8px_20px_rgba(110,198,255,0.35)] scale-[1.06]',
-  modal:
-    'bg-[#FFFDFB] dark:bg-[#182745] border border-sky-200 dark:border-sky-300/30 shadow-[0_28px_70px_rgba(15,35,75,0.45)]',
-  headerBar:
-    'bg-[#FFFDFB]/95 dark:bg-[#162440]/95 border-b border-sky-200/80 dark:border-sky-300/20 md:backdrop-blur-lg',
-  dockBar:
-    'bg-[#FFFDFB]/95 dark:bg-[#162440]/95 border-t border-sky-200/80 dark:border-sky-300/20 md:backdrop-blur-lg',
-  displayFont: "font-['Fredoka','Plus_Jakarta_Sans','Noto_Sans_TC',sans-serif]",
-});
-
-const IMPERIAL_THEME_CLASSES: ThemeClassRecipe = Object.freeze({
-  card: 'bg-[#FBF8F1]/95 dark:bg-[#17130E]/95 border border-amber-500/35 dark:border-amber-400/25 shadow-[0_10px_30px_rgba(180,120,20,0.10)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(251,191,36,0.12)]',
-  cardHover:
-    'hover:border-amber-400/75 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(234,179,8,0.22)]',
-  subSurface:
-    'bg-[#F3ECE0] dark:bg-[#0F0C08]/90 border border-amber-500/25 dark:border-amber-400/15',
-  boardFrame:
-    'bg-[#FAF5EB]/95 dark:bg-[#14100B]/95 border-2 border-amber-500/55 dark:border-amber-400/40 shadow-[0_20px_48px_rgba(120,80,10,0.18),0_6px_0_#C29B47] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75),0_6px_0_#452F0C]',
-  cellRadius: 'rounded-[6px]',
-  emptyCell:
-    'bg-[#ECE3D3] dark:bg-[#0C0906] border-amber-500/25 dark:border-amber-400/15',
-  iconBtn:
-    'bg-[#FBF8F1] dark:bg-[#221C14] border border-amber-500/40 dark:border-amber-400/25 border-b-[3px] border-b-amber-700/45 dark:border-b-[#090704] text-amber-950 dark:text-amber-100 hover:bg-amber-50 dark:hover:bg-[#2D251A] active:border-b active:translate-y-[2px]',
-  primaryBtn:
-    'bg-gradient-to-b from-[#F59E0B] via-[#D97706] to-[#B45309] hover:brightness-105 text-amber-950 font-black border-b-[4px] border-b-[#78350F] active:border-b-0 active:translate-y-[3px] shadow-[0_8px_22px_rgba(217,119,6,0.35)]',
-  adventureCard:
-    'bg-gradient-to-br from-[#991B1B] via-[#B91C1C] to-[#7F1D1D] text-amber-50 border border-amber-300/40 border-b-[5px] border-b-[#450A0A] shadow-[0_14px_34px_rgba(153,27,27,0.38)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  infiniteCard:
-    'bg-gradient-to-br from-[#14532D] via-[#15803D] to-[#0F4C3A] text-amber-50 border border-amber-300/35 border-b-[5px] border-b-[#052E16] shadow-[0_14px_34px_rgba(21,128,61,0.35)] hover:brightness-105 active:border-b-[2px] active:translate-y-[3px]',
-  traySlot:
-    'bg-[#EFE6D6] dark:bg-[#0D0A07] border-amber-500/25 dark:border-amber-400/15 hover:bg-amber-50 dark:hover:bg-[#1E1810]',
-  traySlotSelected:
-    'bg-amber-50 dark:bg-[#2B2111] border-amber-400 ring-2 ring-amber-400/55 shadow-[0_8px_22px_rgba(234,179,8,0.30)] scale-[1.05]',
-  modal:
-    'bg-[#FAF5EB] dark:bg-[#15110C] border border-amber-500/45 dark:border-amber-400/30 shadow-[0_28px_70px_rgba(0,0,0,0.72)]',
-  headerBar:
-    'bg-[#FAF5EB]/95 dark:bg-[#14100B]/95 border-b border-amber-500/25 md:backdrop-blur-lg',
-  dockBar:
-    'bg-[#FAF5EB]/95 dark:bg-[#14100B]/95 border-t border-amber-500/25 md:backdrop-blur-lg',
-  displayFont: "font-['Outfit','Noto_Sans_TC',sans-serif]",
-});
-
-/**
- * Returns pre-allocated frozen theme-tailored Tailwind class recipes (zero per-render allocation).
- */
 export function getThemeClasses(styleTheme: StyleThemeId): ThemeClassRecipe {
-  if (styleTheme === 'nebula') return NEBULA_THEME_CLASSES;
-  if (styleTheme === 'mecha') return MECHA_THEME_CLASSES;
-  if (styleTheme === 'knight') return KNIGHT_THEME_CLASSES;
-  if (styleTheme === 'cinnacloud') return CINNACLOUD_THEME_CLASSES;
-  if (styleTheme === 'imperial') return IMPERIAL_THEME_CLASSES;
-  return TOYBOX_THEME_CLASSES;
+  const id = normalizeStyleTheme(styleTheme);
+
+  switch (id) {
+    case 'nordic':
+      return {
+        isDark: false,
+        accentColor: '#3A86C8',
+        card: 'bg-white/95 border border-[#D4DEE9] shadow-[0_10px_26px_rgba(30,41,59,0.08)] text-slate-900',
+        cardHover:
+          'hover:border-sky-300 hover:shadow-[0_14px_30px_rgba(58,134,200,0.14)] active:scale-[0.99]',
+        modal:
+          'bg-[#F9FBFE]/95 border border-[#CBD5E1] shadow-[0_24px_60px_rgba(15,23,42,0.22)] text-slate-900',
+        subSurface: 'bg-[#EBF0F6] border border-[#D5DFE9] text-slate-800',
+        iconBtn:
+          'bg-white border border-[#CBD5E1] text-slate-700 hover:bg-slate-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-sky-500 to-blue-600 text-white border-b-4 border-blue-800 shadow-[0_6px_16px_rgba(37,99,235,0.26)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#DFE7F0]/95 border-[4px] border-[#CBD5E1] shadow-[0_18px_38px_rgba(30,41,59,0.14),0_6px_0_#B8C5D4] ring-1 ring-white/85 rounded-2xl',
+        emptyCell:
+          'bg-[#ECF1F7] border border-[#C6D2E0] shadow-inner',
+        cellRadius: 'rounded-[6px]',
+        traySlot:
+          'bg-white/95 border border-[#D5DFE9] shadow-sm rounded-2xl',
+        traySlotSelected:
+          'bg-sky-50 border-2 border-sky-500 shadow-[0_0_16px_rgba(56,189,248,0.28)] rounded-2xl',
+        dockBar:
+          'bg-white/95 md:backdrop-blur-md border-t border-[#CBD5E1] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]',
+        adventureCard:
+          'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white border border-sky-300/40 border-b-4 border-b-indigo-900 shadow-[0_14px_30px_rgba(37,99,235,0.28)]',
+        infiniteCard:
+          'bg-gradient-to-br from-teal-500 via-cyan-600 to-sky-700 text-white border border-teal-300/40 border-b-4 border-b-sky-900 shadow-[0_14px_30px_rgba(13,148,136,0.25)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'matcha':
+      return {
+        isDark: false,
+        accentColor: '#4C8C4A',
+        card: 'bg-[#FAFDF6]/95 border border-[#C4D7B2] shadow-[0_12px_28px_rgba(30,53,36,0.09)] text-[#1E3524]',
+        cardHover:
+          'hover:border-emerald-400 hover:shadow-[0_14px_30px_rgba(34,84,61,0.14)] active:scale-[0.99]',
+        modal:
+          'bg-[#FAFDF6]/95 border border-[#B7CCA3] shadow-[0_24px_60px_rgba(20,40,24,0.24)] text-[#1E3524]',
+        subSurface: 'bg-[#E9F1DF] border border-[#C4D7B2] text-[#1E3524]',
+        iconBtn:
+          'bg-[#FAFDF6] border border-[#B7CCA3] text-[#284730] hover:bg-[#EEF5E5] shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-emerald-600 to-green-700 text-white border-b-4 border-green-900 shadow-[0_6px_16px_rgba(21,128,61,0.28)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#DCE6D0]/95 border-[5px] border-[#84A974] shadow-[0_18px_38px_rgba(34,84,61,0.16),0_7px_0_#6B8F5B] ring-2 ring-[#F4F7EE] rounded-[24px]',
+        emptyCell:
+          'bg-[#EDF3E4] border border-[#B4CAA0] shadow-inner',
+        cellRadius: 'rounded-[7px]',
+        traySlot:
+          'bg-[#FAFDF6]/95 border border-[#C4D7B2] shadow-sm rounded-[20px]',
+        traySlotSelected:
+          'bg-emerald-50 border-2 border-emerald-600 shadow-[0_0_16px_rgba(16,185,129,0.28)] rounded-[20px]',
+        dockBar:
+          'bg-[#FAFDF6]/95 md:backdrop-blur-md border-t border-[#B7CCA3] shadow-[0_-8px_24px_rgba(20,40,24,0.08)]',
+        adventureCard:
+          'bg-gradient-to-br from-emerald-600 via-green-700 to-teal-800 text-white border border-emerald-300/40 border-b-4 border-b-green-950 shadow-[0_14px_30px_rgba(21,128,61,0.28)]',
+        infiniteCard:
+          'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700 text-white border border-amber-300/40 border-b-4 border-b-amber-900 shadow-[0_14px_30px_rgba(217,119,6,0.26)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'sunset':
+      return {
+        isDark: false,
+        accentColor: '#F97316',
+        card: 'bg-white/95 border border-[#FED7AA] shadow-[0_12px_30px_rgba(234,88,12,0.12)] text-[#431407]',
+        cardHover:
+          'hover:border-orange-400 hover:shadow-[0_16px_34px_rgba(249,115,22,0.18)] active:scale-[0.99]',
+        modal:
+          'bg-[#FFFBF7]/95 border border-[#FDBA74] shadow-[0_24px_60px_rgba(124,45,18,0.25)] text-[#431407]',
+        subSurface: 'bg-[#FFEBDD] border border-[#FED7AA] text-[#7C2D12]',
+        iconBtn:
+          'bg-white border border-[#FED7AA] text-[#9A3412] hover:bg-orange-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-r from-orange-500 via-rose-500 to-pink-500 text-white border-b-4 border-rose-700 shadow-[0_6px_18px_rgba(244,63,94,0.32)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#FFE0CC]/95 border-[5px] border-[#FB923C] shadow-[0_18px_40px_rgba(234,88,12,0.18),0_7px_0_#EA580C] ring-2 ring-white/85 rounded-[26px]',
+        emptyCell:
+          'bg-[#FFF7F0] border border-[#FDBA74]/85 shadow-inner',
+        cellRadius: 'rounded-[8px]',
+        traySlot:
+          'bg-white/95 border border-[#FED7AA] shadow-sm rounded-[22px]',
+        traySlotSelected:
+          'bg-orange-50 border-2 border-orange-500 shadow-[0_0_16px_rgba(249,115,22,0.3)] rounded-[22px]',
+        dockBar:
+          'bg-[#FFFBF7]/95 md:backdrop-blur-md border-t border-[#FED7AA] shadow-[0_-8px_24px_rgba(234,88,12,0.12)]',
+        adventureCard:
+          'bg-gradient-to-br from-orange-500 via-rose-500 to-pink-600 text-white border border-orange-200/45 border-b-4 border-b-rose-800 shadow-[0_14px_30px_rgba(244,63,94,0.3)]',
+        infiniteCard:
+          'bg-gradient-to-br from-violet-500 via-fuchsia-500 to-rose-500 text-white border border-pink-200/45 border-b-4 border-b-purple-800 shadow-[0_14px_30px_rgba(168,85,247,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'nebula':
+      return {
+        isDark: true,
+        accentColor: '#38BDF8',
+        card: 'bg-[#0F1733]/95 border border-indigo-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.58)] text-slate-50',
+        cardHover:
+          'hover:border-sky-400/65 hover:shadow-[0_16px_38px_rgba(56,189,248,0.22)] active:scale-[0.99]',
+        modal:
+          'bg-[#0D132B]/95 border border-indigo-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.8)] text-slate-50',
+        subSurface:
+          'bg-[#172147]/90 border border-indigo-400/30 text-sky-100',
+        iconBtn:
+          'bg-[#172247] border border-indigo-400/40 text-sky-100 hover:bg-[#1E2C5C] shadow-md active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white border-b-4 border-indigo-900 shadow-[0_6px_20px_rgba(56,189,248,0.35)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#0D132B]/90 border-[4px] border-indigo-400/50 shadow-[0_20px_50px_rgba(2,6,23,0.78),0_0_28px_rgba(99,102,241,0.22),0_6px_0_#1E1B4B] ring-1 ring-sky-300/30 rounded-[24px]',
+        emptyCell:
+          'bg-[#131C3A] border border-indigo-400/25 shadow-inner',
+        cellRadius: 'rounded-[6px]',
+        traySlot:
+          'bg-[#0F1733]/95 border border-indigo-400/35 shadow-md rounded-[22px]',
+        traySlotSelected:
+          'bg-[#18244D] border-2 border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.35)] rounded-[22px]',
+        dockBar:
+          'bg-[#0D132B]/95 md:backdrop-blur-md border-t border-indigo-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.55)]',
+        adventureCard:
+          'bg-gradient-to-br from-sky-500 via-indigo-600 to-violet-700 text-white border border-sky-300/40 border-b-4 border-b-indigo-950 shadow-[0_14px_34px_rgba(56,189,248,0.32)]',
+        infiniteCard:
+          'bg-gradient-to-br from-fuchsia-600 via-purple-700 to-indigo-800 text-white border border-fuchsia-300/40 border-b-4 border-b-purple-950 shadow-[0_14px_34px_rgba(192,132,252,0.3)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'cinnamoroll':
+      return {
+        isDark: false,
+        accentColor: '#38BDF8',
+        card: 'bg-white/95 border border-sky-200 shadow-[0_12px_32px_rgba(56,189,248,0.14)] text-sky-950',
+        cardHover:
+          'hover:border-sky-400 hover:shadow-[0_16px_34px_rgba(56,189,248,0.22)] active:scale-[0.99]',
+        modal:
+          'bg-[#F8FCFF]/95 border-2 border-sky-200 shadow-[0_24px_60px_rgba(14,165,233,0.24)] text-sky-950',
+        subSurface: 'bg-sky-50/95 border border-sky-200 text-sky-900',
+        iconBtn:
+          'bg-white border-2 border-sky-200 text-sky-800 hover:bg-sky-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-sky-400 to-sky-600 text-white border-b-4 border-sky-800 shadow-[0_6px_16px_rgba(14,165,233,0.32)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#D9F0FF]/95 border-[5px] border-sky-300 shadow-[0_18px_40px_rgba(56,189,248,0.22),0_7px_0_#7DD3FC] ring-4 ring-white/90 rounded-[30px]',
+        emptyCell: 'bg-[#F7FCFF] border border-sky-200 shadow-inner',
+        cellRadius: 'rounded-[10px]',
+        traySlot:
+          'bg-white/95 border-2 border-sky-200 shadow-sm rounded-[24px]',
+        traySlotSelected:
+          'bg-sky-50 border-2 border-sky-400 shadow-[0_0_18px_rgba(56,189,248,0.34)] rounded-[24px]',
+        dockBar:
+          'bg-[#F8FCFF]/95 md:backdrop-blur-md border-t border-sky-200 shadow-[0_-8px_24px_rgba(56,189,248,0.14)]',
+        adventureCard:
+          'bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600 text-white border border-white/50 border-b-4 border-b-blue-800 shadow-[0_14px_30px_rgba(14,165,233,0.32)]',
+        infiniteCard:
+          'bg-gradient-to-br from-pink-400 via-rose-400 to-purple-500 text-white border border-white/50 border-b-4 border-b-purple-800 shadow-[0_14px_30px_rgba(244,114,182,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'mymelody':
+      return {
+        isDark: false,
+        accentColor: '#F472B6',
+        card: 'bg-white/95 border border-pink-200 shadow-[0_12px_32px_rgba(244,114,182,0.15)] text-[#6B1D45]',
+        cardHover:
+          'hover:border-pink-400 hover:shadow-[0_16px_34px_rgba(244,114,182,0.24)] active:scale-[0.99]',
+        modal:
+          'bg-[#FFF9FB]/95 border-2 border-pink-200 shadow-[0_24px_60px_rgba(219,39,119,0.24)] text-[#6B1D45]',
+        subSurface: 'bg-pink-50/95 border border-pink-200 text-[#831843]',
+        iconBtn:
+          'bg-white border-2 border-pink-200 text-[#9D174D] hover:bg-pink-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-pink-400 to-rose-500 text-white border-b-4 border-rose-700 shadow-[0_6px_16px_rgba(244,63,94,0.32)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#FFD6E8]/95 border-[5px] border-[#F472B6] shadow-[0_18px_40px_rgba(244,114,182,0.22),0_7px_0_#EC4899] ring-4 ring-white/90 rounded-[30px]',
+        emptyCell: 'bg-[#FFF8FB] border border-[#F9A8D4] shadow-inner',
+        cellRadius: 'rounded-[10px]',
+        traySlot:
+          'bg-white/95 border-2 border-pink-200 shadow-sm rounded-[24px]',
+        traySlotSelected:
+          'bg-pink-50 border-2 border-pink-400 shadow-[0_0_18px_rgba(244,114,182,0.35)] rounded-[24px]',
+        dockBar:
+          'bg-[#FFF9FB]/95 md:backdrop-blur-md border-t border-pink-200 shadow-[0_-8px_24px_rgba(244,114,182,0.14)]',
+        adventureCard:
+          'bg-gradient-to-br from-pink-400 via-rose-500 to-pink-600 text-white border border-white/50 border-b-4 border-b-rose-800 shadow-[0_14px_30px_rgba(244,63,94,0.3)]',
+        infiniteCard:
+          'bg-gradient-to-br from-sky-400 via-blue-400 to-indigo-500 text-white border border-white/50 border-b-4 border-b-indigo-800 shadow-[0_14px_30px_rgba(56,189,248,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'kuromi':
+      return {
+        isDark: true,
+        accentColor: '#EC4899',
+        card: 'bg-[#1A1329]/95 border border-pink-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.65)] text-pink-50',
+        cardHover:
+          'hover:border-pink-400/70 hover:shadow-[0_16px_38px_rgba(236,72,153,0.25)] active:scale-[0.99]',
+        modal:
+          'bg-[#171124]/95 border border-pink-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.85)] text-pink-50',
+        subSurface:
+          'bg-[#251C3A]/90 border border-purple-400/30 text-pink-100',
+        iconBtn:
+          'bg-[#261D3B] border border-pink-400/40 text-pink-100 hover:bg-[#31254D] shadow-md active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white border-b-4 border-purple-900 shadow-[0_6px_20px_rgba(236,72,153,0.4)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#1D162E]/95 border-[4px] border-pink-400/55 shadow-[0_20px_50px_rgba(0,0,0,0.78),0_0_26px_rgba(236,72,153,0.22),0_6px_0_#090611] ring-2 ring-purple-400/35 rounded-[26px]',
+        emptyCell:
+          'bg-[#251C3B] border border-purple-400/25 shadow-inner',
+        cellRadius: 'rounded-[8px]',
+        traySlot:
+          'bg-[#1A1329]/95 border border-pink-400/35 shadow-md rounded-[22px]',
+        traySlotSelected:
+          'bg-[#2A1D42] border-2 border-pink-400 shadow-[0_0_20px_rgba(236,72,153,0.38)] rounded-[22px]',
+        dockBar:
+          'bg-[#171124]/95 md:backdrop-blur-md border-t border-pink-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.6)]',
+        adventureCard:
+          'bg-gradient-to-br from-pink-500 via-fuchsia-600 to-purple-700 text-white border border-pink-300/45 border-b-4 border-b-purple-950 shadow-[0_14px_34px_rgba(236,72,153,0.35)]',
+        infiniteCard:
+          'bg-gradient-to-br from-purple-600 via-indigo-700 to-slate-900 text-white border border-purple-300/40 border-b-4 border-b-slate-950 shadow-[0_14px_34px_rgba(168,85,247,0.3)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'pompompurin':
+      return {
+        isDark: false,
+        accentColor: '#D97706',
+        card: 'bg-[#FFFEF7]/95 border border-[#D97706]/35 shadow-[0_12px_30px_rgba(146,64,14,0.13)] text-[#5C2D0C]',
+        cardHover:
+          'hover:border-amber-500 hover:shadow-[0_16px_34px_rgba(217,119,6,0.2)] active:scale-[0.99]',
+        modal:
+          'bg-[#FFFDF5]/95 border-2 border-[#D97706]/45 shadow-[0_24px_60px_rgba(120,53,15,0.25)] text-[#5C2D0C]',
+        subSurface:
+          'bg-[#FEF3C7]/90 border border-[#F59E0B]/40 text-[#78350F]',
+        iconBtn:
+          'bg-white border-2 border-[#D97706]/35 text-[#78350F] hover:bg-amber-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-amber-500 to-amber-700 text-white border-b-4 border-amber-950 shadow-[0_6px_16px_rgba(180,83,9,0.34)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#FEF08A]/95 border-[5px] border-[#92400E] shadow-[0_18px_38px_rgba(146,64,14,0.2),0_7px_0_#78350F] ring-4 ring-[#FFFDF0] rounded-[28px]',
+        emptyCell:
+          'bg-[#FFFDF2] border border-[#D97706]/40 shadow-inner',
+        cellRadius: 'rounded-[10px]',
+        traySlot:
+          'bg-[#FFFEF7]/95 border-2 border-[#D97706]/35 shadow-sm rounded-[24px]',
+        traySlotSelected:
+          'bg-amber-50 border-2 border-amber-600 shadow-[0_0_18px_rgba(245,158,11,0.34)] rounded-[24px]',
+        dockBar:
+          'bg-[#FFFDF5]/95 md:backdrop-blur-md border-t border-amber-300 shadow-[0_-8px_24px_rgba(146,64,14,0.12)]',
+        adventureCard:
+          'bg-gradient-to-br from-amber-500 via-amber-600 to-yellow-700 text-white border border-amber-200/45 border-b-4 border-b-amber-950 shadow-[0_14px_30px_rgba(217,119,6,0.3)]',
+        infiniteCard:
+          'bg-gradient-to-br from-orange-500 via-amber-700 to-stone-800 text-white border border-orange-200/40 border-b-4 border-b-stone-950 shadow-[0_14px_30px_rgba(180,83,9,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'pochacco':
+      return {
+        isDark: false,
+        accentColor: '#EF4444',
+        card: 'bg-white/95 border border-slate-300 shadow-[0_12px_28px_rgba(15,23,42,0.1)] text-slate-900',
+        cardHover:
+          'hover:border-red-400 hover:shadow-[0_16px_32px_rgba(239,68,68,0.16)] active:scale-[0.99]',
+        modal:
+          'bg-white/95 border-2 border-slate-800 shadow-[0_24px_60px_rgba(15,23,42,0.26)] text-slate-900',
+        subSurface: 'bg-slate-100 border border-slate-300 text-slate-800',
+        iconBtn:
+          'bg-white border-2 border-slate-800 text-slate-900 hover:bg-slate-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-red-500 to-red-600 text-white border-b-4 border-red-800 shadow-[0_6px_16px_rgba(239,68,68,0.32)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-white/95 border-[5px] border-slate-800 shadow-[0_18px_38px_rgba(15,23,42,0.18),0_7px_0_#1E293B] ring-4 ring-red-500/20 rounded-[24px]',
+        emptyCell:
+          'bg-white border-2 border-slate-300 shadow-inner',
+        cellRadius: 'rounded-[8px]',
+        traySlot:
+          'bg-white/95 border-2 border-slate-800/80 shadow-sm rounded-[20px]',
+        traySlotSelected:
+          'bg-red-50 border-2 border-red-500 shadow-[0_0_18px_rgba(239,68,68,0.32)] rounded-[20px]',
+        dockBar:
+          'bg-white/95 md:backdrop-blur-md border-t-2 border-slate-800 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
+        adventureCard:
+          'bg-gradient-to-br from-red-500 via-rose-600 to-red-700 text-white border border-white/40 border-b-4 border-b-red-950 shadow-[0_14px_30px_rgba(239,68,68,0.3)]',
+        infiniteCard:
+          'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-800 text-white border border-white/40 border-b-4 border-b-slate-950 shadow-[0_14px_30px_rgba(16,185,129,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'hangyodon':
+      return {
+        isDark: false,
+        accentColor: '#06B6D4',
+        card: 'bg-white/95 border border-[#5EEAD4] shadow-[0_12px_30px_rgba(13,148,136,0.14)] text-[#0F4C5C]',
+        cardHover:
+          'hover:border-cyan-500 hover:shadow-[0_16px_34px_rgba(6,182,212,0.22)] active:scale-[0.99]',
+        modal:
+          'bg-[#F5FFFD]/95 border-2 border-[#2DD4BF] shadow-[0_24px_60px_rgba(8,145,178,0.25)] text-[#0F4C5C]',
+        subSurface:
+          'bg-[#CCFBF1]/90 border border-[#5EEAD4] text-[#0F4C5C]',
+        iconBtn:
+          'bg-white border-2 border-[#5EEAD4] text-[#0F4C5C] hover:bg-teal-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-cyan-500 to-teal-600 text-white border-b-4 border-teal-800 shadow-[0_6px_16px_rgba(6,182,212,0.34)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#B2F5EA]/95 border-[5px] border-[#0891B2] shadow-[0_18px_40px_rgba(8,145,178,0.22),0_7px_0_#0E7490] ring-4 ring-white/85 rounded-[28px]',
+        emptyCell:
+          'bg-[#F0FDFA] border border-[#2DD4BF]/60 shadow-inner',
+        cellRadius: 'rounded-[10px]',
+        traySlot:
+          'bg-white/95 border-2 border-[#5EEAD4] shadow-sm rounded-[24px]',
+        traySlotSelected:
+          'bg-cyan-50 border-2 border-cyan-500 shadow-[0_0_18px_rgba(6,182,212,0.34)] rounded-[24px]',
+        dockBar:
+          'bg-[#F5FFFD]/95 md:backdrop-blur-md border-t border-[#5EEAD4] shadow-[0_-8px_24px_rgba(8,145,178,0.14)]',
+        adventureCard:
+          'bg-gradient-to-br from-cyan-500 via-teal-600 to-sky-700 text-white border border-white/45 border-b-4 border-b-teal-950 shadow-[0_14px_30px_rgba(6,182,212,0.3)]',
+        infiniteCard:
+          'bg-gradient-to-br from-rose-500 via-pink-500 to-teal-600 text-white border border-white/45 border-b-4 border-b-rose-900 shadow-[0_14px_30px_rgba(244,63,94,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'hellokitty':
+      return {
+        isDark: false,
+        accentColor: '#EF4444',
+        card: 'bg-white/95 border border-red-200 shadow-[0_12px_30px_rgba(239,68,68,0.13)] text-slate-900',
+        cardHover:
+          'hover:border-red-400 hover:shadow-[0_16px_34px_rgba(239,68,68,0.22)] active:scale-[0.99]',
+        modal:
+          'bg-[#FFF9FA]/95 border-2 border-red-300 shadow-[0_24px_60px_rgba(220,38,38,0.24)] text-slate-900',
+        subSurface: 'bg-red-50/90 border border-red-200 text-red-950',
+        iconBtn:
+          'bg-white border-2 border-red-200 text-red-900 hover:bg-red-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-red-500 to-rose-600 text-white border-b-4 border-red-800 shadow-[0_6px_16px_rgba(239,68,68,0.35)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#FFE4E6]/95 border-[5px] border-red-400 shadow-[0_18px_40px_rgba(239,68,68,0.2),0_7px_0_#DC2626] ring-4 ring-white/95 rounded-[28px]',
+        emptyCell:
+          'bg-[#FFFBFB] border border-red-200 shadow-inner',
+        cellRadius: 'rounded-[10px]',
+        traySlot:
+          'bg-white/95 border-2 border-red-200 shadow-sm rounded-[24px]',
+        traySlotSelected:
+          'bg-red-50 border-2 border-red-500 shadow-[0_0_18px_rgba(239,68,68,0.34)] rounded-[24px]',
+        dockBar:
+          'bg-[#FFF9FA]/95 md:backdrop-blur-md border-t border-red-200 shadow-[0_-8px_24px_rgba(239,68,68,0.12)]',
+        adventureCard:
+          'bg-gradient-to-br from-red-500 via-rose-600 to-pink-600 text-white border border-white/45 border-b-4 border-b-rose-900 shadow-[0_14px_30px_rgba(239,68,68,0.32)]',
+        infiniteCard:
+          'bg-gradient-to-br from-blue-500 via-indigo-600 to-red-500 text-white border border-white/45 border-b-4 border-b-indigo-900 shadow-[0_14px_30px_rgba(37,99,235,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'badtzmaru':
+      return {
+        isDark: true,
+        accentColor: '#FACC15',
+        card: 'bg-[#151821]/95 border border-yellow-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.7)] text-zinc-50',
+        cardHover:
+          'hover:border-yellow-400/70 hover:shadow-[0_16px_38px_rgba(250,204,21,0.2)] active:scale-[0.99]',
+        modal:
+          'bg-[#13161E]/95 border border-yellow-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.85)] text-zinc-50',
+        subSurface:
+          'bg-[#1F2330]/90 border border-zinc-700 text-yellow-100',
+        iconBtn:
+          'bg-[#222634] border border-zinc-600 text-zinc-100 hover:bg-[#2C3142] shadow-md active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-yellow-400 to-amber-500 text-zinc-950 font-black border-b-4 border-amber-700 shadow-[0_6px_18px_rgba(250,204,21,0.34)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#171A23]/95 border-[4px] border-yellow-400/55 shadow-[0_20px_50px_rgba(0,0,0,0.82),0_0_24px_rgba(250,204,21,0.18),0_6px_0_#050608] ring-2 ring-zinc-700 rounded-[22px]',
+        emptyCell:
+          'bg-[#202431] border border-zinc-600/45 shadow-inner',
+        cellRadius: 'rounded-[6px]',
+        traySlot:
+          'bg-[#151821]/95 border border-yellow-400/35 shadow-md rounded-[20px]',
+        traySlotSelected:
+          'bg-[#232736] border-2 border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.34)] rounded-[20px]',
+        dockBar:
+          'bg-[#13161E]/95 md:backdrop-blur-md border-t border-yellow-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.65)]',
+        adventureCard:
+          'bg-gradient-to-br from-zinc-800 via-zinc-900 to-black text-yellow-300 border border-yellow-400/50 border-b-4 border-b-yellow-600 shadow-[0_14px_34px_rgba(250,204,21,0.2)]',
+        infiniteCard:
+          'bg-gradient-to-br from-rose-600 via-fuchsia-700 to-zinc-900 text-white border border-rose-400/45 border-b-4 border-b-zinc-950 shadow-[0_14px_34px_rgba(244,63,94,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'toybox':
+    default:
+      return {
+        isDark: false,
+        accentColor: '#EF4444',
+        card: 'bg-white/95 border border-[#E2D4BC] shadow-[0_12px_30px_rgba(78,52,25,0.1)] text-slate-900',
+        cardHover:
+          'hover:border-amber-400 hover:shadow-[0_16px_34px_rgba(245,158,11,0.16)] active:scale-[0.99]',
+        modal:
+          'bg-[#FFFDF9]/95 border-2 border-[#DFCFAF] shadow-[0_24px_60px_rgba(78,52,25,0.24)] text-slate-900',
+        subSurface:
+          'bg-[#F5EDE0]/95 border border-[#DFCFAF] text-amber-950',
+        iconBtn:
+          'bg-white border-2 border-[#DFCFAF] text-amber-950 hover:bg-amber-50 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-b from-amber-400 to-orange-500 text-amber-950 font-black border-b-4 border-orange-700 shadow-[0_6px_16px_rgba(245,158,11,0.32)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'bg-[#E6D6BC]/95 border-[5px] border-[#A67C52] shadow-[0_20px_42px_rgba(78,52,25,0.18),0_7px_0_#8C6239] ring-2 ring-[#FFF8EB] rounded-[26px]',
+        emptyCell:
+          'bg-[#F9F3E7] border border-[#B8986E]/75 shadow-inner',
+        cellRadius: 'rounded-[8px]',
+        traySlot:
+          'bg-white/95 border-2 border-[#DFCFAF] shadow-sm rounded-[22px]',
+        traySlotSelected:
+          'bg-amber-50 border-2 border-amber-500 shadow-[0_0_18px_rgba(245,158,11,0.32)] rounded-[22px]',
+        dockBar:
+          'bg-[#FFFDF9]/95 md:backdrop-blur-md border-t border-[#DFCFAF] shadow-[0_-8px_24px_rgba(78,52,25,0.1)]',
+        adventureCard:
+          'bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 text-white border border-white/40 border-b-4 border-b-orange-800 shadow-[0_14px_30px_rgba(249,115,22,0.3)]',
+        infiniteCard:
+          'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white border border-white/40 border-b-4 border-b-indigo-900 shadow-[0_14px_30px_rgba(37,99,235,0.28)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+  }
 }
