@@ -2,7 +2,11 @@ import React from 'react';
 import { SpecialCellType, StyleThemeId } from '../types';
 import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
 import { getThemeClasses, isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
-import { getSanrioTileImageUrl } from '../utils/sanrioBlockIcons';
+import {
+  getSanrioHeadTileLayers,
+  getSanrioTileImageUrl,
+  isSanrioHeadVariant,
+} from '../utils/sanrioBlockIcons';
 
 interface GridCellProps {
   row?: number;
@@ -44,10 +48,14 @@ const getBlockMaterial = (
   styleTheme: StyleThemeId,
   baseHex: string,
   rawHex: string,
-  is25D = false
+  is25D = false,
+  isHappyHead = false,
+  blinkDelaySec = 0
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
-  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}`;
+  const isSanrioHead = isSanrioThemeId(norm) && isSanrioHeadVariant(rawHex);
+  const delayBucket = isSanrioHead && !isHappyHead ? blinkDelaySec : 0;
+  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}|${isHappyHead ? 1 : 0}|${delayBucket}`;
   const cached = blockMaterialCache.get(key);
   if (cached) return cached;
 
@@ -58,15 +66,36 @@ const getBlockMaterial = (
   let style: React.CSSProperties;
 
   if (isSanrioThemeId(norm)) {
-    // Luxury die-cut shaped official head & signature enamel/porcelain charm (NO square wrapper box!)
-    const tileUrl = getSanrioTileImageUrl(norm, rawHex);
-    style = Object.freeze({
-      backgroundColor: 'transparent',
-      backgroundImage: `url("${tileUrl}")`,
-      backgroundSize: '98% 98%',
-      backgroundPosition: 'center',
-      backgroundRepeat: 'no-repeat',
-    });
+    if (isSanrioHead) {
+      const layers = getSanrioHeadTileLayers(norm);
+      if (isHappyHead) {
+        // Joyful smiling eyes (`◠ ◠`) + blush right before/during line clear!
+        style = Object.freeze({
+          backgroundColor: 'transparent',
+          backgroundImage: `url("${layers.happy}")`,
+          backgroundSize: '98% 98%',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        });
+      } else {
+        // Real-time moving eyes (`--tile-lx`, `--tile-ly`) + organic staggered CSS blinking (`::after`)!
+        style = Object.freeze({
+          backgroundColor: 'transparent',
+          backgroundImage: `url("${layers.eyes}"), url("${layers.base}")`,
+          '--tile-blink-url': `url("${layers.blink}")`,
+          '--tile-blink-delay': `-${delayBucket.toFixed(2)}s`,
+        } as React.CSSProperties);
+      }
+    } else {
+      const tileUrl = getSanrioTileImageUrl(norm, rawHex);
+      style = Object.freeze({
+        backgroundColor: 'transparent',
+        backgroundImage: `url("${tileUrl}")`,
+        backgroundSize: '98% 98%',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      });
+    }
   } else if (norm === 'nebula') {
     style = Object.freeze({
       backgroundImage: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, rgba(253,224,71,0.16) 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
@@ -142,8 +171,11 @@ const getHintStyle = (
 
   const style = isSanrioThemeId(norm)
     ? Object.freeze({
-        ...getBlockMaterial(norm, baseHex, rawHex),
         backgroundColor: 'rgba(254, 240, 138, 0.22)',
+        backgroundImage: `url("${getSanrioTileImageUrl(norm, rawHex)}")`,
+        backgroundSize: '96% 96%',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
       })
     : Object.freeze({
         ...getBlockMaterial(norm, baseHex, rawHex),
@@ -183,9 +215,10 @@ const getStoneStyle = (styleTheme: StyleThemeId): React.CSSProperties => {
 };
 
 /**
- * 100% Crisp Tile Component.
- * Ultra-light single-DOM-node default cells with cached frozen CSS materials & strict layout containment.
- * Sanrio block themes render pure non-square die-cut character heads & boutique charms directly in the slot!
+ * 100% Crisp Single-DOM-Node Tile Component.
+ * Sanrio character-head tiles feature real-time pointer eye tracking (`--tile-lx`, `--tile-ly`),
+ * organic staggered CSS blinking (`::after`), and happy smiling eyes (`◠ ◠`) on imminent line clears
+ * — all strictly inside 1 DOM node per cell!
  */
 const GridCell: React.FC<GridCellProps> = ({
   row,
@@ -232,6 +265,15 @@ const GridCell: React.FC<GridCellProps> = ({
   }
 
   const isFilledBlock = Boolean(mappedColor) && !isGhost && !isHint && special !== 'stone';
+  const isNormalSanrioHead =
+    isFilledBlock &&
+    isSanrioBlock &&
+    special !== 'void' &&
+    special !== 'bomb' &&
+    isSanrioHeadVariant(rawColor);
+  const isHappyHead = isNormalSanrioHead && Boolean(willClear || isClearing);
+  const blinkDelaySec = (((row ?? 0) * 7 + (col ?? 0) * 11) % 13) * 0.37;
+
   const isPresetGold =
     isFilledBlock && activeBlockTheme === 'toybox' && color?.toLowerCase() === '#eab308' && !special;
   const raised25DClass =
@@ -265,13 +307,26 @@ const GridCell: React.FC<GridCellProps> = ({
     cellStyle = BOMB_STYLE;
     tailwindBgClass = 'border-amber-300/70';
   } else if (mappedColor) {
-    cellStyle = getBlockMaterial(activeBlockTheme, mappedColor, rawColor, is25D);
+    cellStyle = getBlockMaterial(
+      activeBlockTheme,
+      mappedColor,
+      rawColor,
+      is25D,
+      isHappyHead,
+      blinkDelaySec
+    );
     tailwindBgClass = isSanrioBlock
       ? 'border-transparent'
       : activeBlockTheme === 'nebula'
       ? 'border-white/30'
       : 'border-black/15 dark:border-white/15';
   }
+
+  const sanrioHeadAnimClass = isNormalSanrioHead
+    ? isHappyHead
+      ? 'sanrio-head-cell-happy'
+      : 'sanrio-head-cell'
+    : '';
 
   const frostGlow =
     special === 'frost'
@@ -319,6 +374,7 @@ const GridCell: React.FC<GridCellProps> = ({
         grid-cell-opt w-full h-full ${radiusClass} border select-none cursor-pointer relative ${overflowCls}
         flex items-center justify-center transition-opacity duration-75
         ${tailwindBgClass}
+        ${sanrioHeadAnimClass}
         ${frostGlow}
         ${anticipatedGlow}
         ${presetGoldHighlight}

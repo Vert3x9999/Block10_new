@@ -1,7 +1,12 @@
 import React, { useId } from 'react';
 import { ShapeDefinition, StyleThemeId } from '../types';
 import { isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
-import { getSanrioTileImageUrl } from '../utils/sanrioBlockIcons';
+import {
+  getSanrioHeadTileLayers,
+  getSanrioTileImageUrl,
+  isSanrioHeadVariant,
+} from '../utils/sanrioBlockIcons';
+import { retryImageOnError } from '../utils/sanrioPreloader';
 
 interface ShapeRendererProps {
   matrix: ShapeDefinition;
@@ -13,9 +18,10 @@ interface ShapeRendererProps {
 
 /**
  * Renders 100% crisp polyomino tiles unified with GridCell's 13-Theme material system:
- * - Basic themes render precision sculpted bricks/gems/ceramics.
- * - Sanrio collaboration themes render pure non-square die-cut character heads & luxury charms
- *   directly without any generic square box around them!
+ * - Basic themes render precision sculpted SVG bricks/gems/ceramics.
+ * - Sanrio collaboration themes render native eager HTML <img> die-cut heads & 2D items
+ *   (ZERO <svg><image> rendering bugs!) — with live pointer-tracking & blinking eyes
+ *   on character-head pieces right inside the tray and while dragging!
  */
 const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   matrix,
@@ -32,32 +38,78 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   const height = rows * cellSize;
 
   if (isSanrioThemeId(id)) {
-    const tileUrl = getSanrioTileImageUrl(id, color);
+    const isHead = isSanrioHeadVariant(color);
+    const layers = isHead ? getSanrioHeadTileLayers(id) : null;
+    const itemUrl = isHead ? '' : getSanrioTileImageUrl(id, color);
+
     return (
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${cols * 20} ${rows * 20}`}
-        className={className}
-        style={{ overflow: 'visible', pointerEvents: 'none' }}
+      <div
+        className={`grid select-none ${className}`}
+        style={{
+          width,
+          height,
+          gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+          gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+          pointerEvents: 'none',
+        }}
       >
         {matrix.map((row, r) =>
           row.map((cell, c) => {
-            if (cell !== 1) return null;
+            if (cell !== 1) return <div key={`${r}-${c}`} />;
+            if (layers) {
+              const delaySec = ((r * 5 + c * 7) % 11) * 0.42;
+              return (
+                <div key={`${r}-${c}`} className="relative w-full h-full">
+                  <img
+                    src={layers.base}
+                    alt=""
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    onError={retryImageOnError}
+                    className="w-full h-full object-contain block select-none"
+                  />
+                  <img
+                    src={layers.eyes}
+                    alt=""
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    onError={retryImageOnError}
+                    style={{
+                      transform: 'translate3d(var(--tile-lx, 0px), var(--tile-ly, 0px), 0)',
+                      transition: 'transform 110ms ease-out',
+                    }}
+                    className="absolute inset-0 w-full h-full object-contain block select-none"
+                  />
+                  <img
+                    src={layers.blink}
+                    alt=""
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    onError={retryImageOnError}
+                    style={{ animationDelay: `-${delaySec.toFixed(2)}s` }}
+                    className="sanrio-tray-blink absolute inset-0 w-full h-full object-contain block select-none"
+                  />
+                </div>
+              );
+            }
             return (
-              <image
+              <img
                 key={`${r}-${c}`}
-                href={tileUrl}
-                x={c * 20 + 0.25}
-                y={r * 20 + 0.25}
-                width="19.5"
-                height="19.5"
-                preserveAspectRatio="xMidYMid meet"
+                src={itemUrl}
+                alt=""
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                onError={retryImageOnError}
+                className="w-full h-full object-contain block select-none"
               />
             );
           })
         )}
-      </svg>
+      </div>
     );
   }
 

@@ -1,0 +1,78 @@
+import { SANRIO_CHARACTER_IDS } from '../constants';
+import { SanrioCharacterId } from '../types';
+
+const preloadedUrls = new Set<string>();
+let globalPreloadStarted = false;
+
+const warmUrl = (url: string) => {
+  if (typeof window === 'undefined' || preloadedUrls.has(url)) return;
+  preloadedUrls.add(url);
+  const img = new window.Image();
+  img.decoding = 'async';
+  img.src = url;
+};
+
+/**
+ * Eagerly warm-cache a single Sanrio character's pet rig + all animated head/item tile layers.
+ */
+export function preloadSanrioCharacter(charId: SanrioCharacterId): void {
+  warmUrl(`/pets/rig/${charId}/base.png`);
+  warmUrl(`/pets/rig/${charId}/eyes.png`);
+  warmUrl(`/tiles/${charId}/head.webp`);
+  warmUrl(`/tiles/${charId}/head_base.webp`);
+  warmUrl(`/tiles/${charId}/head_eyes.webp`);
+  warmUrl(`/tiles/${charId}/head_blink.webp`);
+  warmUrl(`/tiles/${charId}/head_happy.webp`);
+  warmUrl(`/tiles/${charId}/item1.webp`);
+  warmUrl(`/tiles/${charId}/item2.webp`);
+}
+
+/**
+ * Eagerly preload all 8 Sanrio pets & core tile icons once on app boot so Wardrobe,
+ * Gacha, Board, and Tray render instantaneously with zero missing/delayed frames.
+ */
+export function preloadAllSanrioAssets(): void {
+  if (typeof window === 'undefined' || globalPreloadStarted) return;
+  globalPreloadStarted = true;
+
+  // Priority 1: Immediately warm all 8 pets + Wardrobe 3-charm preview strips
+  for (const cid of SANRIO_CHARACTER_IDS) {
+    warmUrl(`/pets/rig/${cid}/base.png`);
+    warmUrl(`/pets/rig/${cid}/eyes.png`);
+    warmUrl(`/tiles/${cid}/head.webp`);
+    warmUrl(`/tiles/${cid}/item1.webp`);
+    warmUrl(`/tiles/${cid}/item2.webp`);
+  }
+
+  // Priority 2: Warm animated eye/blink/happy layers cleanly right after first paint
+  const warmAnimLayers = () => {
+    for (const cid of SANRIO_CHARACTER_IDS) {
+      warmUrl(`/tiles/${cid}/head_base.webp`);
+      warmUrl(`/tiles/${cid}/head_eyes.webp`);
+      warmUrl(`/tiles/${cid}/head_blink.webp`);
+      warmUrl(`/tiles/${cid}/head_happy.webp`);
+    }
+  };
+
+  const win = window as Window & { requestIdleCallback?: (cb: () => void) => void };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(warmAnimLayers);
+  } else {
+    globalThis.setTimeout(warmAnimLayers, 300);
+  }
+}
+
+/**
+ * Automatic transient-error retry handler for <img> tags (up to 2 cache-busted retries).
+ */
+export function retryImageOnError(e: React.SyntheticEvent<HTMLImageElement>): void {
+  const img = e.currentTarget;
+  const attempts = Number(img.dataset.retryCount || '0');
+  if (attempts >= 2) return;
+  img.dataset.retryCount = String(attempts + 1);
+  const baseSrc = img.dataset.baseSrc || img.src.split('?')[0];
+  img.dataset.baseSrc = baseSrc;
+  window.setTimeout(() => {
+    img.src = `${baseSrc}?r=${attempts + 1}`;
+  }, 220 * (attempts + 1));
+}

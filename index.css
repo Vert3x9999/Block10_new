@@ -634,6 +634,42 @@
   animation-duration: 0.65s;
 }
 
+/* Animated Blinking & Gazing Sanrio Character-Head Tiles (Zero extra DOM nodes!) */
+@keyframes tile-head-blink {
+  0%, 92%, 100% { opacity: 0; }
+  94.5%, 97.5% { opacity: 1; }
+}
+.sanrio-head-cell {
+  background-color: transparent;
+  background-size: 98% 98%, 98% 98%;
+  background-position:
+    calc(50% + var(--tile-lx, 0px)) calc(50% + var(--tile-ly, 0px)),
+    50% 50%;
+  background-repeat: no-repeat, no-repeat;
+}
+.sanrio-head-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--tile-blink-url);
+  background-size: 98% 98%;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: tile-head-blink 4.8s steps(1, end) infinite;
+  animation-delay: var(--tile-blink-delay, 0s);
+  will-change: opacity;
+}
+.sanrio-head-cell-happy::after {
+  display: none;
+}
+.sanrio-tray-blink {
+  opacity: 0;
+  animation: tile-head-blink 4.8s steps(1, end) infinite;
+  will-change: opacity;
+}
+
 /* Freeze all CSS animations immediately when app tab is hidden / backgrounded to save battery */
 html.app-paused *,
 html.app-paused *::before,
@@ -686,6 +722,8 @@ html.app-paused *::after {
   .animate-pet-sassy,
   .animate-pet-sway,
   .animate-pet-react-jump,
+  .sanrio-head-cell::after,
+  .sanrio-tray-blink,
   [class*="l2d-"] {
     animation: none !important;
   }

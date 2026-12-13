@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SanrioCharacterId } from '../types';
 import { HYBRID_LIVE2D_RIGS } from '../utils/hybridRigManifest';
+import { retryImageOnError } from '../utils/sanrioPreloader';
 
 export type Live2DMood = 'idle' | 'happy' | 'talking';
 type BlinkPhase = 'open' | 'half' | 'closed';
@@ -23,11 +24,12 @@ const gazeStyle = (interactive: boolean, mult: number): React.CSSProperties =>
 
 /**
  * 100% Untouched Original Artwork + Eyes-Only Facial Expression Companion:
- * - Preserves 100% of every character's exact official illustration intact (zero limb cuts,
- *   zero body wobble, zero wave distortion, zero proportion drift).
+ * - Uses native eager HTML <img> elements (zero <svg><image> rendering glitches on Safari/Chrome/Mobile!)
+ *   with automatic transient-error retry so pet artwork never appears broken.
+ * - Preserves 100% of every character's exact official illustration & proportions intact.
  * - Animates ONLY the eyes & facial expressions: real-time subtle pupil/eye gaze tracking,
  *   smooth 3-stage blinking (open -> half -> closed ︶ ︶ -> open), and joyful happy smiling
- *   eyes (◠ ◠) with soft rosy blush on line clears & taps.
+ *   eyes (◠ ◠) + rosy blush on line clears & taps.
  */
 const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   charId,
@@ -36,7 +38,6 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   interactive = false,
   className = 'w-20 h-20',
 }) => {
-  const uid = useId().replace(/:/g, '');
   const [blink, setBlink] = useState<BlinkPhase>('open');
   const rig = HYBRID_LIVE2D_RIGS[charId];
 
@@ -88,197 +89,177 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   }, [animated, mood, charId]);
 
   const isHappy = mood === 'happy';
-  const clipId = `l2d-eyes-${charId}-${uid}`;
   const showOpenEyes = !isHappy && blink !== 'closed';
-  const trackMult = rig.enclosedEyes ? 0.62 : 0.28;
+  const trackMult = rig.enclosedEyes ? 0.52 : 0.26;
 
   return (
-    <svg
-      viewBox="0 0 400 400"
-      className={`${className} select-none overflow-visible`}
+    <div
+      className={`relative select-none aspect-square ${className}`}
       role="img"
       aria-label={charId}
     >
-      {/* 100% Untouched Official Artwork Base (zero cuts, zero deformation) */}
-      <image
-        href={rig.baseSrc}
-        x="0"
-        y="0"
-        width="400"
-        height="400"
-        preserveAspectRatio="xMidYMid meet"
+      {/* 100% Untouched Official Artwork Base — Standard Eager HTML <img> */}
+      <img
+        src={rig.baseSrc}
+        alt={charId}
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        onError={retryImageOnError}
+        className="w-full h-full object-contain pointer-events-none select-none block"
       />
 
-      {/* Eyes & Facial Expressions Layer Only */}
-      <g>
-        {rig.enclosedEyes && (
-          <defs>
-            <clipPath id={clipId}>
-              {rig.eyeBoxes.map(([x0, y0, x1, y1], i) =>
-                rig.badtzEyes ? (
-                  <rect
-                    key={i}
-                    x={x0 - 2}
-                    y={y0 - 2}
-                    width={x1 - x0 + 4}
-                    height={y1 - y0 + 4}
-                    rx="14"
-                  />
-                ) : (
-                  <ellipse
-                    key={i}
-                    cx={(x0 + x1) * 0.5}
-                    cy={(y0 + y1) * 0.5}
-                    rx={(x1 - x0) * 0.5 - 1.5}
-                    ry={(y1 - y0) * 0.5 - 1.5}
-                  />
-                )
-              )}
-            </clipPath>
-          </defs>
-        )}
+      {/* Exact Official Open Eyes / Real-Time Gaze Tracking Pupils — Standard Eager HTML <img> */}
+      {showOpenEyes && (
+        <img
+          src={rig.eyesSrc}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={retryImageOnError}
+          style={gazeStyle(interactive, trackMult)}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
+        />
+      )}
 
-        {/* Exact Official Open Eyes / Real-Time Gaze Tracking Pupils */}
-        {showOpenEyes && (
-          <g clipPath={rig.enclosedEyes ? `url(#${clipId})` : undefined}>
-            <g style={gazeStyle(interactive, trackMult)}>
-              <image
-                href={rig.eyesSrc}
-                x="0"
-                y="0"
-                width="400"
-                height="400"
-                preserveAspectRatio="xMidYMid meet"
-              />
+      {/* Pure Vector Eyelid / Expression Overlay ONLY when blinking or happy */}
+      {(isHappy || blink !== 'open') && (
+        <svg
+          viewBox="0 0 400 400"
+          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+          aria-hidden="true"
+        >
+          {/* Smooth Half-Blink Upper Eyelid Sweep */}
+          {!isHappy && blink === 'half' && (
+            <g>
+              {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
+                const cx = (x0 + x1) * 0.5;
+                const bw = Math.max(12, x1 - x0);
+                const bh = Math.max(10, y1 - y0);
+                const midY = y0 + bh * 0.52;
+                const hw = rig.enclosedEyes ? bw * 0.44 : Math.max(bw * 0.65, 10);
+                return (
+                  <g key={i}>
+                    <rect
+                      x={x0 - 2}
+                      y={y0 - 2}
+                      width={bw + 4}
+                      height={bh * 0.54 + 2}
+                      rx={rig.enclosedEyes ? 8 : 2}
+                      fill={rig.lidFill}
+                    />
+                    <path
+                      d={`M ${cx - hw} ${midY - 1} Q ${cx} ${midY + 4} ${cx + hw} ${midY - 1}`}
+                      fill="none"
+                      stroke={rig.outline}
+                      strokeWidth={rig.enclosedEyes ? 4.5 : 3.6}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                );
+              })}
             </g>
-          </g>
-        )}
+          )}
 
-        {/* Smooth Half-Blink Upper Eyelid Sweep */}
-        {!isHappy && blink === 'half' && (
-          <g clipPath={rig.enclosedEyes ? `url(#${clipId})` : undefined}>
-            {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
-              const cx = (x0 + x1) * 0.5;
-              const bw = Math.max(12, x1 - x0);
-              const bh = Math.max(10, y1 - y0);
-              const midY = y0 + bh * 0.52;
-              const hw = rig.enclosedEyes ? bw * 0.54 : Math.max(bw * 0.65, 10);
-              return (
-                <g key={i}>
-                  <rect
-                    x={x0 - 3}
-                    y={y0 - 3}
-                    width={bw + 6}
-                    height={bh * 0.55 + 3}
-                    fill={rig.lidFill}
-                  />
-                  <path
-                    d={`M ${cx - hw} ${midY - 1} Q ${cx} ${midY + 4} ${cx + hw} ${midY - 1}`}
-                    fill="none"
-                    stroke={rig.outline}
-                    strokeWidth={rig.enclosedEyes ? 4.5 : 3.6}
-                    strokeLinecap="round"
-                  />
-                </g>
-              );
-            })}
-          </g>
-        )}
+          {/* Full Smooth Closed Blink Eyelids (`︶ ︶`) */}
+          {!isHappy && blink === 'closed' && (
+            <g>
+              {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
+                const cx = (x0 + x1) * 0.5;
+                const cy = (y0 + y1) * 0.5;
+                const bw = Math.max(12, x1 - x0);
+                const hw = rig.enclosedEyes ? bw * 0.42 : Math.max(bw * 0.56, 10.5);
+                return (
+                  <g key={i}>
+                    {rig.enclosedEyes &&
+                      (rig.badtzEyes ? (
+                        <rect
+                          x={x0 - 2}
+                          y={y0 - 2}
+                          width={x1 - x0 + 4}
+                          height={y1 - y0 + 4}
+                          rx="10"
+                          fill={rig.lidFill}
+                        />
+                      ) : (
+                        <ellipse
+                          cx={cx}
+                          cy={cy}
+                          rx={(x1 - x0) * 0.5 - 1}
+                          ry={(y1 - y0) * 0.5 - 1}
+                          fill={rig.lidFill}
+                        />
+                      ))}
+                    <path
+                      d={`M ${cx - hw} ${cy - 1} Q ${cx} ${cy + 9} ${cx + hw} ${cy - 1}`}
+                      fill="none"
+                      stroke={rig.outline}
+                      strokeWidth={rig.enclosedEyes ? 4.8 : 4.2}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                );
+              })}
+            </g>
+          )}
 
-        {/* Full Smooth Closed Blink Eyelids (`︶ ︶`) */}
-        {!isHappy && blink === 'closed' && (
-          <g>
-            {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
-              const cx = (x0 + x1) * 0.5;
-              const cy = (y0 + y1) * 0.5;
-              const bw = Math.max(12, x1 - x0);
-              const hw = rig.enclosedEyes ? bw * 0.42 : Math.max(bw * 0.56, 10.5);
-              return (
-                <g key={i}>
-                  {rig.enclosedEyes &&
-                    (rig.badtzEyes ? (
-                      <rect
-                        x={x0 - 2}
-                        y={y0 - 2}
-                        width={x1 - x0 + 4}
-                        height={y1 - y0 + 4}
-                        fill={rig.lidFill}
-                      />
-                    ) : (
-                      <ellipse
-                        cx={cx}
-                        cy={cy}
-                        rx={(x1 - x0) * 0.5 - 1}
-                        ry={(y1 - y0) * 0.5 - 1}
-                        fill={rig.lidFill}
-                      />
-                    ))}
-                  <path
-                    d={`M ${cx - hw} ${cy - 1} Q ${cx} ${cy + 9} ${cx + hw} ${cy - 1}`}
-                    fill="none"
-                    stroke={rig.outline}
-                    strokeWidth={rig.enclosedEyes ? 4.8 : 4.2}
-                    strokeLinecap="round"
-                  />
-                </g>
-              );
-            })}
-          </g>
-        )}
-
-        {/* Joyful Happy Celebration Eyes (`◠ ◠`) + Soft Rosy Blush */}
-        {isHappy && (
-          <g>
-            {rig.blush.map(([bx, by], i) => (
-              <ellipse
-                key={`b-${i}`}
-                cx={bx}
-                cy={by}
-                rx="12"
-                ry="6.5"
-                fill="#F9A8D4"
-                fillOpacity="0.65"
-              />
-            ))}
-            {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
-              const cx = (x0 + x1) * 0.5;
-              const cy = (y0 + y1) * 0.5;
-              const bw = Math.max(12, x1 - x0);
-              const hw = rig.enclosedEyes ? bw * 0.42 : Math.max(bw * 0.58, 11);
-              return (
-                <g key={i}>
-                  {rig.enclosedEyes &&
-                    (rig.badtzEyes ? (
-                      <rect
-                        x={x0 - 2}
-                        y={y0 - 2}
-                        width={x1 - x0 + 4}
-                        height={y1 - y0 + 4}
-                        fill={rig.lidFill}
-                      />
-                    ) : (
-                      <ellipse
-                        cx={cx}
-                        cy={cy}
-                        rx={(x1 - x0) * 0.5 - 1}
-                        ry={(y1 - y0) * 0.5 - 1}
-                        fill={rig.lidFill}
-                      />
-                    ))}
-                  <path
-                    d={`M ${cx - hw} ${cy + 4} Q ${cx} ${cy - 11} ${cx + hw} ${cy + 4}`}
-                    fill="none"
-                    stroke={rig.outline}
-                    strokeWidth={rig.enclosedEyes ? 5 : 4.6}
-                    strokeLinecap="round"
-                  />
-                </g>
-              );
-            })}
-          </g>
-        )}
-      </g>
-    </svg>
+          {/* Joyful Happy Celebration Eyes (`◠ ◠`) + Soft Rosy Blush */}
+          {isHappy && (
+            <g>
+              {rig.blush.map(([bx, by], i) => (
+                <ellipse
+                  key={`b-${i}`}
+                  cx={bx}
+                  cy={by}
+                  rx="12"
+                  ry="6.5"
+                  fill="#F9A8D4"
+                  fillOpacity="0.65"
+                />
+              ))}
+              {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
+                const cx = (x0 + x1) * 0.5;
+                const cy = (y0 + y1) * 0.5;
+                const bw = Math.max(12, x1 - x0);
+                const hw = rig.enclosedEyes ? bw * 0.42 : Math.max(bw * 0.58, 11);
+                return (
+                  <g key={i}>
+                    {rig.enclosedEyes &&
+                      (rig.badtzEyes ? (
+                        <rect
+                          x={x0 - 2}
+                          y={y0 - 2}
+                          width={x1 - x0 + 4}
+                          height={y1 - y0 + 4}
+                          rx="10"
+                          fill={rig.lidFill}
+                        />
+                      ) : (
+                        <ellipse
+                          cx={cx}
+                          cy={cy}
+                          rx={(x1 - x0) * 0.5 - 1}
+                          ry={(y1 - y0) * 0.5 - 1}
+                          fill={rig.lidFill}
+                        />
+                      ))}
+                    <path
+                      d={`M ${cx - hw} ${cy + 4} Q ${cx} ${cy - 11} ${cx + hw} ${cy + 4}`}
+                      fill="none"
+                      stroke={rig.outline}
+                      strokeWidth={rig.enclosedEyes ? 5 : 4.6}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                );
+              })}
+            </g>
+          )}
+        </svg>
+      )}
+    </div>
   );
 };
 

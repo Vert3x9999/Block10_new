@@ -40,7 +40,13 @@ import {
   shadeHex,
 } from '../utils/themes';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
-import { getSanrioAllTileUrls, getSanrioTileImageUrl } from '../utils/sanrioBlockIcons';
+import {
+  getSanrioAllTileUrls,
+  getSanrioHeadTileLayers,
+  getSanrioTileImageUrl,
+  isSanrioHeadVariant,
+} from '../utils/sanrioBlockIcons';
+import { retryImageOnError } from '../utils/sanrioPreloader';
 import { t } from '../utils/translations';
 import GoldCoinIcon from './GoldCoinIcon';
 import SanrioLive2DChar from './SanrioLive2DChar';
@@ -88,6 +94,23 @@ const MiniBoardTilePreview: React.FC<{
               return <div key={`${r}-${c}`} className={`w-full h-full ${bCls.cellRadius} ${bCls.emptyCell}`} />;
             }
             if (sanrioBlock) {
+              if (isSanrioHeadVariant(raw)) {
+                const layers = getSanrioHeadTileLayers(sanrioBlock);
+                const delaySec = ((r * 5 + c * 9) % 11) * 0.41;
+                return (
+                  <div
+                    key={`${r}-${c}`}
+                    className="relative w-full h-full sanrio-head-cell"
+                    style={
+                      {
+                        backgroundImage: `url("${layers.eyes}"), url("${layers.base}")`,
+                        '--tile-blink-url': `url("${layers.blink}")`,
+                        '--tile-blink-delay': `-${delaySec.toFixed(2)}s`,
+                      } as React.CSSProperties
+                    }
+                  />
+                );
+              }
               return (
                 <div
                   key={`${r}-${c}`}
@@ -268,7 +291,10 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           src={tileUrl}
                           alt={`${cfg.name.zh} tile ${i + 1}`}
                           className={i === 0 ? 'w-9 h-9 object-contain' : 'w-7 h-7 object-contain'}
-                          loading="lazy"
+                          loading="eager"
+                          decoding="async"
+                          draggable={false}
+                          onError={retryImageOnError}
                         />
                       ))}
                     </div>

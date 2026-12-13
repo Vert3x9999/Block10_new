@@ -136,6 +136,7 @@ import {
   SavedActiveSession,
   RestoredActiveSession,
 } from './utils/sessionStorage';
+import { preloadAllSanrioAssets } from './utils/sanrioPreloader';
 import GridCell from './components/GridCell';
 import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
@@ -493,6 +494,52 @@ const App: React.FC = () => {
 
   const handleCycleLogoPalette = useCallback(() => {
     setLogoPaletteIndex((prev) => (prev + 1) % LOGO_PALETTES.length);
+  }, []);
+
+  useEffect(() => {
+    preloadAllSanrioAssets();
+  }, []);
+
+  // Zero-re-render global eye gaze tracker for animated Sanrio head tiles & corner pet
+  useEffect(() => {
+    let rafId = 0;
+    let lastX = 0;
+    let lastY = 0;
+    const applyGaze = () => {
+      rafId = 0;
+      const cx = window.innerWidth * 0.5;
+      const cy = window.innerHeight * 0.5;
+      const nx = Math.max(-1, Math.min(1, (lastX - cx) / Math.max(180, cx)));
+      const ny = Math.max(-1, Math.min(1, (lastY - cy) / Math.max(220, cy)));
+      document.documentElement.style.setProperty('--tile-lx', `${(nx * 2.0).toFixed(2)}px`);
+      document.documentElement.style.setProperty('--tile-ly', `${(ny * 1.4).toFixed(2)}px`);
+      if (petGazeRef.current) {
+        petGazeRef.current.style.setProperty('--pet-lx', `${(nx * 8).toFixed(1)}px`);
+        petGazeRef.current.style.setProperty('--pet-ly', `${(ny * 6).toFixed(1)}px`);
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(applyGaze);
+      }
+    };
+    const onPointerLeave = () => {
+      document.documentElement.style.setProperty('--tile-lx', '0px');
+      document.documentElement.style.setProperty('--tile-ly', '0px');
+      if (petGazeRef.current) {
+        petGazeRef.current.style.setProperty('--pet-lx', '0px');
+        petGazeRef.current.style.setProperty('--pet-ly', '0px');
+      }
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerleave', onPointerLeave);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const openShopOrWardrobe = useCallback(

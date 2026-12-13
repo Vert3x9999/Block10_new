@@ -49,12 +49,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '100% 原圖完整保留 × 專屬眼睛與表情靈動伴玩'
-          : '100% Untouched Official Art × Eyes-Only Expressive Pets',
+          ? '會眨眼會看你的三麗鷗異形頭像方塊 × 2D 原版畫風全面統一'
+          : 'Live Blinking & Eye-Tracking Head Blocks × Unified 2D Sanrio Style',
       desc:
         lang === 'zh'
-          ? '8 位三麗鷗角色完全保留原版官方立繪與原始比例（不再切割肢體或變形），只精細製作眼神跟隨、三段自然眨眼、以及消行／輕點時的開心笑眼與腮紅！'
-          : 'All 8 Sanrio companions preserve 100% of their untouched original artwork and proportions, animating strictly eye tracking, smooth 3-stage blinking & joyful smiling eyes!',
+          ? '全面採用正臉不歪斜的 8 位三麗鷗頭像，搭配官方配件與統一 2D 粗線條代表物件；頭像方塊在棋盤與手牌都會自然錯開眨眼、隨指尖轉動眼神，連消瞬間更會露出開心笑眼！'
+          : 'Replaced tilted heads with crisp straight-on official heads & unified 2D Sanrio-style items — head tiles now blink organically, track your pointer, and smile (◠ ◠) right before line clears!',
     },
     {
       icon: Palette,
@@ -62,12 +62,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '精品異形三麗鷗風格方塊（原版立體造型頭像 × 專屬飾品）'
-          : 'Luxury Non-Square Die-Cut Character-Head & Signature-Item Blocks',
+          ? '全面改寫原生圖片預載引擎，徹底根除圖層未顯示問題'
+          : 'Native Eager Image Engine & Preloader (Zero Missing Images)',
       desc:
         lang === 'zh'
-          ? '徹底告別廉價方形貼紙！三麗鷗風格方塊全面升級為金邊琺瑯異形頭像與角色代表物（馬卡龍、草莓、粉紅骷髏、布丁、帆布鞋、小章魚、珍珠貝殼、紅蝴蝶結、金閃電等），棋盤與手牌全程無方框立體呈現！'
-          : 'Upgraded all 8 Sanrio block themes to luxury die-cut gold-trimmed official character heads & sculpted signature charms — rendered directly with zero square box wrappers on board and tray!',
+          ? '寵物與手牌徹底告別易破圖的 SVG 嵌入圖，改採原生 HTML 圖片高速預載與斷線自動重試機制；所有角色與方塊切換秒開不破圖！'
+          : 'Eliminated flaky SVG <image> wrappers in favor of native eager HTML <img> layers with boot-time preloading and automatic retry across desktop & mobile browsers!',
     },
     {
       icon: Smartphone,
