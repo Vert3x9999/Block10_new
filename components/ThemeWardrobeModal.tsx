@@ -43,6 +43,7 @@ import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
 import { getSanrioTileOverlayUrl } from '../utils/sanrioBlockIcons';
 import { t } from '../utils/translations';
 import GoldCoinIcon from './GoldCoinIcon';
+import SanrioLive2DChar from './SanrioLive2DChar';
 
 interface ThemeWardrobeModalProps {
   isOpen: boolean;
@@ -239,8 +240,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                         />
                       ))}
                     </div>
-                  ) : cfg.petImg ? (
-                    <img src={cfg.petImg} alt={cfg.name.zh} className="w-12 h-12 object-contain shrink-0" />
+                  ) : sanrioId ? (
+                    <SanrioLive2DChar charId={sanrioId} animated={false} className="w-12 h-12 shrink-0" />
                   ) : cfg.artBg ? (
                     <img
                       src={cfg.artBg}
@@ -613,8 +614,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                   </h3>
                   <p className="text-xs opacity-75">
                     {lang === 'zh'
-                      ? '100% 還原三麗鷗官方原作造型並搭載無縫平滑 Live2D 角色動態，包含自然眨眼、消行開心笑眼與指尖視線互動！'
-                      : '100% faithful official Sanrio illustrations with fluid Live2D motion, natural blinking, happy combo eyes & pointer gaze!'}
+                      ? '五官、耳朵、四肢、尾巴與蝴蝶結／貝雷帽／章魚包全部分件拆開！零波浪變形、自然鉸鏈關節動態、會自然眨眼與隨指尖轉動眼神！'
+                      : 'Fully parted Live2D rigs (face, eyes, limbs, ears, tails & accessories) with crisp hinged joints, smooth blinking & real-time eye tracking!'}
                   </p>
                 </div>
                 <button
@@ -644,11 +645,9 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           : themeCls.card
                       }`}
                     >
-                      <img
-                        src={meta.petImg}
-                        alt={meta.nameZh}
-                        className={`w-20 h-20 object-contain ${owned ? '' : 'grayscale opacity-65'}`}
-                      />
+                      <div className={owned ? '' : 'opacity-90'}>
+                        <SanrioLive2DChar charId={cid} animated className="w-20 h-20" />
+                      </div>
                       <div className="w-full">
                         <div className="text-sm font-black truncate">
                           {lang === 'zh' ? meta.nameZh : meta.nameEn}

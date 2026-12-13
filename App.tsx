@@ -146,6 +146,7 @@ import GoldCoinIcon from './components/GoldCoinIcon';
 import LandingView from './components/LandingView';
 import AnimatedSceneBackdrop from './components/AnimatedSceneBackdrop';
 import InteractiveCornerPet, { PetReactionSignal } from './components/InteractiveCornerPet';
+import SanrioLive2DChar from './components/SanrioLive2DChar';
 
 // Lazy-loaded heavy views & modals to keep initial JS RAM & parse cost lean on mobile
 const AccountModal = lazy(() => import('./components/AccountModal'));
@@ -4115,21 +4116,9 @@ const App: React.FC = () => {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex -space-x-2 shrink-0">
-                  <img
-                    src="/pets/cinnamoroll.webp"
-                    alt="Cinnamoroll"
-                    className="w-10 h-10 object-contain"
-                  />
-                  <img
-                    src="/pets/kuromi.webp"
-                    alt="Kuromi"
-                    className="w-10 h-10 object-contain"
-                  />
-                  <img
-                    src="/pets/mymelody.webp"
-                    alt="My Melody"
-                    className="hidden sm:block w-10 h-10 object-contain"
-                  />
+                  <SanrioLive2DChar charId="cinnamoroll" animated className="w-10 h-10" />
+                  <SanrioLive2DChar charId="kuromi" animated className="w-10 h-10" />
+                  <SanrioLive2DChar charId="mymelody" animated className="hidden sm:block w-10 h-10" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">

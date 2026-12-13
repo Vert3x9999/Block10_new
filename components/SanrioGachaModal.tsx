@@ -32,6 +32,7 @@ import {
 import { getThemeClasses } from '../utils/themes';
 import { playGrandPrizeFanfare, playPetChimeSound, playWheelTickSound } from '../utils/soundEffects';
 import GoldCoinIcon from './GoldCoinIcon';
+import SanrioLive2DChar from './SanrioLive2DChar';
 
 interface SanrioGachaModalProps {
   isOpen: boolean;
@@ -329,10 +330,10 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                         }`}
                       >
                         <div className="relative">
-                          <img
-                            src={meta.petImg}
-                            alt={lang === 'zh' ? meta.nameZh : meta.nameEn}
-                            className="w-12 h-12 object-contain"
+                          <SanrioLive2DChar
+                            charId={cid}
+                            animated={isSelected}
+                            className="w-12 h-12"
                           />
                           {prog.finalPetClaimed && (
                             <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-amber-400 text-amber-950 flex items-center justify-center shadow">
@@ -537,10 +538,11 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                 <div className="flex flex-col gap-3">
                   {/* Final Prize Showcase Card */}
                   <div className={`p-3.5 rounded-2xl border-2 flex items-center gap-3 ${themeCls.subSurface}`}>
-                    <img
-                      src={charMeta.petImg}
-                      alt={charMeta.nameZh}
-                      className="w-16 h-16 object-contain shrink-0"
+                    <SanrioLive2DChar
+                      charId={selectedPool}
+                      mood={poolProgress.finalPetClaimed ? 'happy' : 'idle'}
+                      animated
+                      className="w-16 h-16 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-700 dark:text-amber-300 text-[10px] font-black">

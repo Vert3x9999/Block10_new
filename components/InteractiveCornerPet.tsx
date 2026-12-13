@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SanrioCharacterId } from '../types';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
 import { playPetChimeSound } from '../utils/soundEffects';
+import SanrioLive2DChar from './SanrioLive2DChar';
 
 export interface PetReactionSignal {
   id: number;
@@ -60,9 +61,10 @@ const AmbientPropAccent: React.FC<{ petId: SanrioCharacterId }> = ({ petId }) =>
 };
 
 /**
- * Floating Official Live2D Animated Sanrio Companion (/pets/<id>.webp + /pets/<id>_happy.webp):
- * 100% faithful original artwork with unbroken 24fps skeletal motion, smooth blinking,
- * joyful reaction expression on clears/taps, and zero-re-render 2D pointer gaze (--pet-lx/--pet-ly/--pet-rot).
+ * Floating Multi-Layer Articulated Vector Live2D Sanrio Companion (<SanrioLive2DChar />):
+ * 100% crisp vector parts (head, body, ears, limbs/wings/paws, tails, accessories,
+ * tracking eyes, smooth blinking eyelids, talking mouth/beak) with zero wave distortion
+ * and zero-re-render 2D pointer gaze (--pet-lx/--pet-ly/--pet-rot).
  */
 const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
   petId,
@@ -191,29 +193,20 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
 
         <div
           ref={gazeContainerRef}
-          className="relative flex items-center justify-center transition-transform duration-150 ease-out"
+          className={`relative flex items-center justify-center transition-transform duration-150 ease-out ${
+            isReacting ? 'animate-pet-react-jump' : ''
+          }`}
           style={{
             transform:
-              'translate3d(var(--pet-lx, 0px), var(--pet-ly, 0px), 0) rotate(var(--pet-rot, 0deg))',
+              'translate3d(calc(var(--pet-lx, 0px) * 0.35), calc(var(--pet-ly, 0px) * 0.35), 0)',
           }}
         >
-          <img
-            src={meta.petImg}
-            alt={lang === 'zh' ? meta.nameZh : meta.nameEn}
-            draggable={false}
-            className={`${imgBox} object-contain select-none transition-opacity duration-100 ${
-              isReacting ? 'opacity-0 pointer-events-none' : `opacity-100 ${meta.motionClass}`
-            }`}
-          />
-          <img
-            key={`happy-${reactKey}`}
-            src={`/pets/${petId}_happy.webp`}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className={`${imgBox} absolute inset-0 object-contain select-none transition-opacity duration-100 ${
-              isReacting ? 'opacity-100 animate-pet-react-jump' : 'opacity-0 pointer-events-none'
-            }`}
+          <SanrioLive2DChar
+            charId={petId}
+            mood={isReacting ? 'happy' : speechText ? 'talking' : 'idle'}
+            animated
+            interactive
+            className={imgBox}
           />
         </div>
       </button>

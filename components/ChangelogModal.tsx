@@ -49,12 +49,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '100% 原版分層 Live2D 角色伴玩 × 眨眼與角色動作'
-          : '100% Official Multi-Layer Live2D Pets + Blink & Custom Rigging',
+          ? '精細分件向量 Live2D 角色伴玩（五官・四肢・配件全拆件）'
+          : 'True Multi-Layer Parted Live2D Rigs (Face, Limbs & Accessories)',
       desc:
         lang === 'zh'
-          ? '取消建模、純粹採用你提供的 8 位官方高畫質 2D 原圖並拆解耳朵、蝴蝶結、貝雷帽、小章魚、翅膀與尾巴等獨立圖層！搭載自然眨眼、消行笑眼及指尖視差動態。'
-          : 'Pure 2D official illustrations separated into multi-layer Live2D rigs (ears, ribbons, beret, fins, wings & tails) with natural blinking, happy combo eyes & parallax tilt!',
+          ? '徹底移除波浪扭曲！將 8 位角色的五官、眼睛眨眼眼瞼、嘴巴／鳥喙、耳朵、四肢、尾巴與蝴蝶結／貝雷帽／章魚包精細拆件並綁定真實關節，自然靈動零破圖。'
+          : 'Eliminated jelly warping! Separated all 8 characters into articulated Live2D parts (tracking eyes, smooth eyelids, mouths, ears, limbs, tails & accessories) on crisp anatomical hinges.',
     },
     {
       icon: Palette,

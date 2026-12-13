@@ -453,6 +453,187 @@
 .animate-pet-sway { animation: pet-bubble 3.6s ease-in-out infinite; }
 .animate-pet-react-jump { animation: pet-react-jump 0.58s cubic-bezier(0.22, 1.4, 0.36, 1); }
 
+/* =========================================================
+   TRUE MULTI-LAYER LIVE2D RIGGED JOINT ANIMATIONS (ZERO WAVE!)
+   Pure anatomical hinge rotations & crisp breathing
+   ========================================================= */
+@keyframes l2d-body-breath {
+  0%, 100% { transform: scaleY(1) scaleX(1); }
+  50% { transform: scaleY(1.022) scaleX(0.988); }
+}
+@keyframes l2d-cloud-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes l2d-swim-drift {
+  0%, 100% { transform: translate(0px, 0px) rotate(-1.6deg); }
+  50% { transform: translate(3px, -6px) rotate(1.6deg); }
+}
+@keyframes l2d-head-tilt-soft {
+  0%, 100% { transform: rotate(-2.8deg); }
+  50% { transform: rotate(3.2deg); }
+}
+@keyframes l2d-head-nod-kitty {
+  0%, 100% { transform: rotate(-3.5deg) translateY(0px); }
+  50% { transform: rotate(3.8deg) translateY(-2.5px); }
+}
+@keyframes l2d-head-sassy {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4.2deg); }
+}
+@keyframes l2d-ear-flap-l {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes l2d-ear-flap-r {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(14deg); }
+}
+@keyframes l2d-ear-sway-l {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(5.5deg); }
+}
+@keyframes l2d-ear-perk-l {
+  0%, 100% { transform: rotate(-5.5deg); }
+  35% { transform: rotate(5deg); }
+  65% { transform: rotate(-3deg); }
+}
+@keyframes l2d-ear-perk-r {
+  0%, 100% { transform: rotate(5.5deg); }
+  35% { transform: rotate(-5deg); }
+  65% { transform: rotate(3deg); }
+}
+@keyframes l2d-ear-flop-l {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(-10deg); }
+}
+@keyframes l2d-ear-flop-r {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes l2d-tail-wag {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes l2d-tail-whip {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(14deg); }
+}
+@keyframes l2d-paw-wave-l {
+  0%, 100% { transform: translateY(0px) rotate(-4deg); }
+  50% { transform: translateY(-4px) rotate(8deg); }
+}
+@keyframes l2d-paw-wave-r {
+  0%, 100% { transform: translateY(0px) rotate(4deg); }
+  50% { transform: translateY(-4px) rotate(-8deg); }
+}
+@keyframes l2d-paw-kick {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(11deg); }
+}
+@keyframes l2d-arm-sway-l {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes l2d-arm-sway-r {
+  0%, 100% { transform: rotate(5deg); }
+  50% { transform: rotate(-7deg); }
+}
+@keyframes l2d-bow-perk {
+  0%, 100% { transform: rotate(-5deg) scale(1); }
+  50% { transform: rotate(6deg) scale(1.04); }
+}
+@keyframes l2d-beret-bob {
+  0%, 100% { transform: translateY(0px) rotate(-3deg); }
+  50% { transform: translateY(-4.5px) rotate(4deg); }
+}
+@keyframes l2d-sayuri-bob {
+  0%, 100% { transform: translateY(0px) rotate(-5deg); }
+  50% { transform: translateY(-3.5px) rotate(6deg); }
+}
+@keyframes l2d-fin-top {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes l2d-fin-l {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(11deg); }
+}
+@keyframes l2d-fin-r {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(-11deg); }
+}
+@keyframes l2d-wing-flap-r {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes l2d-wing-fan-l {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes l2d-whisker-l {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes l2d-whisker-r {
+  0%, 100% { transform: rotate(2.5deg); }
+  50% { transform: rotate(-3deg); }
+}
+@keyframes l2d-tuft-bob {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes l2d-mouth-talk {
+  0%, 100% { transform: scaleY(0.85); }
+  50% { transform: scaleY(1.22); }
+}
+
+.l2d-body-breath { animation: l2d-body-breath 2.8s ease-in-out infinite; }
+.l2d-cloud-float { animation: l2d-cloud-float 3.0s ease-in-out infinite; }
+.l2d-swim-drift { animation: l2d-swim-drift 3.4s ease-in-out infinite; }
+.l2d-head-tilt-soft { animation: l2d-head-tilt-soft 3.6s ease-in-out infinite; }
+.l2d-head-nod-kitty { animation: l2d-head-nod-kitty 3.2s ease-in-out infinite; }
+.l2d-head-sassy { animation: l2d-head-sassy 2.9s ease-in-out infinite; }
+.l2d-ear-flap-l { animation: l2d-ear-flap-l 2.2s ease-in-out infinite; }
+.l2d-ear-flap-r { animation: l2d-ear-flap-r 2.2s ease-in-out infinite; }
+.l2d-ear-sway-l { animation: l2d-ear-sway-l 2.9s ease-in-out infinite; }
+.l2d-ear-perk-l { animation: l2d-ear-perk-l 2.6s ease-in-out infinite; }
+.l2d-ear-perk-r { animation: l2d-ear-perk-r 2.6s ease-in-out infinite 0.18s; }
+.l2d-ear-flop-l { animation: l2d-ear-flop-l 2.5s ease-in-out infinite 0.14s; }
+.l2d-ear-flop-r { animation: l2d-ear-flop-r 2.5s ease-in-out infinite 0.14s; }
+.l2d-tail-wag { animation: l2d-tail-wag 1.35s ease-in-out infinite; }
+.l2d-tail-whip { animation: l2d-tail-whip 1.45s ease-in-out infinite; }
+.l2d-paw-wave-l { animation: l2d-paw-wave-l 1.9s ease-in-out infinite; }
+.l2d-paw-wave-r { animation: l2d-paw-wave-r 1.9s ease-in-out infinite 0.25s; }
+.l2d-paw-kick { animation: l2d-paw-kick 1.6s ease-in-out infinite; }
+.l2d-arm-sway-l { animation: l2d-arm-sway-l 2.4s ease-in-out infinite; }
+.l2d-arm-sway-r { animation: l2d-arm-sway-r 2.4s ease-in-out infinite 0.2s; }
+.l2d-bow-perk { animation: l2d-bow-perk 2.3s ease-in-out infinite 0.16s; }
+.l2d-beret-bob { animation: l2d-beret-bob 2.5s ease-in-out infinite 0.18s; }
+.l2d-sayuri-bob { animation: l2d-sayuri-bob 2.2s ease-in-out infinite 0.12s; }
+.l2d-fin-top { animation: l2d-fin-top 2.1s ease-in-out infinite; }
+.l2d-fin-l { animation: l2d-fin-l 1.7s ease-in-out infinite; }
+.l2d-fin-r { animation: l2d-fin-r 1.7s ease-in-out infinite 0.2s; }
+.l2d-wing-flap-r { animation: l2d-wing-flap-r 0.95s ease-in-out infinite; }
+.l2d-wing-fan-l { animation: l2d-wing-fan-l 2.1s ease-in-out infinite; }
+.l2d-whisker-l { animation: l2d-whisker-l 3.0s ease-in-out infinite; }
+.l2d-whisker-r { animation: l2d-whisker-r 3.0s ease-in-out infinite 0.15s; }
+.l2d-tuft-bob { animation: l2d-tuft-bob 1.8s ease-in-out infinite 0.12s; }
+.l2d-mouth-talk { animation: l2d-mouth-talk 0.28s ease-in-out infinite; }
+
+.l2d-happy .l2d-ear-flap-l,
+.l2d-happy .l2d-ear-flap-r,
+.l2d-happy .l2d-tail-wag,
+.l2d-happy .l2d-tail-whip,
+.l2d-happy .l2d-wing-flap-r,
+.l2d-happy .l2d-paw-wave-l,
+.l2d-happy .l2d-paw-wave-r,
+.l2d-happy .l2d-paw-kick,
+.l2d-happy .l2d-bow-perk,
+.l2d-happy .l2d-beret-bob {
+  animation-duration: 0.65s;
+}
+
 /* Freeze all CSS animations immediately when app tab is hidden / backgrounded to save battery */
 html.app-paused *,
 html.app-paused *::before,
@@ -504,7 +685,8 @@ html.app-paused *::after {
   .animate-pet-squish,
   .animate-pet-sassy,
   .animate-pet-sway,
-  .animate-pet-react-jump {
+  .animate-pet-react-jump,
+  [class*="l2d-"] {
     animation: none !important;
   }
 }
