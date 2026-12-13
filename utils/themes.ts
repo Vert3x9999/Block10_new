@@ -131,6 +131,7 @@ export const BASIC_THEMES: StyleThemeConfig[] = [
       zh: '極簡畫廊霧白紙感配合峽灣岩灰棋槽，耐看低疲勞的斯堪地那維亞配色。',
     },
     previewColors: ['#3A86C8', '#2B9EB3', '#3D9970', '#E06C5A'],
+    artBg: '/themes/nordic-bg.webp',
   },
   {
     id: 'matcha',
@@ -147,6 +148,7 @@ export const BASIC_THEMES: StyleThemeConfig[] = [
       zh: '和紙宣白與茶席雅綠流轉，襯托抹茶、柚子蜜與紅豆和菓色磚的溫雅韻味。',
     },
     previewColors: ['#4C8C4A', '#2E8B7A', '#C99B1D', '#E07A2E'],
+    artBg: '/themes/matcha-bg.webp',
   },
   {
     id: 'sunset',
@@ -163,6 +165,7 @@ export const BASIC_THEMES: StyleThemeConfig[] = [
       zh: '動態夕陽海波映照暖砂棋盤，珊瑚橘與暮霞莓粉交織出明亮爽快的海風手感。',
     },
     previewColors: ['#F97316', '#EC4899', '#8B5CF6', '#06B6D4'],
+    artBg: '/themes/sunset-bg.webp',
   },
   {
     id: 'nebula',
@@ -196,8 +199,8 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
       zh: '蓬鬆天藍雲海 × 肉桂奶油瓷磚',
     },
     description: {
-      en: 'Floating whipped clouds, sky-blue ceramic tiles, soft blush accents, and 3D Cinnamoroll corner companion.',
-      zh: '飄浮鬆軟白雲背景配上藍天陶瓷棋盤與肉桂奶油釉磚，還有 3D 大耳狗在盤角伴玩！',
+      en: 'Floating whipped clouds, sky-blue ceramic tiles, soft blush accents, and Live2D Cinnamoroll corner companion.',
+      zh: '飄浮鬆軟白雲背景配上藍天陶瓷棋盤與肉桂奶油釉磚，還有純粹 2D 原版動態大耳狗在盤角伴玩！',
     },
     previewColors: ['#38BDF8', '#93C5FD', '#F472B6', '#C084FC'],
     artBg: '/themes/cinnamoroll-bg.webp',
@@ -215,9 +218,10 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
     },
     description: {
       en: 'Floating floral petals, strawberry milkshake quilt frame, pastel bow blue, and buttercream blocks.',
-      zh: '柔粉草莓牛奶棋盤點綴淡藍蝴蝶結光影，奶油甜心配色搭配 3D 美樂蒂互動公仔！',
+      zh: '柔粉草莓牛奶棋盤點綴淡藍蝴蝶結光影，奶油甜心配色搭配原版動態美樂蒂伴玩！',
     },
     previewColors: ['#F472B6', '#FB7185', '#7DD3FC', '#FBBF24'],
+    artBg: '/themes/mymelody-bg.webp',
     petImg: '/pets/mymelody.webp',
   },
   {
@@ -232,9 +236,10 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
     },
     description: {
       en: 'Dark boutique stage with drifting amethyst sparks, jester velvet board, skull pink & violet jewel tiles.',
-      zh: '酷甜闇夜絲絨棋盤配合骷髏粉與電光紫寶石磚，點擊 3D 酷洛米還會傲嬌吐槽！',
+      zh: '酷甜闇夜絲絨棋盤配合骷髏粉與電光紫寶石磚，點擊原版動態酷洛米還會傲嬌吐槽！',
     },
     previewColors: ['#EC4899', '#A855F7', '#F43F5E', '#38BDF8'],
+    artBg: '/themes/kuromi-bg.webp',
     petImg: '/pets/kuromi.webp',
   },
   {
@@ -249,9 +254,10 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
     },
     description: {
       en: 'Warm oven-baked caramel glow, custard cream slots, chestnut brown borders, and jelly pudding blocks.',
-      zh: '滿滿焦糖布丁香甜氛圍！奶黃棋槽嵌上可可烤焦糖光澤磚與懶萌 3D 布丁狗！',
+      zh: '滿滿焦糖布丁香甜氛圍！奶黃棋槽嵌上可可烤焦糖光澤磚與Ｑ彈動態布丁狗！',
     },
     previewColors: ['#EAB308', '#D97706', '#92400E', '#EC4899'],
+    artBg: '/themes/pompompurin-bg.webp',
     petImg: '/pets/pompompurin.webp',
   },
   {
@@ -269,6 +275,7 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
       zh: '元氣滿點紅白運動風格！清晰黑白網格線配上鮮紅球衣與薄荷汽水配色方塊。',
     },
     previewColors: ['#EF4444', '#10B981', '#0284C7', '#F59E0B'],
+    artBg: '/themes/pochacco-bg.webp',
     petImg: '/pets/pochacco.webp',
   },
   {
@@ -286,6 +293,7 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
       zh: '水波泡泡飄浮的清涼海底秘境，孔雀藍青瓷磚配上珊瑚粉與小章魚紅點綴！',
     },
     previewColors: ['#06B6D4', '#0EA5E9', '#F43F5E', '#FB7185'],
+    artBg: '/themes/hangyodon-bg.webp',
     petImg: '/pets/hangyodon.webp',
   },
   {
@@ -300,9 +308,10 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
     },
     description: {
       en: 'Iconic apple-red bow sheen over porcelain ivory squares with denim cobalt, lemon drop & strawberry tiles.',
-      zh: '經典紅藍黃原創三色神還原！瓷白底盤配蘋果紅蝴蝶結亮面釉磚與凱蒂貓公仔！',
+      zh: '經典紅藍黃原創三色神還原！瓷白底盤配蘋果紅蝴蝶結亮面釉磚與凱蒂貓伴玩！',
     },
     previewColors: ['#EF4444', '#2563EB', '#EAB308', '#F472B6'],
+    artBg: '/themes/hellokitty-bg.webp',
     petImg: '/pets/hellokitty.webp',
   },
   {
@@ -320,6 +329,7 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
       zh: '全黑龐克高反差舞台！深墨底座襯托閃耀鳥喙金與螢光桃紅方塊，酷企鵝隨時翻白眼応援！',
     },
     previewColors: ['#FACC15', '#FB7185', '#38BDF8', '#A78BFA'],
+    artBg: '/themes/badtzmaru-bg.webp',
     petImg: '/pets/badtzmaru.webp',
   },
 ];

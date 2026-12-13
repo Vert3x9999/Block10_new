@@ -1,7 +1,8 @@
 import React from 'react';
 import { SpecialCellType, StyleThemeId } from '../types';
 import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
-import { getThemeClasses, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
+import { getThemeClasses, isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
+import { getSanrioTileOverlayUrl } from '../utils/sanrioBlockIcons';
 
 interface GridCellProps {
   row?: number;
@@ -56,20 +57,33 @@ const getBlockMaterial = (
   let style: React.CSSProperties;
 
   if (norm === 'nebula' || norm === 'kuromi') {
-    // Luminous faceted jewel crystal with cosmic shimmer
+    // Luminous faceted jewel crystal with cosmic shimmer (+ inlaid Kuromi head/skull motif!)
     const glint = norm === 'kuromi' ? 'rgba(244,114,182,0.22)' : 'rgba(253,224,71,0.16)';
+    const motifLayer = norm === 'kuromi' ? `${getSanrioTileOverlayUrl('kuromi', baseHex)}, ` : '';
+    const motifSizing =
+      norm === 'kuromi'
+        ? {
+            backgroundSize: '78% 78%, 100% 100%, 100% 100%',
+            backgroundPosition: 'center, center, center',
+            backgroundRepeat: 'no-repeat',
+          }
+        : {};
     style = Object.freeze({
-      background: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, ${glint} 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
+      backgroundImage: `${motifLayer}linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, ${glint} 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
+      ...motifSizing,
       boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 2px 4px rgba(255,255,255,0.26)${depthShadow}`,
     });
   } else if (norm === 'badtzmaru') {
-    // Sleek dark obsidian bevel with neon top catchlight
+    // Sleek dark obsidian bevel with neon top catchlight + inlaid Badtz-Maru head/XO star motif
     style = Object.freeze({
-      background: `linear-gradient(145deg, ${shadeHex(baseHex, 0.20)} 0%, ${baseHex} 56%, ${shadeHex(baseHex, -0.28)} 100%)`,
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 0 0 1.2px rgba(250,204,21,0.34), inset 0 -3px 0 rgba(0,0,0,0.45)${depthShadow}`,
+      backgroundImage: `${getSanrioTileOverlayUrl('badtzmaru', baseHex)}, linear-gradient(145deg, ${shadeHex(baseHex, 0.20)} 0%, ${baseHex} 56%, ${shadeHex(baseHex, -0.28)} 100%)`,
+      backgroundSize: '78% 78%, 100% 100%',
+      backgroundPosition: 'center, center',
+      backgroundRepeat: 'no-repeat',
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 0 0 1.2px rgba(250,204,21,0.38), inset 0 -3px 0 rgba(0,0,0,0.45)${depthShadow}`,
     });
-  } else if (norm === 'cinnamoroll' || norm === 'mymelody' || norm === 'pompompurin' || norm === 'hangyodon' || norm === 'hellokitty') {
-    // Sculpted ceramic / marshmallow porcelain glaze (matching Sanrio vinyl aesthetic)
+  } else if (isSanrioThemeId(norm)) {
+    // Sculpted ceramic / marshmallow porcelain glaze inlaid with official character head / signature item
     const rimShade =
       norm === 'pompompurin'
         ? 'rgba(120,53,15,0.20)'
@@ -77,17 +91,16 @@ const getBlockMaterial = (
         ? 'rgba(190,24,93,0.16)'
         : norm === 'hangyodon'
         ? 'rgba(15,118,110,0.18)'
+        : norm === 'pochacco'
+        ? 'rgba(15,23,42,0.24)'
         : 'rgba(30,64,120,0.16)';
     const softDepth = is25D ? `, inset 0 -4px 0 ${rimShade}, 0 2px 0 rgba(15,23,42,0.12)` : '';
     style = Object.freeze({
-      background: `radial-gradient(66% 24% at 38% 17%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.22) 66%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.10)} 100%)`,
+      backgroundImage: `${getSanrioTileOverlayUrl(norm, baseHex)}, radial-gradient(66% 24% at 38% 17%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.22) 66%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.10)} 100%)`,
+      backgroundSize: '78% 78%, 100% 100%, 100% 100%',
+      backgroundPosition: 'center, center, center',
+      backgroundRepeat: 'no-repeat',
       boxShadow: `inset 0 2px 0 rgba(255,255,255,0.82), inset 0 -2.5px 0 ${rimShade}${softDepth}`,
-    });
-  } else if (norm === 'pochacco') {
-    // High-contrast crisp athletic sneaker tile with clean court bevel
-    style = Object.freeze({
-      background: `linear-gradient(160deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.18)} 100%)`,
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.6), inset 0 0 0 1px rgba(15,23,42,0.22), inset 0 -3px 0 rgba(15,23,42,0.28)${depthShadow}`,
     });
   } else if (norm === 'nordic') {
     // Matte architectural pigment stone with subtle top rim highlight

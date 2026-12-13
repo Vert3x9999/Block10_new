@@ -202,7 +202,6 @@ import {
   ScrollText,
   Flame,
   Award,
-  Layers,
   Ticket,
 } from 'lucide-react';
 
@@ -269,7 +268,7 @@ const DEFAULT_PLACEMENT_SETTINGS: PlacementSettings = {
   touchOffsetPx: 76,
   showClearPreview: true,
   hapticsEnabled: true,
-  boardViewMode: '2.5d',
+  boardViewMode: '2d',
 };
 
 const triggerHaptic = (ms: number) => {
@@ -529,7 +528,7 @@ const App: React.FC = () => {
           typeof parsed.hapticsEnabled === 'boolean'
             ? parsed.hapticsEnabled
             : DEFAULT_PLACEMENT_SETTINGS.hapticsEnabled,
-        boardViewMode: parsed.boardViewMode === '2d' ? '2d' : '2.5d',
+        boardViewMode: parsed.boardViewMode === '2.5d' ? '2.5d' : '2d',
       };
     } catch {
       return { ...DEFAULT_PLACEMENT_SETTINGS };
@@ -3292,11 +3291,11 @@ const App: React.FC = () => {
             if (petGazeRef.current) {
               const cx = window.innerWidth * 0.5;
               const cy = window.innerHeight * 0.5;
-              const lx = Math.max(-7, Math.min(7, (e.clientX - cx) * 0.025));
-              const ly = Math.max(-5, Math.min(5, (e.clientY - cy) * 0.02));
-              petGazeRef.current.style.setProperty('--pet-lx', `${lx.toFixed(1)}px`);
-              petGazeRef.current.style.setProperty('--pet-ly', `${ly.toFixed(1)}px`);
-              petGazeRef.current.style.setProperty('--pet-rot', `${(lx * 0.7).toFixed(1)}deg`);
+              const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(180, cx)));
+              const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(220, cy)));
+              petGazeRef.current.style.setProperty('--pet-lx', `${(nx * 8).toFixed(1)}px`);
+              petGazeRef.current.style.setProperty('--pet-ly', `${(ny * 6).toFixed(1)}px`);
+              petGazeRef.current.style.setProperty('--pet-rot', `${(nx * 5.5).toFixed(1)}deg`);
             }
 
             if (lastHoverPosRef.current?.r !== targetR || lastHoverPosRef.current?.c !== targetC) {
@@ -3314,11 +3313,11 @@ const App: React.FC = () => {
       if (petGazeRef.current) {
         const cx = window.innerWidth * 0.5;
         const cy = window.innerHeight * 0.5;
-        const lx = Math.max(-7, Math.min(7, (e.clientX - cx) * 0.025));
-        const ly = Math.max(-5, Math.min(5, (e.clientY - cy) * 0.02));
-        petGazeRef.current.style.setProperty('--pet-lx', `${lx.toFixed(1)}px`);
-        petGazeRef.current.style.setProperty('--pet-ly', `${ly.toFixed(1)}px`);
-        petGazeRef.current.style.setProperty('--pet-rot', `${(lx * 0.7).toFixed(1)}deg`);
+        const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(180, cx)));
+        const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(220, cy)));
+        petGazeRef.current.style.setProperty('--pet-lx', `${(nx * 8).toFixed(1)}px`);
+        petGazeRef.current.style.setProperty('--pet-ly', `${(ny * 6).toFixed(1)}px`);
+        petGazeRef.current.style.setProperty('--pet-rot', `${(nx * 5.5).toFixed(1)}deg`);
       }
       if (lastHoverPosRef.current !== null) {
         lastHoverPosRef.current = null;
@@ -4138,7 +4137,7 @@ const App: React.FC = () => {
                       {lang === 'zh' ? '三麗鷗星願盲盒轉盤' : 'Sanrio Star Wheel'}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/35 text-[10px] font-black text-pink-600 dark:text-pink-300">
-                      {lang === 'zh' ? '8 位 3D 寵物' : '8 3D Pets'}
+                      {lang === 'zh' ? '8 位原版動態寵物' : '8 Live2D Pets'}
                     </span>
                     {countClaimableMissions(gachaStore.missions) > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
@@ -4148,8 +4147,8 @@ const App: React.FC = () => {
                   </div>
                   <div className="text-xs opacity-75 font-medium truncate mt-0.5">
                     {lang === 'zh'
-                      ? '1% 動態背景 · 風格棋盤 · 方塊，全 6 抽完抽必送 3D 角落寵物！'
-                      : '1% Animated BG, Boards, Blocks + Guaranteed 3D Pet Final Prize!'}
+                      ? '1% 動態馬卡龍背景 · 棋盤 · 角色造型方塊，全抽必送 Live2D 伴玩！'
+                      : '1% Macaron BG, Boards, Character Tiles + Guaranteed Live2D Pet!'}
                   </div>
                 </div>
               </div>
@@ -5137,7 +5136,7 @@ const App: React.FC = () => {
     const isLevelMode = gameMode === 'level' && currentLevel;
     const isDailyMode = gameMode === 'daily';
     const isMoveLimited = Boolean(isLevelMode || isDailyMode);
-    const is25D = placementSettings.boardViewMode === '2.5d';
+    const is25D = false;
     const isFeverActive = feverTurnsLeft > 0;
     const feverBarPercent = isFeverActive
       ? Math.min(100, Math.round((feverTurnsLeft / 5) * 100))
@@ -5259,23 +5258,6 @@ const App: React.FC = () => {
               aria-label={t('settingsTitle', lang)}
             >
               <Settings size={18} />
-            </button>
-            <button
-              onClick={() =>
-                handleUpdatePlacementSettings({ boardViewMode: is25D ? '2d' : '2.5d' })
-              }
-              className={`w-9 h-9 sm:w-auto sm:h-11 sm:px-2.5 flex flex-col sm:flex-row items-center justify-center sm:gap-1 rounded-xl font-mono font-extrabold transition-all ${
-                is25D
-                  ? 'bg-sky-500/15 border border-sky-400/45 text-sky-700 dark:text-sky-300'
-                  : themeCls.iconBtn
-              }`}
-              title={t('boardViewLabel', lang)}
-              aria-label={t('boardViewLabel', lang)}
-            >
-              <Layers size={14} />
-              <span className="text-[9px] sm:text-xs leading-none mt-0.5 sm:mt-0">
-                {is25D ? '2.5D' : '2D'}
-              </span>
             </button>
             {isLevelMode && (
               <button

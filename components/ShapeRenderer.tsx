@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { ShapeDefinition, StyleThemeId } from '../types';
-import { mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
+import { isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
+import { getSanrioSvgMotifMarkup } from '../utils/sanrioBlockIcons';
 
 interface ShapeRendererProps {
   matrix: ShapeDefinition;
@@ -15,11 +16,12 @@ const isSanrioGlaze = (id: StyleThemeId) =>
   id === 'mymelody' ||
   id === 'pompompurin' ||
   id === 'hangyodon' ||
-  id === 'hellokitty';
+  id === 'hellokitty' ||
+  id === 'pochacco';
 
 /**
  * Renders 100% crisp polyomino tiles unified with the exact 13-Theme material system
- * of GridCell (5 Curated Basics + 8 Sanrio Character Themes).
+ * of GridCell — including official character-head & signature-item motifs inlaid on Sanrio tiles!
  */
 const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   matrix,
@@ -36,6 +38,8 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   const height = rows * cellSize;
 
   const themedColor = mapThemeBlockColor(color, id) || color;
+  const sanrioMotif = isSanrioThemeId(id) ? getSanrioSvgMotifMarkup(id, themedColor) : null;
+
   const topColor = shadeHex(
     themedColor,
     id === 'nebula' || id === 'kuromi'
@@ -101,8 +105,6 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                     ? 'rgba(250,204,21,0.52)'
                     : isSanrioGlaze(id)
                     ? 'rgba(255,255,255,0.78)'
-                    : id === 'pochacco'
-                    ? 'rgba(15,23,42,0.3)'
                     : 'rgba(0,0,0,0.16)'
                 }
                 strokeWidth="0.95"
@@ -120,7 +122,7 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                     : 'rgba(0,0,0,0.26)'
                 }
               />
-              {/* Theme-matched top highlight / signature detail */}
+              {/* Top Specular Gloss */}
               {id === 'toybox' && (
                 <>
                   <circle
@@ -144,18 +146,18 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
               {(isSanrioGlaze(id) || id === 'sunset') && (
                 <rect
                   x={x + 2.8}
-                  y={y + 2.2}
+                  y={y + 2.0}
                   width="10.2"
-                  height="3.5"
-                  rx="1.8"
-                  fill="rgba(255,255,255,0.72)"
+                  height="3.1"
+                  rx="1.55"
+                  fill="rgba(255,255,255,0.68)"
                 />
               )}
               {(id === 'nebula' || id === 'kuromi') && (
                 <>
                   <polygon
                     points={`${x + 1.5},${y + 1.5} ${x + 16.5},${y + 1.5} ${x + 1.5},${y + 12}`}
-                    fill="rgba(255,255,255,0.26)"
+                    fill="rgba(255,255,255,0.24)"
                   />
                   <circle
                     cx={x + 14.2}
@@ -176,7 +178,7 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                   strokeLinecap="round"
                 />
               )}
-              {(id === 'nordic' || id === 'matcha' || id === 'pochacco') && (
+              {(id === 'nordic' || id === 'matcha') && (
                 <rect
                   x={x + 2.6}
                   y={y + 2.1}
@@ -184,6 +186,13 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                   height="2.4"
                   rx="1.2"
                   fill="rgba(255,255,255,0.42)"
+                />
+              )}
+              {/* Character Head & Signature Item Inlaid Vector Emblem (Sanrio Collaboration Blocks!) */}
+              {sanrioMotif && (
+                <g
+                  transform={`translate(${x + 2.1}, ${y + 2.1}) scale(0.57)`}
+                  dangerouslySetInnerHTML={{ __html: sanrioMotif.markup }}
                 />
               )}
             </g>

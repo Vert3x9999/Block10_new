@@ -388,7 +388,7 @@
 .animate-relic-locked-rattle { animation: relic-locked-rattle 0.42s ease-out; }
 .animate-relic-shockwave { animation: relic-shockwave 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
-/* Live Scene Backdrop & Sanrio 3D Companion GPU Animations */
+/* Live Scene Backdrop & Sanrio Live2D Companion GPU Animations */
 @keyframes backdrop-drift-slow {
   0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
   50% { transform: translate3d(18px, -12px, 0) scale(1.03); }

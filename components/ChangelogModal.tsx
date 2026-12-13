@@ -49,12 +49,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '三麗鷗家族星願轉盤 × Blender 3D 角落伴玩寵物登場'
-          : 'Sanrio Boutique Roulette & 3D Interactive Corner Pets',
+          ? '100% 原版分層 Live2D 角色伴玩 × 眨眼與角色動作'
+          : '100% Official Multi-Layer Live2D Pets + Blink & Custom Rigging',
       desc:
         lang === 'zh'
-          ? '開放 8 大三麗鷗角色獎池（大耳狗・美樂蒂・酷洛米・布丁狗・帕恰狗・人魚漢頓・凱蒂貓・酷企鵝），6 格不重複遞增抽獎：1% 動態背景 → 風格棋盤 → 風格方塊，全完抽必送「最終賞」3D 伴玩公仔！'
-          : 'Pick from 8 Sanrio pools with 6 non-repeating slices (1% Grand Backdrop -> Board -> Blocks -> Final Prize 3D interactive corner pet!).',
+          ? '取消建模、純粹採用你提供的 8 位官方高畫質 2D 原圖並拆解耳朵、蝴蝶結、貝雷帽、小章魚、翅膀與尾巴等獨立圖層！搭載自然眨眼、消行笑眼及指尖視差動態。'
+          : 'Pure 2D official illustrations separated into multi-layer Live2D rigs (ears, ribbons, beret, fins, wings & tails) with natural blinking, happy combo eyes & parallax tilt!',
     },
     {
       icon: Palette,
@@ -62,12 +62,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '四大組件自由混搭工坊 × 三大全新基本主題＋升級星空 V2'
-          : 'Modular Cosmetic Mixer & Curated Basics + Nebula V2',
+          ? '保留大耳狗馬卡龍天空 × 各角色專屬 2D 動態插畫世界'
+          : 'Cinnamoroll Macaron Sky Preserved + Bespoke Character Worlds',
       desc:
         lang === 'zh'
-          ? '動態背景・風格棋盤・風格方塊・3D 寵物全數支援自由混搭！新增北歐霧灰、京都抹茶、海岸落日三大質感配色，星雲主題同步升級星空動畫並針對手機直式比例微調構圖。'
-          : 'Mix & match any unlocked Backdrop, Board, Blocks, and 3D Pet! Includes Nordic Fog, Kyoto Matcha, Coastal Sunset, and animated Nebula V2.',
+          ? '保留大耳狗原版馬卡龍高畫質背景；美樂蒂改為草莓牛奶與藍蝴蝶結、酷洛米粉骷髏與紫水晶、布丁狗焦糖布丁與貝雷帽、漢頓泡泡珊瑚海，全數專屬打造絕不重複！'
+          : 'Preserved Cinnamoroll’s macaron sky while crafting unique character-world backdrops (strawberries, skulls, caramel puddings, lagoon bubbles & more) plus character inlaid blocks!',
     },
     {
       icon: Smartphone,
@@ -75,12 +75,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-emerald-500/15 border-emerald-400/30',
       title:
         lang === 'zh'
-          ? '消除拖影！極清銳利手感 × 22% 落子槽線預覽'
-          : 'Zero-Smudge Drag Feel & Crisp Recessed Ghost Preview',
+          ? '星願輪盤 12 點鐘精準對齊指針 × 純粹 2D 零殘影手感'
+          : 'Pinpoint 12-O’Clock Roulette Alignment & Zero-Smudge 2D Board',
       desc:
         lang === 'zh'
-          ? '全面消除拖曳雙重重影！浮起積木保持 100% 高清銳利不發虛，盤面預覽改為低透明精緻對齊框線，讓手機單手擺放更精準爽快。'
-          : 'Eliminated double-image drag ghosting by keeping held pieces at full opacity over crisp translucent slot perimeters.',
+          ? '修復轉盤旋轉曲線與角度校準，得獎格正對上方指針高亮顯示且不再提前改字；純粹 2D 棋盤搭零重影拖放，手機與電腦同樣銳利順滑。'
+          : 'Fixed roulette CSS curve & angle math so won prizes stop dead-center beneath the top pointer needle, paired with crisp pure-2D zero-smudge dragging.',
     },
     {
       icon: Crown,
@@ -88,12 +88,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '親民每日領券任務 × 互動式 3D 公仔對話與視線跟隨'
-          : 'Daily Star Ticket Missions & Live Pet Reactions',
+          ? '自由模組混搭衣櫃 × 親民每日星願券任務'
+          : 'Modular Cosmetic Mixer & Daily Star Ticket Missions',
       desc:
         lang === 'zh'
-          ? '登入、消行、連擊或金幣兌換每天穩定領取星願券；3D 寵物不只會跟著指尖微幅轉動視線，消行或點擊還會跳躍說出專屬角色台詞！'
-          : 'Earn Star Tickets via chill daily tasks + 1/day coin trade; your 3D pet follows drags, cheers on combos, and talks when tapped!',
+          ? '動態背景・風格棋盤・角色方塊・Live2D 寵物四件自由分開配搭；每天解簡單任務或 800 金幣兌換穩定拿券！'
+          : 'Mix & match any Backdrop, Board, Inlaid Blocks & Live2D Pet independently while earning steady tickets via daily tasks.',
     },
   ];
 
@@ -168,8 +168,8 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
             <span>
               <strong className="font-mono text-slate-700 dark:text-slate-300">v3.0.0</strong> ·{' '}
               {lang === 'zh'
-                ? '2.5D 立體盤面、Hold 暫存、Fever ×1.5 超載爆發、全清獎池與每日全球同盤挑戰。'
-                : '2.5D tabletop depth, Hold vault, Fever ×1.5 overdrive, Perfect Clear & Daily Challenge.'}
+                ? '極速無確認拖放、Hold 暫存、Fever ×1.5 超載爆發、全清獎池與每日全球同盤挑戰。'
+                : 'Instant zero-confirm drag-and-drop, Hold vault, Fever ×1.5 overdrive, Perfect Clear & Daily Challenge.'}
             </span>
           </div>
         </div>

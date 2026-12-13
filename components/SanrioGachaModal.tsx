@@ -87,7 +87,10 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'wheel' | 'missions'>('wheel');
   const [isSpinning, setIsSpinning] = useState(false);
+  const [enableTransition, setEnableTransition] = useState(false);
   const [wheelAngle, setWheelAngle] = useState(0);
+  const [preSpinClaimed, setPreSpinClaimed] = useState<GachaSliceId[] | null>(null);
+  const [justWonSlice, setJustWonSlice] = useState<GachaSliceId | null>(null);
   const [lastResult, setLastResult] = useState<{
     pool: SanrioCharacterId;
     sliceId: GachaSliceId;
@@ -132,38 +135,47 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
   const handleTriggerSpin = () => {
     if (isSpinning || isPoolComplete || !canAffordSpin) return;
 
+    const snapshotBeforeSpin = [...poolProgress.claimedSlices];
     const outcome = onSpinPool(selectedPool);
     if (!outcome) return;
 
+    setPreSpinClaimed(snapshotBeforeSpin);
+    setJustWonSlice(null);
     setLastResult(null);
     setIsSpinning(true);
+    setEnableTransition(true);
 
     const sliceIdx = GACHA_SLICES.findIndex((s) => s.id === outcome.sliceId);
     const sectorCenter = sliceIdx * SLICE_DEG + SLICE_DEG / 2;
-    const jitter = (Math.random() - 0.5) * (SLICE_DEG * 0.42);
-    // Align sectorCenter to 0 deg (top pointer): wheel rotated CW by (360 - sectorCenter)
-    const desiredMod = (360 - (sectorCenter + jitter) + 360) % 360;
-    const currentMod = ((wheelAngle % 360) + 360) % 360;
-    const delta = (desiredMod - currentMod + 360) % 360;
-    const extraTurns = 5 * 360;
-    setWheelAngle((prev) => prev + extraTurns + delta);
 
-    // Subtle mechanical ticks synced with easing slowdown
+    // Guarantee dead-center landing under the 12 o'clock pointer: (sectorCenter + nextAngle) % 360 === 0
+    window.requestAnimationFrame(() => {
+      setWheelAngle((prev) => {
+        const currentMod = ((prev % 360) + 360) % 360;
+        const desiredMod = (360 - sectorCenter + 360) % 360;
+        const delta = (desiredMod - currentMod + 360) % 360;
+        return prev + 5 * 360 + delta;
+      });
+    });
+
+    // Subtle mechanical ticks synced with 2.4s deceleration curve
     tickTimersRef.current.forEach((id) => window.clearTimeout(id));
-    tickTimersRef.current = [140, 290, 460, 660, 900, 1180, 1520, 1880].map((ms, idx) =>
+    tickTimersRef.current = [120, 260, 420, 620, 860, 1140, 1480, 1880, 2220].map((ms, idx) =>
       window.setTimeout(() => playWheelTickSound(idx), ms)
     );
 
     if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
     spinTimerRef.current = window.setTimeout(() => {
       setIsSpinning(false);
+      setPreSpinClaimed(null);
+      setJustWonSlice(outcome.sliceId);
       setLastResult({ pool: selectedPool, ...outcome });
       if (outcome.sliceId === 'background' || outcome.unlockedFinalPet) {
         playGrandPrizeFanfare();
       } else {
         playPetChimeSound(selectedPool);
       }
-    }, 2250);
+    }, 2460);
   };
 
   const resultDef = lastResult
@@ -288,8 +300,8 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                 <div className="text-[11px] font-bold opacity-70 mb-2 flex items-center justify-between">
                   <span>
                     {lang === 'zh'
-                      ? '步驟 1 · 選擇你想攻略的角色限定池（共 8 池，每池 6 抽必完抽送 3D 寵物！）'
-                      : 'Step 1 · Pick a Character Pool (6 non-repeating draws = Guaranteed 3D Pet!)'}
+                      ? '步驟 1 · 選擇你想攻略的角色限定池（共 8 池，每池 6 抽必完抽送 Live2D 寵物！）'
+                      : 'Step 1 · Pick a Character Pool (6 non-repeating draws = Guaranteed Live2D Pet!)'}
                   </span>
                 </div>
                 <div className="flex gap-2 overflow-x-auto visible-scrollbar pb-2">
@@ -304,6 +316,10 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                         disabled={isSpinning}
                         onClick={() => {
                           onSelectPool(cid);
+                          setEnableTransition(false);
+                          setWheelAngle(0);
+                          setPreSpinClaimed(null);
+                          setJustWonSlice(null);
                           setLastResult(null);
                         }}
                         className={`shrink-0 w-[86px] sm:w-[96px] p-2 rounded-2xl border-2 flex flex-col items-center gap-1 transition-all ${
@@ -368,24 +384,32 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                       }}
                     >
                       <div
-                        className="w-full h-full rounded-full overflow-hidden shadow-inner transition-transform duration-[2200ms] ease-[cubic-bezier(0.14,0.92,0.22,1)]"
-                        style={{ transform: `rotate(${wheelAngle}deg)` }}
+                        className="w-full h-full rounded-full overflow-hidden shadow-inner"
+                        style={{
+                          transform: `rotate(${wheelAngle}deg)`,
+                          transition: enableTransition
+                            ? 'transform 2400ms cubic-bezier(0.12, 0.88, 0.18, 1)'
+                            : 'none',
+                          willChange: isSpinning ? 'transform' : 'auto',
+                        }}
                       >
                         <svg viewBox="0 0 240 240" className="w-full h-full">
                           {GACHA_SLICES.map((slice, idx) => {
                             const startAngle = idx * SLICE_DEG;
                             const endAngle = startAngle + SLICE_DEG;
                             const midAngle = startAngle + SLICE_DEG / 2;
-                            const claimed = poolProgress.claimedSlices.includes(slice.id);
+                            const visualClaimed = preSpinClaimed ?? poolProgress.claimedSlices;
+                            const claimed = visualClaimed.includes(slice.id);
+                            const isWinner = !isSpinning && justWonSlice === slice.id;
                             const textPos = polarToCartesian(120, 120, 74, midAngle);
-                            const badgePos = polarToCartesian(120, 120, 98, midAngle);
+                            const badgePos = polarToCartesian(120, 120, 99, midAngle);
                             return (
-                              <g key={slice.id} opacity={claimed ? 0.35 : 1}>
+                              <g key={slice.id} opacity={isWinner ? 1 : claimed ? 0.52 : 1}>
                                 <path
                                   d={describeSector(120, 120, 118, startAngle, endAngle)}
                                   fill={slice.color}
-                                  stroke="rgba(255,255,255,0.75)"
-                                  strokeWidth="2"
+                                  stroke={isWinner ? '#FEF08A' : 'rgba(255,255,255,0.82)'}
+                                  strokeWidth={isWinner ? '4' : '2'}
                                 />
                                 <text
                                   x={textPos.x}
@@ -397,30 +421,40 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                                   dominantBaseline="middle"
                                   transform={`rotate(${midAngle}, ${textPos.x}, ${textPos.y})`}
                                 >
-                                  {claimed
-                                    ? lang === 'zh'
-                                      ? '✓ 已抽出'
-                                      : '✓ Claimed'
-                                    : slice.isGrand
+                                  {slice.isGrand
                                     ? lang === 'zh'
                                       ? '1% 頭獎'
                                       : '1% GRAND'
                                     : slice.id === 'board'
                                     ? lang === 'zh'
-                                      ? '二獎棋盤'
+                                      ? '角色棋盤'
                                       : 'Board'
                                     : slice.id === 'blocks'
                                     ? lang === 'zh'
-                                      ? '三獎方塊'
+                                      ? '角色方塊'
                                       : 'Blocks'
                                     : slice.id === 'title'
                                     ? lang === 'zh'
-                                      ? '角色稱號'
+                                      ? '專屬稱號'
                                       : 'Title'
                                     : slice.id === 'ticket_refund'
                                     ? '+1券·功德'
                                     : '+500金幣'}
                                 </text>
+                                {claimed && !isWinner && (
+                                  <g transform={`translate(${badgePos.x}, ${badgePos.y})`}>
+                                    <circle r="7" fill="rgba(16,185,129,0.95)" stroke="#fff" strokeWidth="1.2" />
+                                    <text
+                                      fill="#FFFFFF"
+                                      fontSize="8.5"
+                                      fontWeight="900"
+                                      textAnchor="middle"
+                                      dominantBaseline="middle"
+                                    >
+                                      ✓
+                                    </text>
+                                  </g>
+                                )}
                                 {slice.isGrand && !claimed && (
                                   <text
                                     x={badgePos.x}
@@ -511,16 +545,16 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-700 dark:text-amber-300 text-[10px] font-black">
                         <Crown size={11} />
-                        <span>{lang === 'zh' ? '最終賞 · 全抽完必得 3D 寵物' : 'Final Prize · Complete All 6'}</span>
+                        <span>{lang === 'zh' ? '最終賞 · 全抽完必得 Live2D 原版寵物' : 'Final Prize · Complete All 6'}</span>
                       </div>
                       <h3 className="text-sm sm:text-base font-black mt-1">
-                        {lang === 'zh' ? `${charMeta.nameZh} 3D 角落公仔` : `${charMeta.nameEn} 3D Pet`}
+                        {lang === 'zh' ? `${charMeta.nameZh} Live2D 角落伴玩` : `${charMeta.nameEn} Live2D Pet`}
                       </h3>
                       <p className="text-[11px] opacity-80 leading-snug">
                         {poolProgress.finalPetClaimed
                           ? lang === 'zh'
-                            ? '已解鎖！可至「風格搭配衣櫃」換上，在棋盤角落伴玩與隨指尖互動！'
-                            : 'Unlocked! Equip inside Wardrobe to play with your animated 3D pet!'
+                            ? '已解鎖！可至「主題風格衣櫃」換上，在棋盤角落伴玩與隨指尖互動！'
+                            : 'Unlocked! Equip inside Wardrobe to play with your Live2D companion!'
                           : lang === 'zh'
                           ? `剩餘 ${SLICE_COUNT - poolProgress.claimedSlices.length} 格未抽 · 本格不重複抽完即送！`
                           : `${SLICE_COUNT - poolProgress.claimedSlices.length} draws remaining · zero duplicates!`}
@@ -557,7 +591,7 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                         {lang === 'zh' ? resultDef.labelZh : resultDef.labelEn}
                         {lastResult.unlockedFinalPet && (
                           <span className="ml-2 text-amber-600 dark:text-amber-300">
-                            + 👑 {lang === 'zh' ? `${charMeta.nameZh} 3D 寵物！` : `${charMeta.nameEn} 3D Pet!`}
+                            + 👑 {lang === 'zh' ? `${charMeta.nameZh} Live2D 原版寵物！` : `${charMeta.nameEn} Live2D Pet!`}
                           </span>
                         )}
                       </div>

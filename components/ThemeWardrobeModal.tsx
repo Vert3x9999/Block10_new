@@ -34,11 +34,13 @@ import {
   ALL_COSMETIC_THEMES,
   BASIC_THEMES,
   getThemeClasses,
+  isSanrioThemeId,
   mapThemeBlockColor,
   normalizeStyleTheme,
   shadeHex,
 } from '../utils/themes';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
+import { getSanrioTileOverlayUrl } from '../utils/sanrioBlockIcons';
 import { t } from '../utils/translations';
 import GoldCoinIcon from './GoldCoinIcon';
 
@@ -74,6 +76,8 @@ const MiniBoardTilePreview: React.FC<{
   blockTheme: StyleThemeId;
 }> = ({ boardTheme, blockTheme }) => {
   const bCls = getThemeClasses(normalizeStyleTheme(boardTheme));
+  const normBlock = normalizeStyleTheme(blockTheme);
+  const sanrioBlock = isSanrioThemeId(normBlock) ? normBlock : null;
   return (
     <div className={`p-2 rounded-2xl border-2 ${bCls.boardFrame}`}>
       <div className="grid grid-cols-4 gap-1 w-[84px] h-[84px]">
@@ -82,13 +86,17 @@ const MiniBoardTilePreview: React.FC<{
             if (!raw) {
               return <div key={`${r}-${c}`} className={`w-full h-full ${bCls.cellRadius} ${bCls.emptyCell}`} />;
             }
-            const col = mapThemeBlockColor(raw, blockTheme) || raw;
+            const col = mapThemeBlockColor(raw, normBlock) || raw;
+            const motifBg = sanrioBlock ? `${getSanrioTileOverlayUrl(sanrioBlock, col)}, ` : '';
             return (
               <div
                 key={`${r}-${c}`}
-                className={`w-full h-full ${bCls.cellRadius} border border-white/40`}
+                className={`w-full h-full ${bCls.cellRadius} border border-white/45`}
                 style={{
-                  background: `linear-gradient(155deg, ${shadeHex(col, 0.16)} 0%, ${col} 62%, ${shadeHex(col, -0.16)} 100%)`,
+                  backgroundImage: `${motifBg}linear-gradient(155deg, ${shadeHex(col, 0.16)} 0%, ${col} 62%, ${shadeHex(col, -0.16)} 100%)`,
+                  backgroundSize: sanrioBlock ? '78% 78%, 100% 100%' : '100% 100%',
+                  backgroundPosition: 'center',
+                  backgroundRepeat: 'no-repeat',
                   boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.5), inset 0 -2px 0 rgba(0,0,0,0.2)',
                 }}
               />
@@ -143,7 +151,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
     { id: 'backgrounds' as const, icon: ImageIcon, label: lang === 'zh' ? '動態背景' : 'Backdrops' },
     { id: 'boards' as const, icon: Grid, label: lang === 'zh' ? '風格棋盤' : 'Boards' },
     { id: 'blocks' as const, icon: Boxes, label: lang === 'zh' ? '風格方塊' : 'Blocks' },
-    { id: 'pets' as const, icon: Sparkles, label: lang === 'zh' ? '3D 寵物' : '3D Pets' },
+    { id: 'pets' as const, icon: Sparkles, label: lang === 'zh' ? '動態寵物' : 'Live Pets' },
     { id: 'items' as const, icon: ShoppingBag, label: lang === 'zh' ? '道具商店' : 'Power-Ups' },
   ];
 
@@ -206,8 +214,39 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {cfg.petImg ? (
+                  {slot === 'background' && cfg.artBg ? (
+                    <img
+                      src={cfg.artBg}
+                      alt={cfg.name.zh}
+                      className="w-12 h-12 rounded-xl object-cover border border-white/60 shadow-sm shrink-0"
+                    />
+                  ) : slot === 'blocks' && isSanrio ? (
+                    <div
+                      className="w-12 h-12 rounded-xl border border-white/60 grid grid-cols-2 gap-0.5 p-1 shrink-0"
+                      style={{ backgroundColor: `${cfg.previewColors[0]}26` }}
+                    >
+                      {cfg.previewColors.slice(0, 4).map((hex, i) => (
+                        <div
+                          key={i}
+                          className="rounded-[4px]"
+                          style={{
+                            backgroundColor: hex,
+                            backgroundImage: getSanrioTileOverlayUrl(cfg.id as SanrioCharacterId, hex),
+                            backgroundSize: '82% 82%',
+                            backgroundPosition: 'center',
+                            backgroundRepeat: 'no-repeat',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ) : cfg.petImg ? (
                     <img src={cfg.petImg} alt={cfg.name.zh} className="w-12 h-12 object-contain shrink-0" />
+                  ) : cfg.artBg ? (
+                    <img
+                      src={cfg.artBg}
+                      alt={cfg.name.zh}
+                      className="w-12 h-12 rounded-xl object-cover border border-black/10 shrink-0"
+                    />
                   ) : (
                     <div
                       className="w-12 h-12 rounded-xl border border-black/10 grid grid-cols-2 gap-0.5 p-1.5 shrink-0"
@@ -569,13 +608,13 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 <div>
                   <h3 className="text-sm font-black">
                     {lang === 'zh'
-                      ? '3D Blender 精雕伴玩夥伴（獎池全 6 格抽完贈「最終賞」）'
-                      : '3D Corner Companions (Final Prize per Pool)'}
+                      ? '原版動態伴玩寵物（獎池全 6 格抽完贈「最終賞」）'
+                      : 'Official Live2D Animated Companions (Final Prize per Pool)'}
                   </h3>
                   <p className="text-xs opacity-75">
                     {lang === 'zh'
-                      ? '會坐在棋盤角落陪你遊玩，消行時彈跳歡呼、還能點擊講話並跟隨拖曳方向微動！'
-                      : 'Sits beside your board, reacts to combos, follows your drag direction & speaks when tapped!'}
+                      ? '100% 還原三麗鷗官方原作造型並搭載無縫平滑 Live2D 角色動態，包含自然眨眼、消行開心笑眼與指尖視線互動！'
+                      : '100% faithful official Sanrio illustrations with fluid Live2D motion, natural blinking, happy combo eyes & pointer gaze!'}
                   </p>
                 </div>
                 <button
