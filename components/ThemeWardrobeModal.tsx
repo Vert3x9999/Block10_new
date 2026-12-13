@@ -40,7 +40,7 @@ import {
   shadeHex,
 } from '../utils/themes';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
-import { getSanrioTileOverlayUrl } from '../utils/sanrioBlockIcons';
+import { getSanrioAllTileUrls, getSanrioTileImageUrl } from '../utils/sanrioBlockIcons';
 import { t } from '../utils/translations';
 import GoldCoinIcon from './GoldCoinIcon';
 import SanrioLive2DChar from './SanrioLive2DChar';
@@ -87,15 +87,28 @@ const MiniBoardTilePreview: React.FC<{
             if (!raw) {
               return <div key={`${r}-${c}`} className={`w-full h-full ${bCls.cellRadius} ${bCls.emptyCell}`} />;
             }
+            if (sanrioBlock) {
+              return (
+                <div
+                  key={`${r}-${c}`}
+                  className="w-full h-full"
+                  style={{
+                    backgroundImage: `url("${getSanrioTileImageUrl(sanrioBlock, raw)}")`,
+                    backgroundSize: '100% 100%',
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'no-repeat',
+                  }}
+                />
+              );
+            }
             const col = mapThemeBlockColor(raw, normBlock) || raw;
-            const motifBg = sanrioBlock ? `${getSanrioTileOverlayUrl(sanrioBlock, col)}, ` : '';
             return (
               <div
                 key={`${r}-${c}`}
                 className={`w-full h-full ${bCls.cellRadius} border border-white/45`}
                 style={{
-                  backgroundImage: `${motifBg}linear-gradient(155deg, ${shadeHex(col, 0.16)} 0%, ${col} 62%, ${shadeHex(col, -0.16)} 100%)`,
-                  backgroundSize: sanrioBlock ? '78% 78%, 100% 100%' : '100% 100%',
+                  backgroundImage: `linear-gradient(155deg, ${shadeHex(col, 0.16)} 0%, ${col} 62%, ${shadeHex(col, -0.16)} 100%)`,
+                  backgroundSize: '100% 100%',
                   backgroundPosition: 'center',
                   backgroundRepeat: 'no-repeat',
                   boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.5), inset 0 -2px 0 rgba(0,0,0,0.2)',
@@ -179,17 +192,35 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
 
     return (
       <div className="space-y-3">
-        <div className={`p-3 rounded-2xl flex items-center justify-between gap-2 text-xs ${themeCls.subSurface}`}>
-          <span className="font-bold">
-            {lang === 'zh'
-              ? '自由混搭！任意組合背景、棋盤框與積木材質（點擊眼睛圖示即時預覽畫面！）'
-              : 'Mix & match unlocked Backdrops, Boards, and Blocks independently!'}
-          </span>
+        <div className={`p-3 rounded-2xl flex items-center justify-between gap-3 text-xs ${themeCls.subSurface}`}>
+          <div className="flex items-center gap-3 min-w-0">
+            {(slot === 'board' || slot === 'blocks') && (
+              <div className="shrink-0">
+                <MiniBoardTilePreview boardTheme={effectiveBoard} blockTheme={effectiveBlocks} />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="font-black text-xs sm:text-sm">
+                {previewLoadout
+                  ? lang === 'zh'
+                    ? '👀 即時預覽中（非方形精品造型積木直出）'
+                    : '👀 Live Preview Active'
+                  : lang === 'zh'
+                  ? '自由混搭！點擊眼睛圖示即時預覽實機效果'
+                  : 'Mix & match! Tap the Eye icon for live preview'}
+              </div>
+              <div className="text-[11px] opacity-80 mt-0.5 truncate">
+                {lang === 'zh'
+                  ? `棋盤：${ALL_COSMETIC_THEMES.find((t) => t.id === effectiveBoard)?.name.zh ?? effectiveBoard} · 方塊：${ALL_COSMETIC_THEMES.find((t) => t.id === effectiveBlocks)?.name.zh ?? effectiveBlocks}`
+                  : `Board: ${effectiveBoard} · Blocks: ${effectiveBlocks}`}
+              </div>
+            </div>
+          </div>
           {previewLoadout && (
             <button
               type="button"
               onClick={() => onSetPreviewLoadout(null)}
-              className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-white font-black text-[11px]"
+              className="shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500 text-white font-black text-[11px]"
             >
               {lang === 'zh' ? '結束預覽' : 'Stop Preview'}
             </button>
@@ -221,28 +252,29 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                       alt={cfg.name.zh}
                       className="w-12 h-12 rounded-xl object-cover border border-white/60 shadow-sm shrink-0"
                     />
-                  ) : slot === 'blocks' && isSanrio ? (
+                  ) : slot === 'blocks' && sanrioId ? (
                     <div
-                      className="w-12 h-12 rounded-xl border border-white/60 grid grid-cols-2 gap-0.5 p-1 shrink-0"
-                      style={{ backgroundColor: `${cfg.previewColors[0]}26` }}
+                      className="h-12 px-1.5 rounded-2xl border border-white/45 flex items-center gap-0.5 shrink-0 shadow-inner"
+                      style={{
+                        background:
+                          sanrioId === 'kuromi' || sanrioId === 'badtzmaru'
+                            ? 'linear-gradient(135deg, rgba(24,26,42,0.88), rgba(39,34,62,0.85))'
+                            : `linear-gradient(135deg, ${cfg.previewColors[0]}26, ${cfg.previewColors[1]}22)`,
+                      }}
                     >
-                      {cfg.previewColors.slice(0, 4).map((hex, i) => (
-                        <div
-                          key={i}
-                          className="rounded-[4px]"
-                          style={{
-                            backgroundColor: hex,
-                            backgroundImage: getSanrioTileOverlayUrl(cfg.id as SanrioCharacterId, hex),
-                            backgroundSize: '82% 82%',
-                            backgroundPosition: 'center',
-                            backgroundRepeat: 'no-repeat',
-                          }}
+                      {getSanrioAllTileUrls(sanrioId).map((tileUrl, i) => (
+                        <img
+                          key={tileUrl}
+                          src={tileUrl}
+                          alt={`${cfg.name.zh} tile ${i + 1}`}
+                          className={i === 0 ? 'w-9 h-9 object-contain' : 'w-7 h-7 object-contain'}
+                          loading="lazy"
                         />
                       ))}
                     </div>
                   ) : sanrioId ? (
                     <SanrioLive2DChar charId={sanrioId} animated={false} className="w-12 h-12 shrink-0" />
-                  ) : cfg.artBg ? (
+                  ) : slot !== 'blocks' && cfg.artBg ? (
                     <img
                       src={cfg.artBg}
                       alt={cfg.name.zh}
@@ -250,11 +282,17 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                     />
                   ) : (
                     <div
-                      className="w-12 h-12 rounded-xl border border-black/10 grid grid-cols-2 gap-0.5 p-1.5 shrink-0"
+                      className="w-12 h-12 rounded-xl border border-black/10 grid grid-cols-2 gap-1 p-1.5 shrink-0"
                       style={{ backgroundColor: `${cfg.previewColors[0]}22` }}
                     >
                       {cfg.previewColors.map((hex, i) => (
-                        <div key={i} className="rounded-[4px]" style={{ backgroundColor: hex }} />
+                        <div
+                          key={i}
+                          className="rounded-[4px] shadow-inner"
+                          style={{
+                            background: `linear-gradient(155deg, ${shadeHex(hex, 0.16)} 0%, ${hex} 62%, ${shadeHex(hex, -0.16)} 100%)`,
+                          }}
+                        />
                       ))}
                     </div>
                   )}
@@ -278,9 +316,15 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() =>
-                      onSetPreviewLoadout(previewing ? null : { [slot]: cfg.id })
-                    }
+                    onClick={() => {
+                      if (previewing) {
+                        const next = { ...(previewLoadout ?? {}) };
+                        delete next[slot];
+                        onSetPreviewLoadout(Object.keys(next).length ? next : null);
+                      } else {
+                        onSetPreviewLoadout({ ...(previewLoadout ?? {}), [slot]: cfg.id });
+                      }
+                    }}
                     title={lang === 'zh' ? '即時預覽' : 'Live Preview'}
                     className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
                       previewing ? 'bg-amber-500 text-white' : themeCls.iconBtn
@@ -614,8 +658,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                   </h3>
                   <p className="text-xs opacity-75">
                     {lang === 'zh'
-                      ? '五官、耳朵、四肢、尾巴與蝴蝶結／貝雷帽／章魚包全部分件拆開！零波浪變形、自然鉸鏈關節動態、會自然眨眼與隨指尖轉動眼神！'
-                      : 'Fully parted Live2D rigs (face, eyes, limbs, ears, tails & accessories) with crisp hinged joints, smooth blinking & real-time eye tracking!'}
+                      ? '100% 完整保留官方原圖與原始比例（絕不切裂身軀或變形），專注打造自然眨眼、眼神跟隨與消行開心笑眼互動！'
+                      : '100% intact official artwork & proportions (zero cuts or warping), animating strictly natural blinking, eye tracking & happy smiling eyes!'}
                   </p>
                 </div>
                 <button

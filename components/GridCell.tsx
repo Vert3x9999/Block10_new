@@ -2,7 +2,7 @@ import React from 'react';
 import { SpecialCellType, StyleThemeId } from '../types';
 import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
 import { getThemeClasses, isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
-import { getSanrioTileOverlayUrl } from '../utils/sanrioBlockIcons';
+import { getSanrioTileImageUrl } from '../utils/sanrioBlockIcons';
 
 interface GridCellProps {
   row?: number;
@@ -43,10 +43,11 @@ const stoneStyleCache = new Map<StyleThemeId, React.CSSProperties>();
 const getBlockMaterial = (
   styleTheme: StyleThemeId,
   baseHex: string,
+  rawHex: string,
   is25D = false
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
-  const key = `${norm}|${baseHex}|${is25D ? 1 : 0}`;
+  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}`;
   const cached = blockMaterialCache.get(key);
   if (cached) return cached;
 
@@ -56,66 +57,32 @@ const getBlockMaterial = (
 
   let style: React.CSSProperties;
 
-  if (norm === 'nebula' || norm === 'kuromi') {
-    // Luminous faceted jewel crystal with cosmic shimmer (+ inlaid Kuromi head/skull motif!)
-    const glint = norm === 'kuromi' ? 'rgba(244,114,182,0.22)' : 'rgba(253,224,71,0.16)';
-    const motifLayer = norm === 'kuromi' ? `${getSanrioTileOverlayUrl('kuromi', baseHex)}, ` : '';
-    const motifSizing =
-      norm === 'kuromi'
-        ? {
-            backgroundSize: '78% 78%, 100% 100%, 100% 100%',
-            backgroundPosition: 'center, center, center',
-            backgroundRepeat: 'no-repeat',
-          }
-        : {};
+  if (isSanrioThemeId(norm)) {
+    // Luxury die-cut shaped official head & signature enamel/porcelain charm (NO square wrapper box!)
+    const tileUrl = getSanrioTileImageUrl(norm, rawHex);
     style = Object.freeze({
-      backgroundImage: `${motifLayer}linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, ${glint} 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
-      ...motifSizing,
+      backgroundColor: 'transparent',
+      backgroundImage: `url("${tileUrl}")`,
+      backgroundSize: '98% 98%',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
+    });
+  } else if (norm === 'nebula') {
+    style = Object.freeze({
+      backgroundImage: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, rgba(253,224,71,0.16) 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
       boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 2px 4px rgba(255,255,255,0.26)${depthShadow}`,
     });
-  } else if (norm === 'badtzmaru') {
-    // Sleek dark obsidian bevel with neon top catchlight + inlaid Badtz-Maru head/XO star motif
-    style = Object.freeze({
-      backgroundImage: `${getSanrioTileOverlayUrl('badtzmaru', baseHex)}, linear-gradient(145deg, ${shadeHex(baseHex, 0.20)} 0%, ${baseHex} 56%, ${shadeHex(baseHex, -0.28)} 100%)`,
-      backgroundSize: '78% 78%, 100% 100%',
-      backgroundPosition: 'center, center',
-      backgroundRepeat: 'no-repeat',
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 0 0 1.2px rgba(250,204,21,0.38), inset 0 -3px 0 rgba(0,0,0,0.45)${depthShadow}`,
-    });
-  } else if (isSanrioThemeId(norm)) {
-    // Sculpted ceramic / marshmallow porcelain glaze inlaid with official character head / signature item
-    const rimShade =
-      norm === 'pompompurin'
-        ? 'rgba(120,53,15,0.20)'
-        : norm === 'mymelody' || norm === 'hellokitty'
-        ? 'rgba(190,24,93,0.16)'
-        : norm === 'hangyodon'
-        ? 'rgba(15,118,110,0.18)'
-        : norm === 'pochacco'
-        ? 'rgba(15,23,42,0.24)'
-        : 'rgba(30,64,120,0.16)';
-    const softDepth = is25D ? `, inset 0 -4px 0 ${rimShade}, 0 2px 0 rgba(15,23,42,0.12)` : '';
-    style = Object.freeze({
-      backgroundImage: `${getSanrioTileOverlayUrl(norm, baseHex)}, radial-gradient(66% 24% at 38% 17%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.22) 66%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.10)} 100%)`,
-      backgroundSize: '78% 78%, 100% 100%, 100% 100%',
-      backgroundPosition: 'center, center, center',
-      backgroundRepeat: 'no-repeat',
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.82), inset 0 -2.5px 0 ${rimShade}${softDepth}`,
-    });
   } else if (norm === 'nordic') {
-    // Matte architectural pigment stone with subtle top rim highlight
     style = Object.freeze({
       background: `linear-gradient(170deg, ${shadeHex(baseHex, 0.12)} 0%, ${baseHex} 64%, ${shadeHex(baseHex, -0.14)} 100%)`,
       boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2.5px 0 rgba(15,23,42,0.2)${depthShadow}`,
     });
   } else if (norm === 'matcha') {
-    // Warm ceramic wagashi glaze with delicate speckled highlight
     style = Object.freeze({
       background: `radial-gradient(58% 22% at 36% 18%, rgba(255,255,255,0.48) 0%, transparent 70%), linear-gradient(165deg, ${shadeHex(baseHex, 0.14)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.16)} 100%)`,
       boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 -2.5px 0 rgba(20,40,24,0.24)${depthShadow}`,
     });
   } else if (norm === 'sunset') {
-    // Translucent sea-glass amber candy brick
     style = Object.freeze({
       background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, transparent 48%), linear-gradient(160deg, ${shadeHex(baseHex, 0.18)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.16)} 100%)`,
       boxShadow: `inset 0 2px 0 rgba(255,255,255,0.65), inset 0 -3px 0 rgba(124,45,18,0.24)${depthShadow}`,
@@ -133,30 +100,55 @@ const getBlockMaterial = (
 };
 
 /**
- * Clean translucent landing slot projection (eliminates double-image drag ghost smudge!).
+ * Clean translucent landing slot projection (projects exact die-cut charm for Sanrio themes!).
  */
-const getGhostStyle = (styleTheme: StyleThemeId, baseHex: string): React.CSSProperties => {
+const getGhostStyle = (
+  styleTheme: StyleThemeId,
+  baseHex: string,
+  rawHex: string
+): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
-  const key = `${norm}|${baseHex}`;
+  const key = `${norm}|${baseHex}|${rawHex}`;
   const cached = ghostStyleCache.get(key);
   if (cached) return cached;
-  const style = Object.freeze({
-    backgroundColor: `${baseHex}30`,
-    borderColor: baseHex,
-    boxShadow: `inset 0 0 0 1.5px ${baseHex}cc`,
-  });
+
+  const style = isSanrioThemeId(norm)
+    ? Object.freeze({
+        backgroundColor: `${baseHex}1c`,
+        borderColor: `${baseHex}bb`,
+        backgroundImage: `url("${getSanrioTileImageUrl(norm, rawHex)}")`,
+        backgroundSize: '92% 92%',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      })
+    : Object.freeze({
+        backgroundColor: `${baseHex}30`,
+        borderColor: baseHex,
+        boxShadow: `inset 0 0 0 1.5px ${baseHex}cc`,
+      });
   ghostStyleCache.set(key, style);
   return style;
 };
 
-const getHintStyle = (styleTheme: StyleThemeId, baseHex: string): React.CSSProperties => {
-  const key = `${styleTheme}|${baseHex}`;
+const getHintStyle = (
+  styleTheme: StyleThemeId,
+  baseHex: string,
+  rawHex: string
+): React.CSSProperties => {
+  const norm = normalizeStyleTheme(styleTheme);
+  const key = `${norm}|${baseHex}|${rawHex}`;
   const cached = hintStyleCache.get(key);
   if (cached) return cached;
-  const style = Object.freeze({
-    ...getBlockMaterial(styleTheme, baseHex),
-    boxShadow: 'inset 0 0 10px rgba(254,240,138,0.55)',
-  });
+
+  const style = isSanrioThemeId(norm)
+    ? Object.freeze({
+        ...getBlockMaterial(norm, baseHex, rawHex),
+        backgroundColor: 'rgba(254, 240, 138, 0.22)',
+      })
+    : Object.freeze({
+        ...getBlockMaterial(norm, baseHex, rawHex),
+        boxShadow: 'inset 0 0 10px rgba(254,240,138,0.55)',
+      });
   hintStyleCache.set(key, style);
   return style;
 };
@@ -191,8 +183,9 @@ const getStoneStyle = (styleTheme: StyleThemeId): React.CSSProperties => {
 };
 
 /**
- * 100% Crisp Rounded-Square 3D Tile Component.
+ * 100% Crisp Tile Component.
  * Ultra-light single-DOM-node default cells with cached frozen CSS materials & strict layout containment.
+ * Sanrio block themes render pure non-square die-cut character heads & boutique charms directly in the slot!
  */
 const GridCell: React.FC<GridCellProps> = ({
   row,
@@ -219,6 +212,8 @@ const GridCell: React.FC<GridCellProps> = ({
   const blockThemeCls = getThemeClasses(activeBlockTheme);
   const boardThemeCls = getThemeClasses(activeBoardTheme);
   const mappedColor = mapThemeBlockColor(color, activeBlockTheme);
+  const rawColor = color || mappedColor || '#3b82f6';
+  const isSanrioBlock = isSanrioThemeId(activeBlockTheme);
 
   let opacity = 'opacity-100';
   let animation = isClearing ? 'animate-clear z-10' : isPlacement ? 'animate-place' : '';
@@ -240,22 +235,26 @@ const GridCell: React.FC<GridCellProps> = ({
   const isPresetGold =
     isFilledBlock && activeBlockTheme === 'toybox' && color?.toLowerCase() === '#eab308' && !special;
   const raised25DClass =
-    is25D && (isFilledBlock || special === 'stone') && !isClearing ? 'cell-25d-raised' : '';
+    is25D && !isSanrioBlock && (isFilledBlock || special === 'stone') && !isClearing
+      ? 'cell-25d-raised'
+      : '';
 
   if (isGhost) {
     if (isValid && mappedColor) {
-      cellStyle = getGhostStyle(activeBlockTheme, mappedColor);
-      opacity = 'opacity-100';
-      tailwindBgClass = 'border z-10';
+      cellStyle = getGhostStyle(activeBlockTheme, mappedColor, rawColor);
+      opacity = isSanrioBlock ? 'opacity-65' : 'opacity-100';
+      tailwindBgClass = isSanrioBlock ? 'border-2 border-dashed z-10' : 'border z-10';
     } else {
       tailwindBgClass = 'bg-rose-500/20 border-2 border-dashed border-rose-500';
       opacity = 'opacity-100';
     }
   } else if (isHint && mappedColor) {
-    cellStyle = getHintStyle(activeBlockTheme, mappedColor);
+    cellStyle = getHintStyle(activeBlockTheme, mappedColor, rawColor);
     if (!isClearing) animation = 'animate-pulse';
-    opacity = 'opacity-85';
-    tailwindBgClass = 'ring-2 ring-amber-400 border-amber-200/80';
+    opacity = 'opacity-90';
+    tailwindBgClass = isSanrioBlock
+      ? 'border-2 border-dashed border-amber-400/90'
+      : 'ring-2 ring-amber-400 border-amber-200/80';
   } else if (special === 'stone') {
     cellStyle = getStoneStyle(activeBoardTheme);
     tailwindBgClass = 'border-slate-500/80 dark:border-slate-400/35';
@@ -266,19 +265,12 @@ const GridCell: React.FC<GridCellProps> = ({
     cellStyle = BOMB_STYLE;
     tailwindBgClass = 'border-amber-300/70';
   } else if (mappedColor) {
-    cellStyle = getBlockMaterial(activeBlockTheme, mappedColor, is25D);
-    tailwindBgClass =
-      activeBlockTheme === 'nebula' || activeBlockTheme === 'kuromi'
-        ? 'border-white/30'
-        : activeBlockTheme === 'badtzmaru'
-        ? 'border-yellow-300/40'
-        : activeBlockTheme === 'cinnamoroll' ||
-          activeBlockTheme === 'mymelody' ||
-          activeBlockTheme === 'hellokitty' ||
-          activeBlockTheme === 'hangyodon' ||
-          activeBlockTheme === 'pompompurin'
-        ? 'border-white/65'
-        : 'border-black/15 dark:border-white/15';
+    cellStyle = getBlockMaterial(activeBlockTheme, mappedColor, rawColor, is25D);
+    tailwindBgClass = isSanrioBlock
+      ? 'border-transparent'
+      : activeBlockTheme === 'nebula'
+      ? 'border-white/30'
+      : 'border-black/15 dark:border-white/15';
   }
 
   const frostGlow =
@@ -288,7 +280,9 @@ const GridCell: React.FC<GridCellProps> = ({
 
   const anticipatedGlow =
     willClear && !isGhost && !isHint
-      ? 'ring-2 ring-amber-300 brightness-110 z-10 shadow-[0_0_14px_rgba(251,191,36,0.55)]'
+      ? isSanrioBlock
+        ? 'brightness-110 scale-[1.06] z-10 drop-shadow-[0_0_7px_rgba(251,191,36,0.95)]'
+        : 'ring-2 ring-amber-300 brightness-110 z-10 shadow-[0_0_14px_rgba(251,191,36,0.55)]'
       : '';
 
   const presetGoldHighlight = isPresetGold ? 'ring-1 ring-yellow-200/70' : '';
@@ -314,6 +308,7 @@ const GridCell: React.FC<GridCellProps> = ({
   };
 
   const radiusClass = isFilledBlock ? blockThemeCls.cellRadius : boardThemeCls.cellRadius;
+  const overflowCls = isSanrioBlock && isFilledBlock && !special ? 'overflow-visible' : 'overflow-hidden';
 
   return (
     <div
@@ -321,7 +316,7 @@ const GridCell: React.FC<GridCellProps> = ({
       onMouseEnter={handleMouseEnter}
       style={cellStyle}
       className={`
-        grid-cell-opt w-full h-full ${radiusClass} border select-none cursor-pointer relative overflow-hidden
+        grid-cell-opt w-full h-full ${radiusClass} border select-none cursor-pointer relative ${overflowCls}
         flex items-center justify-center transition-opacity duration-75
         ${tailwindBgClass}
         ${frostGlow}

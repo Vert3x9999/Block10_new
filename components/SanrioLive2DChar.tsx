@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { SanrioCharacterId } from '../types';
-import { HYBRID_LIVE2D_RIGS, HybridRigPart } from '../utils/hybridRigManifest';
+import { HYBRID_LIVE2D_RIGS } from '../utils/hybridRigManifest';
 
 export type Live2DMood = 'idle' | 'happy' | 'talking';
 type BlinkPhase = 'open' | 'half' | 'closed';
@@ -13,11 +13,6 @@ interface SanrioLive2DCharProps {
   className?: string;
 }
 
-const pvt = (x: number, y: number): React.CSSProperties => ({
-  transformBox: 'view-box',
-  transformOrigin: `${x}px ${y}px`,
-});
-
 const gazeStyle = (interactive: boolean, mult: number): React.CSSProperties =>
   interactive
     ? {
@@ -26,25 +21,13 @@ const gazeStyle = (interactive: boolean, mult: number): React.CSSProperties =>
       }
     : {};
 
-const headTiltGazeStyle = (interactive: boolean, px: number, py: number): React.CSSProperties => ({
-  ...pvt(px, py),
-  ...(interactive
-    ? {
-        transform:
-          'translate3d(calc(var(--pet-lx, 0px) * 0.4), calc(var(--pet-ly, 0px) * 0.4), 0) rotate(calc(var(--pet-rot, 0deg) * 0.65))',
-        transition: 'transform 140ms ease-out',
-      }
-    : {}),
-});
-
 /**
- * 100% Official-Proportion Hybrid Multi-Layer Live2D Rig (<svg viewBox="0 0 400 400">):
- * - Uses exact pixel-segmented official PNG body/head/ears/fins/wings/paws/tail/accessories
- *   with behind-joint tuck plugs -> ZERO proportion drift, ZERO jelly waves, ZERO joint cracks!
- * - Parent-child bone hierarchy keeps every limb, accessory, and eye mathematically locked
- *   together during breathing/floating/nodding.
- * - Separated official eyes/pupils track the player's pointer in real time inside intact eye
- *   sockets, paired with ultra-crisp 3-stage smooth vector blinking & joyful happy eyes.
+ * 100% Untouched Original Artwork + Eyes-Only Facial Expression Companion:
+ * - Preserves 100% of every character's exact official illustration intact (zero limb cuts,
+ *   zero body wobble, zero wave distortion, zero proportion drift).
+ * - Animates ONLY the eyes & facial expressions: real-time subtle pupil/eye gaze tracking,
+ *   smooth 3-stage blinking (open -> half -> closed ︶ ︶ -> open), and joyful happy smiling
+ *   eyes (◠ ◠) with soft rosy blush on line clears & taps.
  */
 const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   charId,
@@ -104,31 +87,43 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
     };
   }, [animated, mood, charId]);
 
-  const anim = (cls: string) => (animated && cls ? cls : '');
   const isHappy = mood === 'happy';
-  const rootMoodClass = isHappy ? 'l2d-happy' : '';
+  const clipId = `l2d-eyes-${charId}-${uid}`;
+  const showOpenEyes = !isHappy && blink !== 'closed';
+  const trackMult = rig.enclosedEyes ? 0.62 : 0.28;
 
-  const renderPartImage = (p: HybridRigPart) => (
-    <g key={p.name} className={anim(p.anim)} style={pvt(p.origin[0], p.origin[1])}>
-      <image href={p.src} x="0" y="0" width="400" height="400" preserveAspectRatio="xMidYMid meet" />
-    </g>
-  );
+  return (
+    <svg
+      viewBox="0 0 400 400"
+      className={`${className} select-none overflow-visible`}
+      role="img"
+      aria-label={charId}
+    >
+      {/* 100% Untouched Official Artwork Base (zero cuts, zero deformation) */}
+      <image
+        href={rig.baseSrc}
+        x="0"
+        y="0"
+        width="400"
+        height="400"
+        preserveAspectRatio="xMidYMid meet"
+      />
 
-  const eyesPart = rig.parts.find((p) => p.group === 'eyes');
-
-  const renderEyesAndExpressions = () => {
-    const clipId = `l2d-eyes-${charId}-${uid}`;
-    const showOpenEyes = !isHappy && blink !== 'closed';
-    const trackMult = rig.enclosedEyes ? 0.65 : 0.35;
-
-    return (
+      {/* Eyes & Facial Expressions Layer Only */}
       <g>
         {rig.enclosedEyes && (
           <defs>
             <clipPath id={clipId}>
               {rig.eyeBoxes.map(([x0, y0, x1, y1], i) =>
                 rig.badtzEyes ? (
-                  <rect key={i} x={x0 - 2} y={y0 - 2} width={x1 - x0 + 4} height={y1 - y0 + 4} rx="14" />
+                  <rect
+                    key={i}
+                    x={x0 - 2}
+                    y={y0 - 2}
+                    width={x1 - x0 + 4}
+                    height={y1 - y0 + 4}
+                    rx="14"
+                  />
                 ) : (
                   <ellipse
                     key={i}
@@ -143,11 +138,18 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           </defs>
         )}
 
-        {/* Exact Official Open Eyes / Tracking Pupils */}
-        {showOpenEyes && eyesPart && (
+        {/* Exact Official Open Eyes / Real-Time Gaze Tracking Pupils */}
+        {showOpenEyes && (
           <g clipPath={rig.enclosedEyes ? `url(#${clipId})` : undefined}>
             <g style={gazeStyle(interactive, trackMult)}>
-              <image href={eyesPart.src} x="0" y="0" width="400" height="400" preserveAspectRatio="xMidYMid meet" />
+              <image
+                href={rig.eyesSrc}
+                x="0"
+                y="0"
+                width="400"
+                height="400"
+                preserveAspectRatio="xMidYMid meet"
+              />
             </g>
           </g>
         )}
@@ -183,7 +185,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           </g>
         )}
 
-        {/* Full Smooth Blink Closed Eyelids (`︶ ︶`) */}
+        {/* Full Smooth Closed Blink Eyelids (`︶ ︶`) */}
         {!isHappy && blink === 'closed' && (
           <g>
             {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
@@ -195,7 +197,13 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
                 <g key={i}>
                   {rig.enclosedEyes &&
                     (rig.badtzEyes ? (
-                      <rect x={x0 - 2} y={y0 - 2} width={x1 - x0 + 4} height={y1 - y0 + 4} fill={rig.lidFill} />
+                      <rect
+                        x={x0 - 2}
+                        y={y0 - 2}
+                        width={x1 - x0 + 4}
+                        height={y1 - y0 + 4}
+                        fill={rig.lidFill}
+                      />
                     ) : (
                       <ellipse
                         cx={cx}
@@ -218,11 +226,19 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           </g>
         )}
 
-        {/* Joyful Happy Celebration Eyes (`◠ ◠`) + Rosy Blush Glow */}
+        {/* Joyful Happy Celebration Eyes (`◠ ◠`) + Soft Rosy Blush */}
         {isHappy && (
           <g>
             {rig.blush.map(([bx, by], i) => (
-              <ellipse key={`b-${i}`} cx={bx} cy={by} rx="12" ry="6.5" fill="#F9A8D4" fillOpacity="0.65" />
+              <ellipse
+                key={`b-${i}`}
+                cx={bx}
+                cy={by}
+                rx="12"
+                ry="6.5"
+                fill="#F9A8D4"
+                fillOpacity="0.65"
+              />
             ))}
             {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
               const cx = (x0 + x1) * 0.5;
@@ -233,7 +249,13 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
                 <g key={i}>
                   {rig.enclosedEyes &&
                     (rig.badtzEyes ? (
-                      <rect x={x0 - 2} y={y0 - 2} width={x1 - x0 + 4} height={y1 - y0 + 4} fill={rig.lidFill} />
+                      <rect
+                        x={x0 - 2}
+                        y={y0 - 2}
+                        width={x1 - x0 + 4}
+                        height={y1 - y0 + 4}
+                        fill={rig.lidFill}
+                      />
                     ) : (
                       <ellipse
                         cx={cx}
@@ -255,59 +277,6 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
             })}
           </g>
         )}
-      </g>
-    );
-  };
-
-  if (rig.splitHeadTorso) {
-    // Hello Kitty: Grounded breathing sitting torso + independent polite-nodding head hierarchy
-    const bodyParts = rig.parts.filter((p) => p.group === 'body').sort((a, b) => a.z - b.z);
-    const headParts = rig.parts.filter((p) => p.group === 'head').sort((a, b) => a.z - b.z);
-    const headBehind = headParts.filter((p) => p.z <= 5);
-    const headFront = headParts.filter((p) => p.z > 5);
-
-    return (
-      <svg
-        viewBox="0 0 400 400"
-        className={`${className} ${rootMoodClass} select-none overflow-visible`}
-        role="img"
-        aria-label={charId}
-      >
-        <g className={anim(rig.bodyAnim)} style={pvt(rig.bodyOrigin[0], rig.bodyOrigin[1])}>
-          {bodyParts.map(renderPartImage)}
-          <g style={headTiltGazeStyle(interactive, rig.headPivot[0], rig.headPivot[1])}>
-            <g className={anim(rig.headAnim)} style={pvt(rig.headPivot[0], rig.headPivot[1])}>
-              {headBehind.map(renderPartImage)}
-              {renderEyesAndExpressions()}
-              {headFront.map(renderPartImage)}
-            </g>
-          </g>
-        </g>
-      </svg>
-    );
-  }
-
-  // Unified Body+Head Hierarchy: all moving ears, tails, fins, wings, paws, bows, beret & eyes
-  // inherit the exact same root/breathing container so ZERO joints ever drift apart!
-  const sortedNonEyes = rig.parts.filter((p) => p.group !== 'eyes').sort((a, b) => a.z - b.z);
-  const behindAndBase = sortedNonEyes.filter((p) => p.z <= 5);
-  const frontAccessories = sortedNonEyes.filter((p) => p.z > 5);
-
-  return (
-    <svg
-      viewBox="0 0 400 400"
-      className={`${className} ${rootMoodClass} select-none overflow-visible`}
-      role="img"
-      aria-label={charId}
-    >
-      <g className={anim(rig.rootAnim)} style={pvt(200, 220)}>
-        <g style={headTiltGazeStyle(interactive, rig.headPivot[0], rig.headPivot[1])}>
-          <g className={anim(rig.bodyAnim)} style={pvt(rig.bodyOrigin[0], rig.bodyOrigin[1])}>
-            {behindAndBase.map(renderPartImage)}
-            {renderEyesAndExpressions()}
-            {frontAccessories.map(renderPartImage)}
-          </g>
-        </g>
       </g>
     </svg>
   );

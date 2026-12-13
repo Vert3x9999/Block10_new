@@ -49,12 +49,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '100% 原版比例分件 Live2D 角色伴玩（零波浪・零走樣・零破圖）'
-          : '100% Official-Proportion Hybrid Live2D Rigs (Zero Warp / Zero Drift)',
+          ? '100% 原圖完整保留 × 專屬眼睛與表情靈動伴玩'
+          : '100% Untouched Official Art × Eyes-Only Expressive Pets',
       desc:
         lang === 'zh'
-          ? '直接從 8 位三麗鷗原版官方圖精準拆解耳朵、蝴蝶結、貝雷帽、魚鰭、小章魚包、翅膀、鬍鬚、尾巴與獨立眼神，保留 100% 原始比例並搭載平滑眨眼與消行笑眼！'
-          : 'Directly segmented all 8 official illustrations into seamless articulated Live2D parts (100% original proportions, zero wave distortion, smooth vector blinking & eye tracking!).',
+          ? '8 位三麗鷗角色完全保留原版官方立繪與原始比例（不再切割肢體或變形），只精細製作眼神跟隨、三段自然眨眼、以及消行／輕點時的開心笑眼與腮紅！'
+          : 'All 8 Sanrio companions preserve 100% of their untouched original artwork and proportions, animating strictly eye tracking, smooth 3-stage blinking & joyful smiling eyes!',
     },
     {
       icon: Palette,
@@ -62,12 +62,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '保留大耳狗馬卡龍天空 × 各角色專屬 2D 動態插畫世界'
-          : 'Cinnamoroll Macaron Sky Preserved + Bespoke Character Worlds',
+          ? '精品異形三麗鷗風格方塊（原版立體造型頭像 × 專屬飾品）'
+          : 'Luxury Non-Square Die-Cut Character-Head & Signature-Item Blocks',
       desc:
         lang === 'zh'
-          ? '保留大耳狗原版馬卡龍高畫質背景；美樂蒂改為草莓牛奶與藍蝴蝶結、酷洛米粉骷髏與紫水晶、布丁狗焦糖布丁與貝雷帽、漢頓泡泡珊瑚海，全數專屬打造絕不重複！'
-          : 'Preserved Cinnamoroll’s macaron sky while crafting unique character-world backdrops (strawberries, skulls, caramel puddings, lagoon bubbles & more) plus character inlaid blocks!',
+          ? '徹底告別廉價方形貼紙！三麗鷗風格方塊全面升級為金邊琺瑯異形頭像與角色代表物（馬卡龍、草莓、粉紅骷髏、布丁、帆布鞋、小章魚、珍珠貝殼、紅蝴蝶結、金閃電等），棋盤與手牌全程無方框立體呈現！'
+          : 'Upgraded all 8 Sanrio block themes to luxury die-cut gold-trimmed official character heads & sculpted signature charms — rendered directly with zero square box wrappers on board and tray!',
     },
     {
       icon: Smartphone,

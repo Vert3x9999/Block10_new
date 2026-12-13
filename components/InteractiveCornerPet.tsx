@@ -193,13 +193,9 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
 
         <div
           ref={gazeContainerRef}
-          className={`relative flex items-center justify-center transition-transform duration-150 ease-out ${
+          className={`relative flex items-center justify-center ${
             isReacting ? 'animate-pet-react-jump' : ''
           }`}
-          style={{
-            transform:
-              'translate3d(calc(var(--pet-lx, 0px) * 0.35), calc(var(--pet-ly, 0px) * 0.35), 0)',
-          }}
         >
           <SanrioLive2DChar
             charId={petId}
