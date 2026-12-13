@@ -39,7 +39,7 @@ interface LandingViewProps {
   onOpenOnboarding: () => void;
   onSignOut: () => Promise<void>;
   onOpenChangelog: () => void;
-  onOpenBugReport: (tab?: 'submit' | 'admin') => void;
+  onOpenBugReport: (tab?: 'submit' | 'admin' | 'accounts') => void;
 }
 
 const GoogleMarkSVG: React.FC<{ size?: number }> = ({ size = 20 }) => (

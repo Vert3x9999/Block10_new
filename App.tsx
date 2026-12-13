@@ -111,6 +111,7 @@ import {
   loadUserCrossDeviceSync,
   saveUserCrossDeviceSync,
   subscribeUserCrossDeviceSync,
+  recordAccountLoginSession,
   fetchPlayerAvatar,
   savePlayerAvatar,
   deletePlayerAvatar,
@@ -129,6 +130,7 @@ import {
 import {
   SANRIO_CHARACTER_META,
   countClaimableMissions,
+  createDefaultSanrioStore,
   createEmptyDailyMissions,
   getNextSpinCost,
   loadCosmeticLoadout,
@@ -402,11 +404,84 @@ const getItemColorClass = (item: 'hints' | 'undos' | 'refreshes' | 'rotators' | 
   }
 };
 
+const LAST_AUTH_UID_KEY = 'blockfit-last-auth-uid';
+const ACCOUNT_SCOPED_STORAGE_KEYS = [
+  'blockfit-inventory',
+  'blockfit-level-progress',
+  'blockfit-souvenirs',
+  'blockfit-claimed-rewards',
+  'blockfit-merit',
+  'blockfit-wf-unconverted-merit',
+  'blockfit-wf-autotap',
+  'blockfit-online-reward-date',
+  'blockfit-online-active-seconds',
+  'blockfit-online-claimed-milestones',
+  'blockfit-checkin-history',
+  'blockfit-last-checkin',
+  'blockfit-leaderboard',
+  'blockfit-active-session-v1',
+  'blockfit-daily-challenge-v1',
+  'blockfit-sanrio-gacha-v1',
+  'blockfit-cosmetic-loadout-v1',
+  'blockfit-unlocked-cosmetics-v1',
+  'blockfit-style-theme',
+  'blockfit-seen-briefings',
+] as const;
+
+const clearAllAccountLocalStorage = () => {
+  try {
+    ACCOUNT_SCOPED_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Ignore storage errors
+  }
+  clearActiveGameSession();
+};
+
+const createCleanUnlockedCosmetics = (): UnlockedCosmetics => ({
+  backgrounds: ['toybox'],
+  boards: ['toybox'],
+  blocks: ['toybox'],
+  pets: [],
+  titles: [],
+});
+
+const createCleanCosmeticLoadout = (): CosmeticLoadout => ({
+  background: 'toybox',
+  board: 'toybox',
+  blocks: 'toybox',
+  pet: null,
+  title: null,
+});
+
+const createCleanDailyStore = (): DailyChallengeStore => ({
+  streak: 0,
+  lastCompletedDate: null,
+  records: {},
+});
+
 const App: React.FC = () => {
-  // Synchronously load any unfinished match so swiping away / closing the browser resumes straight back into gameplay
+  // Guest Mode opens completely fresh on every new page/tab (zero local persistence & zero leftover records!)
+  const bootSignedInRef = useRef<boolean | null>(null);
+  if (bootSignedInRef.current === null) {
+    let expectedAuth = false;
+    try {
+      expectedAuth = Boolean(localStorage.getItem(LAST_AUTH_UID_KEY));
+    } catch {
+      expectedAuth = false;
+    }
+    if (!expectedAuth) {
+      clearAllAccountLocalStorage();
+    }
+    bootSignedInRef.current = expectedAuth;
+  }
+  const bootSignedIn = bootSignedInRef.current;
+  const isSignedInRef = useRef<boolean>(bootSignedIn);
+  const recordedLoginUidRef = useRef<string | null>(null);
+
+  // Only restore unfinished matches for signed-in accounts (guests ALWAYS start fresh on new page loads!)
   const restoredSessionRef = useRef<RestoredActiveSession | null | undefined>(undefined);
   if (restoredSessionRef.current === undefined) {
-    restoredSessionRef.current = loadActiveGameSession();
+    restoredSessionRef.current = bootSignedIn ? loadActiveGameSession() : null;
   }
   const initialSession = restoredSessionRef.current;
 
@@ -438,12 +513,14 @@ const App: React.FC = () => {
   });
   const pendingEnterAfterSignInRef = useRef<boolean>(false);
 
-  const [gachaStore, setGachaStore] = useState<SanrioGachaStore>(() => loadSanrioGachaStore());
+  const [gachaStore, setGachaStore] = useState<SanrioGachaStore>(() =>
+    bootSignedIn ? loadSanrioGachaStore() : createDefaultSanrioStore()
+  );
   const [unlockedCosmetics, setUnlockedCosmetics] = useState<UnlockedCosmetics>(() =>
-    loadUnlockedCosmetics(loadSanrioGachaStore())
+    bootSignedIn ? loadUnlockedCosmetics(loadSanrioGachaStore()) : createCleanUnlockedCosmetics()
   );
   const [cosmeticLoadout, setCosmeticLoadout] = useState<CosmeticLoadout>(() =>
-    loadCosmeticLoadout()
+    bootSignedIn ? loadCosmeticLoadout() : createCleanCosmeticLoadout()
   );
   const [previewLoadout, setPreviewLoadout] = useState<Partial<CosmeticLoadout> | null>(null);
   const [showSanrioGacha, setShowSanrioGacha] = useState(false);
@@ -532,14 +609,17 @@ const App: React.FC = () => {
   const crossSyncLoadedRef = useRef<boolean>(false);
 
   useEffect(() => {
+    if (!isSignedInRef.current) return;
     saveSanrioGachaStore(gachaStore);
   }, [gachaStore]);
 
   useEffect(() => {
+    if (!isSignedInRef.current) return;
     saveUnlockedCosmetics(unlockedCosmetics);
   }, [unlockedCosmetics]);
 
   useEffect(() => {
+    if (!isSignedInRef.current) return;
     saveCosmeticLoadout(cosmeticLoadout);
     localStorage.setItem('blockfit-style-theme', cosmeticLoadout.board);
   }, [cosmeticLoadout]);
@@ -578,8 +658,8 @@ const App: React.FC = () => {
   // --- Audio & Placement Settings + Bug Report Modal ---
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showBugReportModal, setShowBugReportModal] = useState(false);
-  const [bugReportInitialTab, setBugReportInitialTab] = useState<'submit' | 'admin'>('submit');
-  const openBugReportModal = useCallback((tab: 'submit' | 'admin' = 'submit') => {
+  const [bugReportInitialTab, setBugReportInitialTab] = useState<'submit' | 'admin' | 'accounts'>('submit');
+  const openBugReportModal = useCallback((tab: 'submit' | 'admin' | 'accounts' = 'submit') => {
     setBugReportInitialTab(tab);
     setShowBugReportModal(true);
   }, []);
@@ -701,7 +781,7 @@ const App: React.FC = () => {
     () => initialSession?.feverTurnsLeft ?? 0
   );
   const [dailyStore, setDailyStore] = useState<DailyChallengeStore>(() =>
-    loadDailyChallengeStore()
+    bootSignedIn ? loadDailyChallengeStore() : createCleanDailyStore()
   );
   const [dailyDateKey, setDailyDateKey] = useState<string>(
     () => initialSession?.dailyDateKey || getTodayDateKey()
@@ -735,6 +815,7 @@ const App: React.FC = () => {
   const [briefingLevel, setBriefingLevel] = useState<LevelConfig | null>(null);
   const [showBriefingModal, setShowBriefingModal] = useState<boolean>(false);
   const [seenChapterBriefings, setSeenChapterBriefings] = useState<string[]>(() => {
+    if (!bootSignedIn) return [];
     try {
       const saved = localStorage.getItem('blockfit-seen-briefings');
       return saved ? JSON.parse(saved) : [];
@@ -773,10 +854,12 @@ const App: React.FC = () => {
   const [unlockedSouvenirs, setUnlockedSouvenirs] = useState<string[]>([]);
 
   const [lastCheckIn, setLastCheckIn] = useState<string>(() => {
+    if (!bootSignedIn) return '';
     return localStorage.getItem('blockfit-last-checkin') || '';
   });
 
   const [checkInHistory, setCheckInHistory] = useState<string[]>(() => {
+    if (!bootSignedIn) return [];
     try {
       const saved = localStorage.getItem('blockfit-checkin-history');
       return saved ? JSON.parse(saved) : [];
@@ -787,6 +870,7 @@ const App: React.FC = () => {
 
   // --- Wooden Fish Merit, Background Auto-Accumulation & Auto-Coin Conversion ---
   const [merit, setMerit] = useState<number>(() => {
+    if (!bootSignedIn) return 0;
     try {
       const saved = localStorage.getItem('blockfit-merit');
       return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
@@ -796,6 +880,7 @@ const App: React.FC = () => {
   });
 
   const [unconvertedMerit, setUnconvertedMerit] = useState<number>(() => {
+    if (!bootSignedIn) return 0;
     try {
       const saved = localStorage.getItem('blockfit-wf-unconverted-merit');
       return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
@@ -805,6 +890,7 @@ const App: React.FC = () => {
   });
 
   const [woodenFishAutoTap, setWoodenFishAutoTap] = useState<boolean>(() => {
+    if (!bootSignedIn) return false;
     return localStorage.getItem('blockfit-wf-autotap') === 'true';
   });
 
@@ -821,6 +907,7 @@ const App: React.FC = () => {
   const [lastCoinPulse, setLastCoinPulse] = useState<number>(0);
 
   useEffect(() => {
+    if (!isSignedInRef.current) return;
     localStorage.setItem('blockfit-wf-autotap', String(woodenFishAutoTap));
   }, [woodenFishAutoTap]);
 
@@ -835,6 +922,7 @@ const App: React.FC = () => {
   // --- Active-Only 120-Min Online Item Rewards (Auto-Pauses Offline / Tab Hidden / Swiped Away) ---
   const [onlineRewardDate, setOnlineRewardDate] = useState<string>(() => {
     const today = new Date().toDateString();
+    if (!bootSignedIn) return today;
     const savedDate = localStorage.getItem('blockfit-online-reward-date');
     if (savedDate !== today) {
       localStorage.setItem('blockfit-online-reward-date', today);
@@ -846,6 +934,7 @@ const App: React.FC = () => {
   });
 
   const [onlineActiveSeconds, setOnlineActiveSeconds] = useState<number>(() => {
+    if (!bootSignedIn) return 0;
     try {
       const saved = localStorage.getItem('blockfit-online-active-seconds');
       const val = saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
@@ -884,6 +973,7 @@ const App: React.FC = () => {
   }, [unconvertedMerit]);
 
   const [onlineClaimedMilestones, setOnlineClaimedMilestones] = useState<number[]>(() => {
+    if (!bootSignedIn) return [];
     try {
       const saved = localStorage.getItem('blockfit-online-claimed-milestones');
       return saved ? JSON.parse(saved) : [];
@@ -946,9 +1036,11 @@ const App: React.FC = () => {
         setOnlineRewardDate(today);
         setOnlineActiveSeconds(0);
         setOnlineClaimedMilestones([]);
-        localStorage.setItem('blockfit-online-reward-date', today);
-        localStorage.setItem('blockfit-online-active-seconds', '0');
-        localStorage.setItem('blockfit-online-claimed-milestones', '[]');
+        if (isSignedInRef.current) {
+          localStorage.setItem('blockfit-online-reward-date', today);
+          localStorage.setItem('blockfit-online-active-seconds', '0');
+          localStorage.setItem('blockfit-online-claimed-milestones', '[]');
+        }
         return;
       }
       const prev = onlineActiveSecondsRef.current;
@@ -956,8 +1048,8 @@ const App: React.FC = () => {
       const next = Math.min(prev + 1, MAX_ONLINE_REWARD_SECONDS);
       onlineActiveSecondsRef.current = next;
 
-      // Batch disk persistence every 10 seconds (also flushed on pagehide/visibilitychange)
-      if (next % 10 === 0 || next === MAX_ONLINE_REWARD_SECONDS) {
+      // Batch disk persistence every 10 seconds for signed-in accounts only (Guests never persist!)
+      if (isSignedInRef.current && (next % 10 === 0 || next === MAX_ONLINE_REWARD_SECONDS)) {
         localStorage.setItem('blockfit-online-active-seconds', String(next));
       }
 
@@ -989,11 +1081,15 @@ const App: React.FC = () => {
         latestUnconvertedMeritRef.current = remainder;
         setUnconvertedMerit(remainder);
         meritDirtyTicksRef.current = 0;
-        localStorage.setItem('blockfit-merit', String(nextMerit));
-        localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+        if (isSignedInRef.current) {
+          localStorage.setItem('blockfit-merit', String(nextMerit));
+          localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+        }
         setInventory((inv) => {
           const nextInv = { ...inv, coins: inv.coins + coinsEarned };
-          localStorage.setItem('blockfit-inventory', JSON.stringify(nextInv));
+          if (isSignedInRef.current) {
+            localStorage.setItem('blockfit-inventory', JSON.stringify(nextInv));
+          }
           return nextInv;
         });
         setLastCoinPulse(Date.now());
@@ -1002,14 +1098,18 @@ const App: React.FC = () => {
         setUnconvertedMerit(totalUnconverted);
         if (!batchStorage) {
           meritDirtyTicksRef.current = 0;
-          localStorage.setItem('blockfit-merit', String(nextMerit));
-          localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconverted));
+          if (isSignedInRef.current) {
+            localStorage.setItem('blockfit-merit', String(nextMerit));
+            localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconverted));
+          }
         } else {
           meritDirtyTicksRef.current += 1;
           if (meritDirtyTicksRef.current >= 5) {
             meritDirtyTicksRef.current = 0;
-            localStorage.setItem('blockfit-merit', String(nextMerit));
-            localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconverted));
+            if (isSignedInRef.current) {
+              localStorage.setItem('blockfit-merit', String(nextMerit));
+              localStorage.setItem('blockfit-wf-unconverted-merit', String(totalUnconverted));
+            }
           }
         }
       }
@@ -1033,10 +1133,14 @@ const App: React.FC = () => {
     const remainder = unconvertedMerit % MERIT_PER_COIN;
     latestUnconvertedMeritRef.current = remainder;
     setUnconvertedMerit(remainder);
-    localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+    if (isSignedInRef.current) {
+      localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+    }
     setInventory((inv) => {
       const nextInv = { ...inv, coins: inv.coins + coinsEarned };
-      localStorage.setItem('blockfit-inventory', JSON.stringify(nextInv));
+      if (isSignedInRef.current) {
+        localStorage.setItem('blockfit-inventory', JSON.stringify(nextInv));
+      }
       return nextInv;
     });
     setLastCoinPulse(Date.now());
@@ -1105,6 +1209,7 @@ const App: React.FC = () => {
   const [showRevivePrompt, setShowRevivePrompt] = useState(false);
 
   const [localLeaderboard, setLocalLeaderboard] = useState<LocalScoreRecord[]>(() => {
+    if (!bootSignedIn) return [];
     try {
       const saved = localStorage.getItem('blockfit-leaderboard');
       if (!saved) return [];
@@ -1207,33 +1312,83 @@ const App: React.FC = () => {
     [levelProgress]
   );
 
-  // --- Firebase Auth Subscription, Developer Migration & Strict Account Isolation ---
+  const resetToCleanStarterState = useCallback((wipeStorage = true) => {
+    const freshStarter: Inventory = { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
+    const cleanGacha = createDefaultSanrioStore();
+    const cleanUnlocked = createCleanUnlockedCosmetics();
+    const cleanLoadout = createCleanCosmeticLoadout();
+    const cleanDaily = createCleanDailyStore();
+    const today = new Date().toDateString();
+
+    setInventory(freshStarter);
+    setLevelProgress({});
+    setUnlockedSouvenirs([]);
+    setClaimedLevelRewards([]);
+    setLastCheckIn('');
+    setCheckInHistory([]);
+    setMerit(0);
+    setUnconvertedMerit(0);
+    latestMeritRef.current = 0;
+    latestUnconvertedMeritRef.current = 0;
+    pendingHiddenMeritRef.current = 0;
+    meritDirtyTicksRef.current = 0;
+    setWoodenFishAutoTap(false);
+    onlineRewardDateRef.current = today;
+    setOnlineRewardDate(today);
+    onlineActiveSecondsRef.current = 0;
+    setOnlineActiveSeconds(0);
+    setOnlineClaimedMilestones([]);
+    setLocalLeaderboard([]);
+    setGachaStore(cleanGacha);
+    setUnlockedCosmetics(cleanUnlocked);
+    setCosmeticLoadout(cleanLoadout);
+    setPreviewLoadout(null);
+    setDailyStore(cleanDaily);
+    setSeenChapterBriefings([]);
+    setKittyFreeHintUsed(false);
+    activeSessionRef.current = null;
+
+    if (wipeStorage) {
+      clearAllAccountLocalStorage();
+    }
+    return { freshStarter, cleanGacha, cleanUnlocked, cleanLoadout, cleanDaily, today };
+  }, []);
+
+  // --- Firebase Auth Subscription, Developer Migration, Google Login Registry & Strict Account Isolation ---
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
 
       if (!user) {
-        // Guest Mode: always start cleanly with exact new-player starter resources (500 coins, 3 of each item)
-        const guestStarter = { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
+        // Guest Mode: ALWAYS completely fresh on every page load & NEVER persist any gameplay records!
+        isSignedInRef.current = false;
+        recordedLoginUidRef.current = null;
+        try {
+          localStorage.removeItem(LAST_AUTH_UID_KEY);
+        } catch {
+          // Ignore storage error
+        }
         setPlayerProfile(null);
         setMyAvatarUrl(null);
         setFriendships([]);
         setIncomingFriendRequests([]);
         setOutgoingFriendRequests([]);
         setIsOnboardingProfile(false);
-        setInventory(guestStarter);
-        setLevelProgress({});
-        setUnlockedSouvenirs([]);
-        setClaimedLevelRewards([]);
-        setWoodenFishAutoTap(false);
-        localStorage.setItem('blockfit-inventory', JSON.stringify(guestStarter));
-        localStorage.setItem('blockfit-level-progress', '{}');
-        localStorage.setItem('blockfit-souvenirs', '[]');
-        localStorage.setItem('blockfit-claimed-rewards', '[]');
-        localStorage.setItem('blockfit-wf-autotap', 'false');
+        resetToCleanStarterState(true);
+        if (viewRef.current === 'game') {
+          setView('landing');
+        }
         cloudLoadedRef.current = false;
+        crossSyncLoadedRef.current = false;
         return;
+      }
+
+      isSignedInRef.current = true;
+      try {
+        localStorage.setItem(LAST_AUTH_UID_KEY, user.uid);
+      } catch {
+        // Ignore storage error
       }
 
       const isDevAccount = isDeveloperUser(user);
@@ -1261,6 +1416,13 @@ const App: React.FC = () => {
             .then((url) => setMyAvatarUrl(url))
             .catch(() => {});
         }
+
+        // Record Google sign-in heartbeat for Developer Accounts Monitor (strictly private owner-write, dev-read!)
+        const isFirstSessionHit = recordedLoginUidRef.current !== user.uid;
+        recordedLoginUidRef.current = user.uid;
+        recordAccountLoginSession(user, profile, LATEST_CHANGELOG_VERSION, isFirstSessionHit).catch(
+          () => {}
+        );
 
         const cloudSave = await loadUserCloudSave(user.uid);
 
@@ -1301,7 +1463,7 @@ const App: React.FC = () => {
             });
           }
         } else if (cloudSave) {
-          // Regular Player Account: Load exact cloud save cleanly (never inherit stale local dev data!)
+          // Regular Player Account: Load exact cloud save cleanly (never inherit stale local dev or guest data!)
           const cleanInventory: Inventory = {
             coins: cloudSave.coins ?? DEFAULT_NEW_ACCOUNT_INVENTORY.coins,
             hints: cloudSave.hints ?? DEFAULT_NEW_ACCOUNT_INVENTORY.hints,
@@ -1330,6 +1492,13 @@ const App: React.FC = () => {
           setMerit(cleanMerit);
           localStorage.setItem('blockfit-merit', String(cleanMerit));
 
+          const cleanHistory = cloudSave.checkInHistory || [];
+          setCheckInHistory(cleanHistory);
+          localStorage.setItem('blockfit-checkin-history', JSON.stringify(cleanHistory));
+          const cleanLastCheckIn = cloudSave.lastCheckIn || '';
+          setLastCheckIn(cleanLastCheckIn);
+          localStorage.setItem('blockfit-last-checkin', cleanLastCheckIn);
+
           const today = new Date().toDateString();
           if (cloudSave.onlineRewardDate === today) {
             const cleanSec = Math.min(
@@ -1347,16 +1516,31 @@ const App: React.FC = () => {
             );
           }
         } else {
-          // Brand-new regular account with no cloud save yet: enforce clean 3-item starter defaults
-          const starter = { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
-          setInventory(starter);
-          localStorage.setItem('blockfit-inventory', JSON.stringify(starter));
-          setLevelProgress({});
-          localStorage.setItem('blockfit-level-progress', '{}');
-          setUnlockedSouvenirs([]);
-          localStorage.setItem('blockfit-souvenirs', '[]');
-          setClaimedLevelRewards([]);
-          localStorage.setItem('blockfit-claimed-rewards', '[]');
+          // Brand-new regular account with NO cloud save yet:
+          // Strictly initialize ALL resources, progress, cosmetics & records to exact designated starter values!
+          const init = resetToCleanStarterState(true);
+          localStorage.setItem('blockfit-inventory', JSON.stringify(init.freshStarter));
+          saveSanrioGachaStore(init.cleanGacha);
+          saveUnlockedCosmetics(init.cleanUnlocked);
+          saveCosmeticLoadout(init.cleanLoadout);
+          saveDailyChallengeStore(init.cleanDaily);
+          saveUserCloudSave(user.uid, {
+            coins: init.freshStarter.coins,
+            hints: init.freshStarter.hints,
+            undos: init.freshStarter.undos,
+            refreshes: init.freshStarter.refreshes,
+            rotators: init.freshStarter.rotators,
+            revives: init.freshStarter.revives,
+            onlineActiveSeconds: 0,
+            onlineClaimedMilestones: [],
+            onlineRewardDate: init.today,
+            totalMerit: 0,
+            levelProgress: {},
+            unlockedSouvenirs: [],
+            claimedLevelRewards: [],
+            checkInHistory: [],
+            lastCheckIn: '',
+          }).catch(() => {});
         }
         cloudLoadedRef.current = true;
 
@@ -1367,6 +1551,23 @@ const App: React.FC = () => {
         } else {
           if (crossRes.data) {
             applyRemoteCrossDeviceSyncRef.current(crossRes.data);
+          } else if (!isDevAccount) {
+            // Initialize clean cross-device sync record for brand-new accounts immediately
+            const cleanGacha = createDefaultSanrioStore();
+            const cleanUnlocked = createCleanUnlockedCosmetics();
+            const cleanLoadout = createCleanCosmeticLoadout();
+            const cleanDaily = createCleanDailyStore();
+            saveUserCrossDeviceSync(user.uid, {
+              deviceId: deviceIdRef.current,
+              updatedAtMs: Date.now(),
+              uiTheme: 'light',
+              equippedTitle: '',
+              cosmeticLoadoutJson: JSON.stringify(cleanLoadout),
+              unlockedCosmeticsJson: JSON.stringify(cleanUnlocked),
+              gachaStoreJson: JSON.stringify(cleanGacha),
+              dailyStoreJson: JSON.stringify(cleanDaily),
+              activeSessionJson: '',
+            }).catch(() => {});
           }
           setCloudSyncStatus('synced');
           setLastSyncedAt(Date.now());
@@ -1377,7 +1578,7 @@ const App: React.FC = () => {
       }
     });
     return () => unsubscribe();
-  }, []);
+  }, [resetToCleanStarterState]);
 
   // --- Real-Time PC <-> Mobile Unified Cross-Device Cloud Sync Helpers ---
   const applyRemoteCloudSave = useCallback((cloudSave: CloudSavePayload) => {
@@ -1849,15 +2050,11 @@ const App: React.FC = () => {
     setAuthError(null);
     try {
       const isDevAccount = isDeveloperUser(firebaseUser);
-      const localBest = isDevAccount
-        ? 0
-        : localLeaderboard.length > 0
-        ? localLeaderboard[0].score
-        : 0;
+      // Every newly created regular account ALWAYS initializes cleanly at 0 stats & designated starter resources!
       const created = await createPlayerProfile(firebaseUser.uid, nickname, avatarColor, {
-        bestScore: localBest,
-        totalMerit: isDevAccount ? 0 : merit,
-        totalCrowns: isDevAccount ? 300 : totalCrowns,
+        bestScore: 0,
+        totalMerit: 0,
+        totalCrowns: isDevAccount ? 300 : 0,
       });
 
       if (typeof avatarChange === 'string') {
@@ -1867,12 +2064,50 @@ const App: React.FC = () => {
         setMyAvatarUrl(null);
       }
 
-      // Strictly fix every non-developer new account to exact starter defaults (500 coins, 3 of each item)
-      const initialInv: Inventory = isDevAccount
-        ? { ...DEVELOPER_INVENTORY }
-        : { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
-      setInventory(initialInv);
-      localStorage.setItem('blockfit-inventory', JSON.stringify(initialInv));
+      if (isDevAccount) {
+        const devInv: Inventory = { ...DEVELOPER_INVENTORY };
+        setInventory(devInv);
+        localStorage.setItem('blockfit-inventory', JSON.stringify(devInv));
+      } else {
+        const init = resetToCleanStarterState(true);
+        localStorage.setItem('blockfit-inventory', JSON.stringify(init.freshStarter));
+        saveSanrioGachaStore(init.cleanGacha);
+        saveUnlockedCosmetics(init.cleanUnlocked);
+        saveCosmeticLoadout(init.cleanLoadout);
+        saveDailyChallengeStore(init.cleanDaily);
+        await saveUserCloudSave(firebaseUser.uid, {
+          coins: init.freshStarter.coins,
+          hints: init.freshStarter.hints,
+          undos: init.freshStarter.undos,
+          refreshes: init.freshStarter.refreshes,
+          rotators: init.freshStarter.rotators,
+          revives: init.freshStarter.revives,
+          onlineActiveSeconds: 0,
+          onlineClaimedMilestones: [],
+          onlineRewardDate: init.today,
+          totalMerit: 0,
+          levelProgress: {},
+          unlockedSouvenirs: [],
+          claimedLevelRewards: [],
+          checkInHistory: [],
+          lastCheckIn: '',
+        }).catch(() => {});
+        await saveUserCrossDeviceSync(firebaseUser.uid, {
+          deviceId: deviceIdRef.current,
+          updatedAtMs: Date.now(),
+          uiTheme: 'light',
+          equippedTitle: '',
+          cosmeticLoadoutJson: JSON.stringify(init.cleanLoadout),
+          unlockedCosmeticsJson: JSON.stringify(init.cleanUnlocked),
+          gachaStoreJson: JSON.stringify(init.cleanGacha),
+          dailyStoreJson: JSON.stringify(init.cleanDaily),
+          activeSessionJson: '',
+        }).catch(() => {});
+      }
+
+      recordAccountLoginSession(firebaseUser, created, LATEST_CHANGELOG_VERSION, false).catch(
+        () => {}
+      );
 
       setPlayerProfile(created);
       setIsOnboardingProfile(false);
@@ -1908,7 +2143,11 @@ const App: React.FC = () => {
         await deletePlayerAvatar(firebaseUser.uid);
         setMyAvatarUrl(null);
       }
-      setPlayerProfile({ ...playerProfile, ...updated });
+      const nextProfile = { ...playerProfile, ...updated };
+      setPlayerProfile(nextProfile);
+      recordAccountLoginSession(firebaseUser, nextProfile, LATEST_CHANGELOG_VERSION, false).catch(
+        () => {}
+      );
       setShowAccountModal(false);
     } catch (err) {
       setAuthError(
@@ -1924,32 +2163,14 @@ const App: React.FC = () => {
     setAuthBusy(true);
     try {
       await signOutPlayer();
-      // Reset local account-scoped state cleanly so switching accounts on the same browser never leaks developer unlocks/items
-      const freshStarter = { ...DEFAULT_NEW_ACCOUNT_INVENTORY };
-      setInventory(freshStarter);
-      setLevelProgress({});
-      setUnlockedSouvenirs([]);
-      setClaimedLevelRewards([]);
-      setMerit(0);
-      setUnconvertedMerit(0);
-      latestMeritRef.current = 0;
-      latestUnconvertedMeritRef.current = 0;
-      pendingHiddenMeritRef.current = 0;
-      meritDirtyTicksRef.current = 0;
-      setWoodenFishAutoTap(false);
-      onlineActiveSecondsRef.current = 0;
-      setOnlineActiveSeconds(0);
-      setOnlineClaimedMilestones([]);
-      localStorage.setItem('blockfit-inventory', JSON.stringify(freshStarter));
-      localStorage.setItem('blockfit-level-progress', '{}');
-      localStorage.setItem('blockfit-souvenirs', '[]');
-      localStorage.setItem('blockfit-claimed-rewards', '[]');
-      localStorage.setItem('blockfit-merit', '0');
-      localStorage.setItem('blockfit-wf-unconverted-merit', '0');
-      localStorage.setItem('blockfit-wf-autotap', 'false');
-      localStorage.setItem('blockfit-online-active-seconds', '0');
-      localStorage.setItem('blockfit-online-claimed-milestones', '[]');
-      clearActiveGameSession();
+      isSignedInRef.current = false;
+      recordedLoginUidRef.current = null;
+      try {
+        localStorage.removeItem(LAST_AUTH_UID_KEY);
+      } catch {
+        // Ignore storage error
+      }
+      resetToCleanStarterState(true);
       setShowAccountModal(false);
       setView('landing');
     } finally {
@@ -2018,7 +2239,9 @@ const App: React.FC = () => {
   const updateClaimedRewards = (levelId: string) => {
     setClaimedLevelRewards((prev) => {
       const next = [...prev, levelId];
-      localStorage.setItem('blockfit-claimed-rewards', JSON.stringify(next));
+      if (isSignedInRef.current) {
+        localStorage.setItem('blockfit-claimed-rewards', JSON.stringify(next));
+      }
       return next;
     });
   };
@@ -2050,7 +2273,9 @@ const App: React.FC = () => {
     if (!unlockedSouvenirs.includes(id)) {
       const next = [...unlockedSouvenirs, id];
       setUnlockedSouvenirs(next);
-      localStorage.setItem('blockfit-souvenirs', JSON.stringify(next));
+      if (isSignedInRef.current) {
+        localStorage.setItem('blockfit-souvenirs', JSON.stringify(next));
+      }
     }
   };
 
@@ -2059,7 +2284,9 @@ const App: React.FC = () => {
       const coinsGain = Math.floor(prev / MERIT_PER_COIN);
       if (coinsGain <= 0) return prev;
       const remainder = prev % MERIT_PER_COIN;
-      localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+      if (isSignedInRef.current) {
+        localStorage.setItem('blockfit-wf-unconverted-merit', String(remainder));
+      }
       updateGlobalInventory('coins', coinsGain);
       setLastCoinPulse(Date.now());
       return remainder;
@@ -2077,7 +2304,9 @@ const App: React.FC = () => {
 
     const nextClaimed = [...onlineClaimedMilestones, milestone.minutes];
     setOnlineClaimedMilestones(nextClaimed);
-    localStorage.setItem('blockfit-online-claimed-milestones', JSON.stringify(nextClaimed));
+    if (isSignedInRef.current) {
+      localStorage.setItem('blockfit-online-claimed-milestones', JSON.stringify(nextClaimed));
+    }
     playLevelWinSound();
   };
 
@@ -2086,13 +2315,17 @@ const App: React.FC = () => {
     setCheckInHistory((prev) => {
       if (!prev.includes(today)) {
         const next = [...prev, today];
-        localStorage.setItem('blockfit-checkin-history', JSON.stringify(next));
+        if (isSignedInRef.current) {
+          localStorage.setItem('blockfit-checkin-history', JSON.stringify(next));
+        }
         return next;
       }
       return prev;
     });
     setLastCheckIn(today);
-    localStorage.setItem('blockfit-last-checkin', today);
+    if (isSignedInRef.current) {
+      localStorage.setItem('blockfit-last-checkin', today);
+    }
   };
 
   const handleDailyCheckIn = () => {
@@ -2406,10 +2639,11 @@ const App: React.FC = () => {
     setHint(null);
   }, [gameMode, dailyDateKey, score, grid, currentLevel]);
 
-  // --- Score Persistence (Local + Cross-Device Firestore; Developer Account Strictly Excluded) ---
+  // --- Score Persistence (Signed-In Regular Accounts ONLY; Guest Mode & Developer Strictly Zero-Record!) ---
   const saveScoreToLeaderboard = useCallback(
     (finalScore: number, telemetry: RunTelemetry) => {
       if (finalScore <= 0) return;
+      if (!firebaseUser || !isSignedInRef.current) return;
       if (isDeveloper || isDeveloperUser(firebaseUser)) return;
 
       const currentBest = localLeaderboard.length > 0 ? localLeaderboard[0].score : 0;
@@ -2457,7 +2691,9 @@ const App: React.FC = () => {
     if (crowns > existingCrowns) {
       const newProgress = { ...levelProgress, [levelId]: crowns };
       setLevelProgress(newProgress);
-      localStorage.setItem('blockfit-level-progress', JSON.stringify(newProgress));
+      if (isSignedInRef.current) {
+        localStorage.setItem('blockfit-level-progress', JSON.stringify(newProgress));
+      }
 
       const chapter = CHAPTERS.find((c) => c.levels.some((l) => l.id === levelId));
       if (chapter) {
@@ -2580,7 +2816,9 @@ const App: React.FC = () => {
     if (briefingLevel && !seenChapterBriefings.includes(briefingLevel.chapterId)) {
       const next = [...seenChapterBriefings, briefingLevel.chapterId];
       setSeenChapterBriefings(next);
-      localStorage.setItem('blockfit-seen-briefings', JSON.stringify(next));
+      if (isSignedInRef.current) {
+        localStorage.setItem('blockfit-seen-briefings', JSON.stringify(next));
+      }
     }
     setShowBriefingModal(false);
   };
@@ -2658,7 +2896,8 @@ const App: React.FC = () => {
     (finalScore: number) => {
       clearActiveGameSession();
       activeSessionRef.current = null;
-      const res = recordDailyChallengeResult(dailyDateKey, finalScore);
+      const shouldPersist = Boolean(firebaseUser && isSignedInRef.current);
+      const res = recordDailyChallengeResult(dailyDateKey, finalScore, shouldPersist, dailyStore);
       setDailyStore(res.store);
       if (!isDeveloper && res.newlyEarnedCoins > 0) {
         updateGlobalInventory('coins', res.newlyEarnedCoins);
@@ -2676,7 +2915,7 @@ const App: React.FC = () => {
         playGameOverSound();
       }
     },
-    [dailyDateKey, isDeveloper, updateGlobalInventory]
+    [dailyDateKey, dailyStore, firebaseUser, isDeveloper, updateGlobalInventory]
   );
 
   // --- Auto-Resume Feedback, Active Match Clock & Mobile Swipe-Away Persistence ---
@@ -2747,14 +2986,14 @@ const App: React.FC = () => {
     };
     activeSessionRef.current = snapshot;
 
-    // Defer JSON.stringify + localStorage.setItem off the active placement frame (zero drop stutter!);
-    // pagehide / visibilitychange still flushes activeSessionRef.current immediately if user swipes away!
+    // Only persist active match for signed-in accounts (Guest Mode NEVER saves to disk!)
+    if (!isSignedInRef.current) return;
     if (sessionSaveTimerRef.current !== null) {
       window.clearTimeout(sessionSaveTimerRef.current);
     }
     sessionSaveTimerRef.current = window.setTimeout(() => {
       sessionSaveTimerRef.current = null;
-      if (activeSessionRef.current) {
+      if (activeSessionRef.current && isSignedInRef.current) {
         saveActiveGameSession(activeSessionRef.current);
       }
     }, 450);
@@ -2794,6 +3033,8 @@ const App: React.FC = () => {
         window.clearTimeout(sessionSaveTimerRef.current);
         sessionSaveTimerRef.current = null;
       }
+      // Strictly skip all persistence in Guest Mode so refreshing or opening a new page starts 100% clean!
+      if (!isSignedInRef.current) return;
       try {
         localStorage.setItem(
           'blockfit-online-active-seconds',

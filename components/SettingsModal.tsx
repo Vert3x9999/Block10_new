@@ -38,7 +38,7 @@ interface SettingsModalProps {
   onUpdatePlacementSettings: (patch: Partial<PlacementSettings>) => void;
   onResetPlacementSettings: () => void;
   isDeveloper?: boolean;
-  onOpenBugReport?: (tab?: 'submit' | 'admin') => void;
+  onOpenBugReport?: (tab?: 'submit' | 'admin' | 'accounts') => void;
 }
 
 const SettingsModal: React.FC<SettingsModalProps> = ({

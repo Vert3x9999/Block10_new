@@ -391,4 +391,23 @@ export interface BugReportEntry {
   localOnly?: boolean;
 }
 
+export interface AdminAccountRecord {
+  uid: string;
+  playerCode: string;
+  nickname: string;
+  avatarColor: string;
+  email: string;
+  displayName: string;
+  provider: string;
+  createdAtMs: number;
+  lastLoginAtMs: number;
+  loginCount: number;
+  platform: string;
+  appVersion: string;
+  bestScore: number;
+  totalCrowns: number;
+  totalMerit: number;
+  hasRegistryRecord: boolean;
+}
+
 

@@ -44,16 +44,16 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
   const highlights = [
     {
       icon: Compass,
-      accent: 'text-emerald-500',
-      bg: 'bg-emerald-500/15 border-emerald-400/35',
+      accent: 'text-sky-500',
+      bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '電腦端 × 手機端即時跨裝置進度統一（含進行中對局與穿搭！）'
-          : 'Unified PC & Mobile Real-Time Cloud Sync (Matches, Themes & More)',
+          ? '訪客模式全面「純淨免存檔」× 每次新開頁面皆重新開始'
+          : 'Ephemeral Guest Mode · Fresh Start on Every New Page (Zero Records)',
       desc:
         lang === 'zh'
-          ? '新增跨裝置雲端即時同步系統：同一帳號在電腦與手機登入後，關卡皇冠、金幣道具、抽獎進度、已解鎖外觀、配戴稱號、每日挑戰與進行中棋盤都會自動無損合併同步，帳號面板亦支援「立即同步」！'
-          : 'Added live cross-device cloud sync: campaign crowns, coins, gacha pools, unlocked cosmetics, equipped title, daily streaks, and active 10×10 board sessions seamlessly stay unified across PC & Mobile!',
+          ? '未登入的訪客模式不再寫入任何本機進度、金幣、道具、抽獎、棋盤或排行紀錄，每次重新開啟網頁皆為全新體驗；登入 Google 帳號即可享有電腦／手機跨裝置雲端同步！'
+          : 'Guest sessions never write progress, scores, coins, or boards to storage—every fresh tab starts clean. Sign in with Google to unlock cross-device cloud saves!',
     },
     {
       icon: Crown,
@@ -61,38 +61,38 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '全新「專屬稱號」裝備系統上線'
-          : 'Brand-New Equipable Player Titles System',
+          ? '所有新帳號嚴格「初始清零化」× 統一發放指定新手資源'
+          : 'Strict Clean Initialization for Every New Account',
       desc:
         lang === 'zh'
-          ? '衣櫃新增「專屬稱號」分頁（亦可從帳號卡片一鍵前往），收錄 8 款三麗鷗輪盤典藏稱號與 4 款免費／里程碑稱號，裝備後即於大廳頂欄與個人檔案酷炫展示！'
-          : 'Equip any of 8 Sanrio Star-Wheel collector titles + 4 milestone titles in the new Wardrobe Titles tab or Account modal, proudly displayed beside your name in the lobby and profile.',
+          ? '每個全新建立的 Google 帳號都會先執行完整初始化：發放指定新手金幣（500）與各類道具 ×3、星願券 ×3，並清零關卡、功德與排行紀錄，杜絕任何舊機台資料殘留。'
+          : 'Every newly created account strictly initializes cleanly with designated starter coins (500), 3 of each power-up, 3 starter tickets, and zero leftover local/guest data.',
     },
     {
       icon: Sparkles,
+      accent: 'text-indigo-500',
+      bg: 'bg-indigo-500/15 border-indigo-400/35',
+      title:
+        lang === 'zh'
+          ? '開發者專屬「Google 登入帳號總覽」監控後台'
+          : 'Developer-Only Google Login & All-Accounts Monitor',
+      desc:
+        lang === 'zh'
+          ? '開發者後台新增「Google 帳號」分頁（僅限驗證開發者帳號可見），可即時查看所有 Google 登入帳號的信箱、B10 編號、註冊時間、最後登入時間、登入次數、裝置平台與分數進度！'
+          : 'Added a developer-only Google Accounts Monitor inside the Admin Dashboard displaying all accounts, emails, registration times, last login timestamps, devices & stats.',
+    },
+    {
+      icon: Palette,
       accent: 'text-pink-500',
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '三麗鷗已擁有套裝「一鍵換裝」（大廳外面＆衣櫃首頁皆可！）'
-          : '1-Click Full-Set Equip for Owned Sanrio Themes (Lobby & Wardrobe)',
+          ? '完整承襲 v0.6.0：跨裝置即時同步 × 稱號裝備 × 一鍵套裝 × 星雲日夜彩蛋'
+          : 'Includes v0.6.0: Live Sync × Titles × 1-Click Sanrio Sets × Nebula Sun/Moon',
       desc:
         lang === 'zh'
-          ? '大廳新增「已擁有套裝・一鍵換裝」快速切換列，且衣櫃首頁「套裝主題」同步整併 8 位三麗鷗聯名套裝卡片，免再切四個分頁，點一下即把背景、棋盤、方塊、寵物與稱號一次換上！'
-          : 'Added a sleek Home Lobby Quick-Switch bar plus Sanrio Full-Set cards right on Wardrobe tab 1—apply all owned Backdrop, Board, Blocks, Pet & Title parts in a single tap!',
-    },
-    {
-      icon: Palette,
-      accent: 'text-sky-500',
-      bg: 'bg-sky-500/15 border-sky-400/35',
-      title:
-        lang === 'zh'
-          ? '極境星雲統一星辰方塊 × 亮色太陽／暗色月亮隱藏彩蛋'
-          : 'Unified Nebula Star Blocks × Light-Mode Sun / Dark-Mode Moon Easter Egg',
-      desc:
-        lang === 'zh'
-          ? '星雲主題方塊全面統一為多色立體光輝星辰寶石；更同步修復設定內的亮／暗色介面切換並植入日夜彩蛋——在「亮色介面」下星雲將化為燦爛太陽與金陽天穹，切換「暗色介面」則綻放銀月星海！'
-          : 'Unified Nebula tiles into crisp faceted star gems and unlocked a Light/Dark Easter Egg: Light UI reveals a radiant Golden Sun sky & Sun tile, while Dark UI reveals a luminous Crescent Moon sky & Moon tile!',
+          ? '含電腦／手機跨裝置雲端即時統一、12 款可裝備專屬稱號、大廳與衣櫃一鍵換裝三麗鷗套裝，以及星雲主題亮色太陽／暗色月亮隱藏彩蛋！'
+          : 'Includes PC/Mobile live cloud sync, 12 equipable titles, 1-click Sanrio full-set switching, and the Nebula Light-Mode Sun / Dark-Mode Moon Easter egg!',
     },
   ];
 

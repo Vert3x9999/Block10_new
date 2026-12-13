@@ -246,14 +246,16 @@ export function saveDailyChallengeStore(store: DailyChallengeStore): void {
 
 export function recordDailyChallengeResult(
   dateKey: string,
-  score: number
+  score: number,
+  persist = true,
+  baseStore?: DailyChallengeStore
 ): {
   store: DailyChallengeStore;
   newlyEarnedCoins: number;
   medal: 0 | 1 | 2 | 3;
   isNewBest: boolean;
 } {
-  const store = loadDailyChallengeStore();
+  const store = baseStore ?? (persist ? loadDailyChallengeStore() : { streak: 0, lastCompletedDate: null, records: {} });
   const prev = store.records[dateKey];
   const medal = getDailyMedalForScore(score);
   const prevBest = prev?.bestScore ?? 0;
@@ -297,7 +299,9 @@ export function recordDailyChallengeResult(
     },
   };
 
-  saveDailyChallengeStore(nextStore);
+  if (persist) {
+    saveDailyChallengeStore(nextStore);
+  }
   return { store: nextStore, newlyEarnedCoins, medal, isNewBest };
 }
 

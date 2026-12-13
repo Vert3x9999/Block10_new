@@ -15,8 +15,15 @@ import {
   Info,
   Sparkles,
   Loader2,
+  Users,
+  Search,
+  Mail,
+  Smartphone,
+  Monitor,
+  Crown,
 } from 'lucide-react';
 import {
+  AdminAccountRecord,
   BugReportCategory,
   BugReportDiagnostics,
   BugReportEntry,
@@ -27,12 +34,14 @@ import {
 } from '../types';
 import {
   deleteBugReportAdmin,
+  fetchAllAccountsAdmin,
   fetchBugReportsAdmin,
   submitBugReport,
   updateBugReportAdmin,
 } from '../utils/firebase';
 import { getThemeClasses } from '../utils/themes';
 import { LATEST_CHANGELOG_VERSION } from '../constants';
+import PlayerAvatar from './PlayerAvatar';
 
 interface BugReportModalProps {
   isOpen: boolean;
@@ -43,7 +52,7 @@ interface BugReportModalProps {
   profile: PlayerProfile | null;
   currentView: string;
   loadout: CosmeticLoadout;
-  initialTab?: 'submit' | 'admin';
+  initialTab?: 'submit' | 'admin' | 'accounts';
 }
 
 const CATEGORIES: {
@@ -109,6 +118,7 @@ const formatReportTime = (ms: number, lang: 'zh' | 'en'): string => {
   if (!ms) return '-';
   try {
     return new Date(ms).toLocaleString(lang === 'zh' ? 'zh-TW' : 'en-US', {
+      year: 'numeric',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
@@ -117,6 +127,17 @@ const formatReportTime = (ms: number, lang: 'zh' | 'en'): string => {
   } catch {
     return String(ms);
   }
+};
+
+const formatRelativeTime = (ms: number, lang: 'zh' | 'en'): string => {
+  if (!ms) return '-';
+  const diffMin = Math.floor((Date.now() - ms) / 60000);
+  if (diffMin < 1) return lang === 'zh' ? '剛剛' : 'Just now';
+  if (diffMin < 60) return lang === 'zh' ? `${diffMin} 分鐘前` : `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return lang === 'zh' ? `${diffHr} 小時前` : `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  return lang === 'zh' ? `${diffDay} 天前` : `${diffDay}d ago`;
 };
 
 const BugReportModal: React.FC<BugReportModalProps> = ({
@@ -130,8 +151,8 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
   loadout,
   initialTab = 'submit',
 }) => {
-  const [activeTab, setActiveTab] = useState<'submit' | 'admin'>(
-    isDeveloper && initialTab === 'admin' ? 'admin' : 'submit'
+  const [activeTab, setActiveTab] = useState<'submit' | 'admin' | 'accounts'>(
+    isDeveloper && (initialTab === 'admin' || initialTab === 'accounts') ? initialTab : 'submit'
   );
 
   // Submit form state
@@ -156,6 +177,14 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
   const [expandedDiagId, setExpandedDiagId] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+
+  // Developer Google Accounts Monitor state
+  const [accounts, setAccounts] = useState<AdminAccountRecord[]>([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [accountsError, setAccountsError] = useState<string | null>(null);
+  const [registryPending, setRegistryPending] = useState(false);
+  const [accountQuery, setAccountQuery] = useState('');
+  const [accountSort, setAccountSort] = useState<'lastLogin' | 'created' | 'score' | 'crowns'>('lastLogin');
 
   const themeCls = getThemeClasses(styleTheme);
 
@@ -201,17 +230,36 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
     }
   }, [isDeveloper]);
 
+  const loadAdminAccounts = useCallback(async () => {
+    if (!isDeveloper) return;
+    setLoadingAccounts(true);
+    setAccountsError(null);
+    setRegistryPending(false);
+    try {
+      const res = await fetchAllAccountsAdmin(200);
+      setAccounts(res.accounts);
+      if (res.registryPermissionPending) setRegistryPending(true);
+      if (res.cloudError) setAccountsError(res.cloudError);
+    } finally {
+      setLoadingAccounts(false);
+    }
+  }, [isDeveloper]);
+
   useEffect(() => {
     if (!isOpen) return;
     setSubmitError(null);
     if (isDeveloper && activeTab === 'admin') {
       void loadAdminReports();
+    } else if (isDeveloper && activeTab === 'accounts') {
+      void loadAdminAccounts();
     }
-  }, [isOpen, isDeveloper, activeTab, loadAdminReports]);
+  }, [isOpen, isDeveloper, activeTab, loadAdminReports, loadAdminAccounts]);
 
   useEffect(() => {
     if (!isOpen) return;
-    setActiveTab(isDeveloper && initialTab === 'admin' ? 'admin' : 'submit');
+    setActiveTab(
+      isDeveloper && (initialTab === 'admin' || initialTab === 'accounts') ? initialTab : 'submit'
+    );
   }, [isOpen, isDeveloper, initialTab]);
 
   if (!isOpen) return null;
@@ -347,37 +395,54 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
             </div>
           </div>
 
-          {/* Mode Tabs — Admin Inbox Tab ONLY rendered for verified developer account */}
+          {/* Mode Tabs — Developer Admin & Google Accounts Monitor strictly gated to verified developer */}
           {isDeveloper && (
-            <div className="grid grid-cols-2 gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={() => setActiveTab('submit')}
-                className={`h-10 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
-                  activeTab === 'submit'
-                    ? themeCls.primaryBtn
-                    : `${themeCls.subSurface} text-slate-600 dark:text-slate-300`
-                }`}
-              >
-                <Send size={14} />
-                <span>{lang === 'zh' ? '填寫回報單' : 'Submit Report'}</span>
-              </button>
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-0.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('admin')}
-                className={`h-10 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                className={`h-10 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-all ${
                   activeTab === 'admin'
                     ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md'
                     : `${themeCls.subSurface} text-amber-700 dark:text-amber-300 border border-amber-400/40`
                 }`}
               >
-                <ShieldCheck size={15} />
-                <span>{lang === 'zh' ? '開發者後台' : 'Dev Admin Inbox'}</span>
+                <ShieldCheck size={14} />
+                <span>{lang === 'zh' ? 'Bug 後台' : 'Bugs'}</span>
                 {counts.open > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-black">
                     {counts.open}
                   </span>
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('accounts')}
+                className={`h-10 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-all ${
+                  activeTab === 'accounts'
+                    ? 'bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-md'
+                    : `${themeCls.subSurface} text-indigo-700 dark:text-indigo-300 border border-indigo-400/40`
+                }`}
+              >
+                <Users size={14} />
+                <span>{lang === 'zh' ? 'Google 帳號' : 'Accounts'}</span>
+                {accounts.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[10px] font-mono font-black">
+                    {accounts.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('submit')}
+                className={`h-10 rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-all ${
+                  activeTab === 'submit'
+                    ? themeCls.primaryBtn
+                    : `${themeCls.subSurface} text-slate-600 dark:text-slate-300`
+                }`}
+              >
+                <Send size={13} />
+                <span>{lang === 'zh' ? '填寫回報' : 'Report'}</span>
               </button>
             </div>
           )}
@@ -385,7 +450,243 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
 
         {/* Body Content */}
         <div className="flex-1 overflow-y-auto visible-scrollbar px-5 sm:px-6 py-4">
-          {activeTab === 'submit' ? (
+          {activeTab === 'accounts' && isDeveloper ? (() => {
+            const nowMs = Date.now();
+            const todayStart = new Date();
+            todayStart.setHours(0, 0, 0, 0);
+            const todayCount = accounts.filter((a) => a.lastLoginAtMs >= todayStart.getTime()).length;
+            const weekCount = accounts.filter((a) => a.lastLoginAtMs >= nowMs - 7 * 86400000).length;
+            const emailRecordedCount = accounts.filter((a) => Boolean(a.email)).length;
+            const q = accountQuery.trim().toLowerCase();
+            const filteredAccounts = accounts
+              .filter((a) => {
+                if (!q) return true;
+                return (
+                  a.nickname.toLowerCase().includes(q) ||
+                  a.playerCode.toLowerCase().includes(q) ||
+                  a.email.toLowerCase().includes(q) ||
+                  a.uid.toLowerCase().includes(q)
+                );
+              })
+              .sort((a, b) => {
+                if (accountSort === 'created') return (b.createdAtMs || 0) - (a.createdAtMs || 0);
+                if (accountSort === 'score') return (b.bestScore || 0) - (a.bestScore || 0);
+                if (accountSort === 'crowns') return (b.totalCrowns || 0) - (a.totalCrowns || 0);
+                return (b.lastLoginAtMs || 0) - (a.lastLoginAtMs || 0);
+              });
+
+            return (
+              <div className="flex flex-col gap-3.5">
+                {/* Summary KPI Strip */}
+                <div className="grid grid-cols-4 gap-2">
+                  <div className={`p-2.5 rounded-2xl text-center ${themeCls.subSurface}`}>
+                    <div className="text-[10px] font-bold opacity-70">{lang === 'zh' ? '總帳號' : 'Total'}</div>
+                    <div className="text-lg font-mono font-black text-indigo-600 dark:text-indigo-300">
+                      {accounts.length}
+                    </div>
+                  </div>
+                  <div className={`p-2.5 rounded-2xl text-center ${themeCls.subSurface}`}>
+                    <div className="text-[10px] font-bold opacity-70">{lang === 'zh' ? '今日登入' : 'Today'}</div>
+                    <div className="text-lg font-mono font-black text-emerald-600 dark:text-emerald-300">
+                      {todayCount}
+                    </div>
+                  </div>
+                  <div className={`p-2.5 rounded-2xl text-center ${themeCls.subSurface}`}>
+                    <div className="text-[10px] font-bold opacity-70">{lang === 'zh' ? '7日活躍' : '7d Active'}</div>
+                    <div className="text-lg font-mono font-black text-sky-600 dark:text-sky-300">
+                      {weekCount}
+                    </div>
+                  </div>
+                  <div className={`p-2.5 rounded-2xl text-center ${themeCls.subSurface}`}>
+                    <div className="text-[10px] font-bold opacity-70">{lang === 'zh' ? '已記信箱' : 'Emails'}</div>
+                    <div className="text-lg font-mono font-black text-amber-600 dark:text-amber-300">
+                      {emailRecordedCount}
+                    </div>
+                  </div>
+                </div>
+
+                {registryPending && (
+                  <div className="p-3 rounded-2xl bg-amber-500/12 border border-amber-400/45 text-xs text-amber-800 dark:text-amber-200 leading-relaxed flex items-start gap-2.5">
+                    <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-500" />
+                    <div>
+                      <div className="font-extrabold">
+                        {lang === 'zh'
+                          ? '需發布最新 firestore.rules 才會記錄 Google 信箱與精確登入時間'
+                          : 'Publish updated firestore.rules to enable Google email & exact login timestamps'}
+                      </div>
+                      <div className="text-[11px] opacity-85 mt-0.5">
+                        {lang === 'zh'
+                          ? '目前已先列出所有既有的 players 玩家帳號；將最新 firestore.rules（含 accountRegistry 規則）發布至 Firebase Console 後，每位登入玩家都會自動記錄信箱、時間與裝置。'
+                          : 'Existing player profiles are already shown below. Deploy firestore.rules with accountRegistry to capture Google emails & login history.'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {accountsError && (
+                  <div className="p-3 rounded-2xl bg-rose-500/12 border border-rose-400/40 text-xs font-bold text-rose-600 dark:text-rose-300">
+                    {accountsError}
+                  </div>
+                )}
+
+                {/* Search + Sort + Refresh */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+                    <input
+                      type="text"
+                      value={accountQuery}
+                      onChange={(e) => setAccountQuery(e.target.value)}
+                      placeholder={
+                        lang === 'zh' ? '搜尋暱稱、B10 編號或 Google 信箱…' : 'Search name, B10 code or email...'
+                      }
+                      className="w-full h-9 pl-8 pr-3 rounded-xl bg-white/85 dark:bg-slate-900/80 border border-slate-200 dark:border-white/15 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        ['lastLogin', lang === 'zh' ? '最近登入' : 'Recent'],
+                        ['created', lang === 'zh' ? '註冊時間' : 'Joined'],
+                        ['score', lang === 'zh' ? '最高分' : 'Score'],
+                        ['crowns', lang === 'zh' ? '皇冠' : 'Crowns'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setAccountSort(key)}
+                        className={`h-9 px-2.5 rounded-xl text-[11px] font-extrabold transition-all ${
+                          accountSort === key
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : `${themeCls.subSurface} opacity-80 hover:opacity-100`
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => void loadAdminAccounts()}
+                      disabled={loadingAccounts}
+                      className={`h-9 w-9 rounded-xl flex items-center justify-center ${themeCls.iconBtn}`}
+                      title={lang === 'zh' ? '重新整理' : 'Refresh'}
+                    >
+                      <RefreshCw size={14} className={loadingAccounts ? 'animate-spin' : ''} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Accounts List */}
+                {loadingAccounts && accounts.length === 0 ? (
+                  <div className="py-12 flex items-center justify-center gap-2 text-sm font-bold opacity-70">
+                    <Loader2 size={18} className="animate-spin" />
+                    <span>{lang === 'zh' ? '讀取所有 Google 登入帳號中…' : 'Loading all accounts...'}</span>
+                  </div>
+                ) : filteredAccounts.length === 0 ? (
+                  <div className="py-10 text-center text-xs font-bold opacity-65">
+                    {lang === 'zh' ? '找不到符合條件的帳號。' : 'No matching accounts found.'}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {filteredAccounts.map((acc) => {
+                      const isDevRow = acc.playerCode === 'B10-000000';
+                      const isMobilePlatform = acc.platform.toLowerCase().includes('mobile');
+                      return (
+                        <div
+                          key={acc.uid}
+                          className={`p-3.5 rounded-2xl border flex flex-col gap-2 ${themeCls.card}`}
+                        >
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <PlayerAvatar
+                                uid={acc.uid}
+                                nickname={acc.nickname}
+                                avatarColor={acc.avatarColor}
+                                sizeClass="w-10 h-10"
+                                textClass="text-sm"
+                                roundedClass="rounded-xl"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-sm font-black truncate">{acc.nickname}</span>
+                                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-extrabold">
+                                    {acc.playerCode}
+                                  </span>
+                                  {isDevRow && (
+                                    <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-black">
+                                      DEV
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono">
+                                  <Mail size={11} className="text-sky-500 shrink-0" />
+                                  {acc.email ? (
+                                    <span className="text-sky-700 dark:text-sky-300 font-bold truncate">
+                                      {acc.email}
+                                    </span>
+                                  ) : (
+                                    <span className="opacity-55 italic">
+                                      {lang === 'zh'
+                                        ? '舊帳號（待下次登入自動補齊 Google 信箱）'
+                                        : 'Legacy account (email records on next sign-in)'}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                                {formatRelativeTime(acc.lastLoginAtMs, lang)}
+                              </div>
+                              <div className="text-[10px] font-mono opacity-65">
+                                {formatReportTime(acc.lastLoginAtMs, lang)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-white/10 text-[10.5px]">
+                            <div className="flex flex-wrap items-center gap-2 opacity-80 font-mono">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock size={11} />
+                                {lang === 'zh' ? '註冊' : 'Joined'}: {formatReportTime(acc.createdAtMs, lang)}
+                              </span>
+                              {acc.hasRegistryRecord && (
+                                <>
+                                  <span>·</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    {isMobilePlatform ? <Smartphone size={11} /> : <Monitor size={11} />}
+                                    {acc.platform}
+                                  </span>
+                                  <span>·</span>
+                                  <span>
+                                    {lang === 'zh' ? `登入 ${acc.loginCount} 次` : `${acc.loginCount} logins`}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 font-mono font-bold">
+                              <span className="text-amber-600 dark:text-amber-300 inline-flex items-center gap-0.5">
+                                <Crown size={11} /> {acc.totalCrowns}
+                              </span>
+                              <span className="text-sky-600 dark:text-sky-300">
+                                {lang === 'zh' ? '分' : 'Best'} {acc.bestScore.toLocaleString()}
+                              </span>
+                              <span className="opacity-70">
+                                {lang === 'zh' ? '功德' : 'Merit'} {acc.totalMerit.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })() : activeTab === 'submit' ? (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               {submitSuccess && (
                 <div className="p-3.5 rounded-2xl bg-emerald-500/12 border border-emerald-400/40 flex items-start gap-3">

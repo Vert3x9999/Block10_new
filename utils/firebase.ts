@@ -39,6 +39,7 @@ import {
   BugReportDiagnostics,
   BugReportEntry,
   BugReportStatus,
+  AdminAccountRecord,
 } from '../types';
 import { isValidAvatarDataUrl } from './avatarUtils';
 import { isValidStyleTheme } from './themes';
@@ -1414,6 +1415,195 @@ export async function deleteBugReportAdmin(
     throw new Error('Developer authentication required');
   }
   await deleteDoc(doc(db, 'bug_reports', reportId));
+}
+
+// --- Private Developer-Readable Google Login & Account Registry ---
+function detectCompactPlatform(): string {
+  if (typeof navigator === 'undefined') return 'Web';
+  const ua = navigator.userAgent || '';
+  const isMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(ua);
+  const os = /iPhone|iPad|iPod/i.test(ua)
+    ? 'iOS'
+    : /Android/i.test(ua)
+    ? 'Android'
+    : /Windows/i.test(ua)
+    ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(ua)
+    ? 'macOS'
+    : /Linux/i.test(ua)
+    ? 'Linux'
+    : 'Web';
+  return `${isMobile ? 'Mobile' : 'Desktop'} (${os})`;
+}
+
+export async function recordAccountLoginSession(
+  user: User,
+  profile: PlayerProfile | null,
+  appVersion: string,
+  incrementLoginCount = true
+): Promise<void> {
+  if (!user || !user.uid || !user.emailVerified) return;
+  try {
+    const ref = doc(db, 'accountRegistry', user.uid);
+    const snap = await getDoc(ref);
+    const existing = snap.exists()
+      ? (snap.data() as { createdAtMs?: number; loginCount?: number })
+      : null;
+    const nowMs = Date.now();
+    const authCreatedMs = user.metadata?.creationTime
+      ? Date.parse(user.metadata.creationTime)
+      : NaN;
+    const createdAtMs =
+      typeof existing?.createdAtMs === 'number' && existing.createdAtMs > 0
+        ? existing.createdAtMs
+        : Number.isFinite(authCreatedMs) && authCreatedMs > 0
+        ? authCreatedMs
+        : nowMs;
+    const prevCount =
+      typeof existing?.loginCount === 'number' && existing.loginCount > 0
+        ? existing.loginCount
+        : 0;
+    const loginCount = clampInt(
+      incrementLoginCount ? prevCount + 1 : Math.max(1, prevCount),
+      1,
+      1000000
+    );
+
+    const providerId = user.providerData?.[0]?.providerId || 'google.com';
+    const rawEmail = (user.email || '').trim().slice(0, 160);
+    const rawDisplay = (user.displayName || '').trim().slice(0, 80);
+    const nickname = sanitizeNickname(profile?.nickname || rawDisplay || 'BlockPlayer') || 'BlockPlayer';
+    const playerCode = (profile?.playerCode || 'ONBOARDING').slice(0, 16);
+    const avatarColor = sanitizeHexColor(profile?.avatarColor || '#4f46e5');
+
+    await setDoc(ref, {
+      uid: user.uid,
+      email: rawEmail,
+      displayName: rawDisplay,
+      nickname,
+      playerCode,
+      avatarColor,
+      provider: String(providerId).slice(0, 40),
+      platform: detectCompactPlatform().slice(0, 60),
+      appVersion: String(appVersion || 'unknown').slice(0, 32),
+      createdAtMs,
+      lastLoginAtMs: nowMs,
+      loginCount,
+      lastLoginAt: serverTimestamp(),
+    });
+  } catch {
+    // Gracefully skip if accountRegistry rules are not yet published
+  }
+}
+
+export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
+  accounts: AdminAccountRecord[];
+  registryPermissionPending?: boolean;
+  cloudError?: string;
+}> {
+  if (!isDeveloperUser(auth.currentUser)) {
+    return { accounts: [], cloudError: 'Developer authentication required' };
+  }
+
+  const byUid = new Map<string, AdminAccountRecord>();
+  let registryPermissionPending = false;
+  let cloudError: string | undefined;
+
+  const toMs = (ts: unknown): number => {
+    if (typeof ts === 'number' && Number.isFinite(ts)) return ts;
+    if (ts && typeof ts === 'object' && 'toMillis' in ts && typeof (ts as { toMillis: () => number }).toMillis === 'function') {
+      return (ts as { toMillis: () => number }).toMillis();
+    }
+    return 0;
+  };
+
+  // 1. Load ALL public player profiles (works immediately for legacy & new accounts!)
+  try {
+    const pSnap = await getDocs(
+      query(collection(db, 'players'), where('bestScore', '>=', 0), limit(maxCount))
+    );
+    pSnap.docs.forEach((d) => {
+      const p = d.data() as PlayerProfile & { createdAt?: unknown; updatedAt?: unknown };
+      const createdMs = toMs(p.createdAt);
+      const updatedMs = toMs(p.updatedAt);
+      byUid.set(p.uid || d.id, {
+        uid: p.uid || d.id,
+        playerCode: p.playerCode || '-',
+        nickname: p.nickname || 'Unknown',
+        avatarColor: p.avatarColor || '#4f46e5',
+        email: '',
+        displayName: '',
+        provider: 'google.com',
+        createdAtMs: createdMs,
+        lastLoginAtMs: updatedMs || createdMs,
+        loginCount: 0,
+        platform: '-',
+        appVersion: '-',
+        bestScore: p.bestScore || 0,
+        totalCrowns: p.totalCrowns || 0,
+        totalMerit: p.totalMerit || 0,
+        hasRegistryRecord: false,
+      });
+    });
+  } catch (err) {
+    cloudError = err instanceof Error ? err.message : String(err || '');
+  }
+
+  // 2. Merge private Google login registry (Google Email, exact last login time, login count, platform)
+  try {
+    const rSnap = await getDocs(query(collection(db, 'accountRegistry'), limit(maxCount)));
+    rSnap.docs.forEach((d) => {
+      const r = d.data() as {
+        uid?: string;
+        email?: string;
+        displayName?: string;
+        nickname?: string;
+        playerCode?: string;
+        avatarColor?: string;
+        provider?: string;
+        platform?: string;
+        appVersion?: string;
+        createdAtMs?: number;
+        lastLoginAtMs?: number;
+        loginCount?: number;
+        lastLoginAt?: unknown;
+      };
+      const uid = r.uid || d.id;
+      const existing = byUid.get(uid);
+      const lastLoginMs = r.lastLoginAtMs || toMs(r.lastLoginAt) || existing?.lastLoginAtMs || 0;
+      const createdMs = r.createdAtMs || existing?.createdAtMs || lastLoginMs;
+      byUid.set(uid, {
+        uid,
+        playerCode: existing?.playerCode && existing.playerCode !== '-' ? existing.playerCode : (r.playerCode || 'ONBOARDING'),
+        nickname: existing?.nickname || r.nickname || r.displayName || 'Unknown',
+        avatarColor: existing?.avatarColor || r.avatarColor || '#4f46e5',
+        email: r.email || '',
+        displayName: r.displayName || '',
+        provider: r.provider || 'google.com',
+        createdAtMs: createdMs,
+        lastLoginAtMs: lastLoginMs,
+        loginCount: r.loginCount || 1,
+        platform: r.platform || 'Web',
+        appVersion: r.appVersion || '-',
+        bestScore: existing?.bestScore || 0,
+        totalCrowns: existing?.totalCrowns || 0,
+        totalMerit: existing?.totalMerit || 0,
+        hasRegistryRecord: true,
+      });
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      registryPermissionPending = true;
+    } else if (!cloudError) {
+      cloudError = msg;
+    }
+  }
+
+  const accounts = Array.from(byUid.values()).sort(
+    (a, b) => (b.lastLoginAtMs || 0) - (a.lastLoginAtMs || 0)
+  );
+  return { accounts, registryPermissionPending, cloudError };
 }
 
 
