@@ -49,12 +49,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '會眨眼會看你的三麗鷗異形頭像方塊 × 2D 原版畫風全面統一'
-          : 'Live Blinking & Eye-Tracking Head Blocks × Unified 2D Sanrio Style',
+          ? '100% 三麗鷗日本官網正版素材全制霸（正臉可動眼頭像 × 官方搭檔 × 官方徽記）'
+          : '100% Official Sanrio Japan Art — Moving-Eye Heads, Friends & Emblems',
       desc:
         lang === 'zh'
-          ? '全面採用正臉不歪斜的 8 位三麗鷗頭像，搭配官方配件與統一 2D 粗線條代表物件；頭像方塊在棋盤與手牌都會自然錯開眨眼、隨指尖轉動眼神，連消瞬間更會露出開心笑眼！'
-          : 'Replaced tilted heads with crisp straight-on official heads & unified 2D Sanrio-style items — head tiles now blink organically, track your pointer, and smile (◠ ◠) right before line clears!',
+          ? '深入對接三麗鷗日本官網正版圖組！全部 8 位頭像重新精修為圓潤端正不歪斜的可動眼造型（支援眼神跟隨、錯開眨眼與消行笑眼），代表方塊全面替換為官方原版好夥伴與專屬徽記（牛奶・肉桂捲・彼安諾・巴庫・愛心骷髏・馬芬・官方布丁狗焦糖布丁・皮奇三兄弟・小百合・魚板・泰尼查姆・原版正立紅蝴蝶結・波奇鱷魚・XO）！'
+          : 'Sourced 100% official Sanrio Japan artwork across all 8 characters: studio-rounded moving-eye heads paired with official friends & signature emblems (Milk, Cinnamon Roll, Piano, Baku, Heart Skull, Muffin, Official Pudding, Piichans, Sayuri, Narutomaki, Tiny Chum, Bow, Pochi & XO)!',
     },
     {
       icon: Palette,
@@ -62,12 +62,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '全面改寫原生圖片預載引擎，徹底根除圖層未顯示問題'
-          : 'Native Eager Image Engine & Preloader (Zero Missing Images)',
+          ? '正版三麗鷗日本官方世界主題背景 × 原生防破圖極速預載引擎'
+          : 'Official Sanrio Japan World Backdrops × Zero-Broken-Image Engine',
       desc:
         lang === 'zh'
-          ? '寵物與手牌徹底告別易破圖的 SVG 嵌入圖，改採原生 HTML 圖片高速預載與斷線自動重試機制；所有角色與方塊切換秒開不破圖！'
-          : 'Eliminated flaky SVG <image> wrappers in favor of native eager HTML <img> layers with boot-time preloading and automatic retry across desktop & mobile browsers!',
+          ? '8 款三麗鷗角色動態背景全面採用日本官網原版無縫底紋標誌、官方白線角色剪影與角落好夥伴精心構築，搭配原生 HTML 圖片預載與自動重試機制，手機與電腦一律正版高質感秒開不破圖！'
+          : 'All 8 Sanrio backdrops now use official Sanrio Japan seamless motif patterns, character line-art silhouettes & corner friends, backed by native eager HTML <img> preloading and auto-retry!',
     },
     {
       icon: Smartphone,

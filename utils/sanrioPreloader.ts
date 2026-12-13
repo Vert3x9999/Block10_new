@@ -44,13 +44,14 @@ export function preloadAllSanrioAssets(): void {
     warmUrl(`/tiles/${cid}/item2.webp`);
   }
 
-  // Priority 2: Warm animated eye/blink/happy layers cleanly right after first paint
+  // Priority 2: Warm animated eye/blink/happy layers & official Sanrio backdrops cleanly right after first paint
   const warmAnimLayers = () => {
     for (const cid of SANRIO_CHARACTER_IDS) {
       warmUrl(`/tiles/${cid}/head_base.webp`);
       warmUrl(`/tiles/${cid}/head_eyes.webp`);
       warmUrl(`/tiles/${cid}/head_blink.webp`);
       warmUrl(`/tiles/${cid}/head_happy.webp`);
+      warmUrl(`/themes/${cid}-bg.webp`);
     }
   };
 
