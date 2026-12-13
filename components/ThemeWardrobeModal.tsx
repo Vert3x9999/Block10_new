@@ -18,6 +18,7 @@ import {
   Grid,
   Boxes,
   Crown,
+  Award,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -33,6 +34,7 @@ import { SHOP_PRICES } from '../constants';
 import {
   ALL_COSMETIC_THEMES,
   BASIC_THEMES,
+  SANRIO_THEMES,
   getThemeClasses,
   isSanrioThemeId,
   mapThemeBlockColor,
@@ -41,32 +43,39 @@ import {
 } from '../utils/themes';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
 import {
+  getNebulaPreviewTileUrls,
   getNebulaTileImageUrl,
   getSanrioAllTileUrls,
   getSanrioHeadTileLayers,
   getSanrioTileImageUrl,
   isSanrioHeadVariant,
-  NEBULA_ALL_TILE_URLS,
 } from '../utils/sanrioBlockIcons';
+import { ALL_PLAYER_TITLES, isPlayerTitleUnlocked } from '../utils/titles';
 import { retryImageOnError } from '../utils/sanrioPreloader';
 import { t } from '../utils/translations';
 import GoldCoinIcon from './GoldCoinIcon';
 import SanrioLive2DChar from './SanrioLive2DChar';
+import PlayerTitleBadge from './PlayerTitleBadge';
 
 interface ThemeWardrobeModalProps {
   isOpen: boolean;
-  initialTab?: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items';
+  initialTab?: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'titles' | 'items';
   onClose: () => void;
   lang: 'zh' | 'en';
+  uiMode?: 'light' | 'dark';
   loadout: CosmeticLoadout;
   previewLoadout: Partial<CosmeticLoadout> | null;
   unlockedCosmetics: UnlockedCosmetics;
   coins: number;
+  totalCrowns?: number;
+  merit?: number;
+  souvenirCount?: number;
   isDeveloper: boolean;
   inventory: Inventory;
   onSelectFullBasicTheme: (themeId: StyleThemeId) => void;
+  onSelectSanrioSet: (charId: SanrioCharacterId) => void;
   onBuyBasicTheme: (themeId: StyleThemeId, price: number) => void;
-  onEquipSlot: (slot: CosmeticSlot, value: StyleThemeId | SanrioCharacterId | null) => void;
+  onEquipSlot: (slot: CosmeticSlot, value: StyleThemeId | SanrioCharacterId | string | null) => void;
   onSetPreviewLoadout: (preview: Partial<CosmeticLoadout> | null) => void;
   onOpenSanrioGacha: (pool?: SanrioCharacterId) => void;
   onBuyItem: (item: keyof typeof SHOP_PRICES) => void;
@@ -83,10 +92,12 @@ const MINI_BOARD_LAYOUT: (string | null)[][] = [
 const MiniBoardTilePreview: React.FC<{
   boardTheme: StyleThemeId;
   blockTheme: StyleThemeId;
-}> = ({ boardTheme, blockTheme }) => {
-  const bCls = getThemeClasses(normalizeStyleTheme(boardTheme));
+  uiMode?: 'light' | 'dark';
+}> = ({ boardTheme, blockTheme, uiMode }) => {
+  const bCls = getThemeClasses(normalizeStyleTheme(boardTheme), uiMode);
   const normBlock = normalizeStyleTheme(blockTheme);
   const sanrioBlock = isSanrioThemeId(normBlock) ? normBlock : null;
+  const effMode: 'light' | 'dark' = uiMode ?? (bCls.isDark ? 'dark' : 'light');
   return (
     <div className={`p-2 rounded-2xl border-2 ${bCls.boardFrame}`}>
       <div className="grid grid-cols-4 gap-1 w-[84px] h-[84px]">
@@ -132,7 +143,7 @@ const MiniBoardTilePreview: React.FC<{
                   key={`${r}-${c}`}
                   className="w-full h-full"
                   style={{
-                    backgroundImage: `url("${getNebulaTileImageUrl(raw)}")`,
+                    backgroundImage: `url("${getNebulaTileImageUrl(raw, effMode)}")`,
                     backgroundSize: '100% 100%',
                     backgroundPosition: 'center',
                     backgroundRepeat: 'no-repeat',
@@ -166,13 +177,18 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   initialTab = 'themes',
   onClose,
   lang,
+  uiMode,
   loadout,
   previewLoadout,
   unlockedCosmetics,
   coins,
+  totalCrowns = 0,
+  merit = 0,
+  souvenirCount = 0,
   isDeveloper,
   inventory,
   onSelectFullBasicTheme,
+  onSelectSanrioSet,
   onBuyBasicTheme,
   onEquipSlot,
   onSetPreviewLoadout,
@@ -196,15 +212,18 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   const effectiveBlocks = previewLoadout?.blocks ?? loadout.blocks;
   const effectiveBg = previewLoadout?.background ?? loadout.background;
   const effectivePet = previewLoadout?.pet !== undefined ? previewLoadout.pet : loadout.pet;
+  const effectiveTitle = previewLoadout?.title !== undefined ? previewLoadout.title : (loadout.title ?? null);
 
-  const themeCls = getThemeClasses(effectiveBoard);
+  const themeCls = getThemeClasses(effectiveBoard, uiMode);
+  const activeUiMode: 'light' | 'dark' = uiMode ?? (themeCls.isDark ? 'dark' : 'light');
 
   const tabs = [
-    { id: 'themes' as const, icon: Palette, label: lang === 'zh' ? '基本主題' : 'Basics' },
+    { id: 'themes' as const, icon: Palette, label: lang === 'zh' ? '套裝主題' : 'Full Sets' },
     { id: 'backgrounds' as const, icon: ImageIcon, label: lang === 'zh' ? '動態背景' : 'Backdrops' },
     { id: 'boards' as const, icon: Grid, label: lang === 'zh' ? '風格棋盤' : 'Boards' },
     { id: 'blocks' as const, icon: Boxes, label: lang === 'zh' ? '風格方塊' : 'Blocks' },
     { id: 'pets' as const, icon: Sparkles, label: lang === 'zh' ? '動態寵物' : 'Live Pets' },
+    { id: 'titles' as const, icon: Award, label: lang === 'zh' ? '專屬稱號' : 'Titles' },
     { id: 'items' as const, icon: ShoppingBag, label: lang === 'zh' ? '道具商店' : 'Power-Ups' },
   ];
 
@@ -235,7 +254,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
           <div className="flex items-center gap-3 min-w-0">
             {(slot === 'board' || slot === 'blocks') && (
               <div className="shrink-0">
-                <MiniBoardTilePreview boardTheme={effectiveBoard} blockTheme={effectiveBlocks} />
+                <MiniBoardTilePreview boardTheme={effectiveBoard} blockTheme={effectiveBlocks} uiMode={activeUiMode} />
               </div>
             )}
             <div className="min-w-0">
@@ -319,14 +338,16 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                       className="h-12 px-1.5 rounded-2xl border border-indigo-400/45 flex items-center gap-0.5 shrink-0 shadow-inner"
                       style={{
                         background:
-                          'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(49,46,129,0.88))',
+                          activeUiMode === 'light'
+                            ? 'linear-gradient(135deg, rgba(254,243,199,0.95), rgba(186,230,253,0.92))'
+                            : 'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(49,46,129,0.88))',
                       }}
                     >
-                      {NEBULA_ALL_TILE_URLS.map((tileUrl, i) => (
+                      {getNebulaPreviewTileUrls(activeUiMode).map((tileUrl, i) => (
                         <img
                           key={tileUrl}
                           src={tileUrl}
-                          alt={`Nebula cosmic tile ${i + 1}`}
+                          alt={`Nebula star tile ${i + 1}`}
                           className="w-7 h-7 object-contain"
                           loading="eager"
                           decoding="async"
@@ -565,7 +586,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
               {/* Live Mix-and-Match Status Strip */}
               <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 ${themeCls.subSurface}`}>
                 <div className="flex items-center gap-3">
-                  <MiniBoardTilePreview boardTheme={effectiveBoard} blockTheme={effectiveBlocks} />
+                  <MiniBoardTilePreview boardTheme={effectiveBoard} blockTheme={effectiveBlocks} uiMode={activeUiMode} />
                   <div>
                     <div className="text-xs font-black opacity-75">
                       {previewLoadout
@@ -640,7 +661,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           </p>
                         </div>
 
-                        <MiniBoardTilePreview boardTheme={cfg.id} blockTheme={cfg.id} />
+                        <MiniBoardTilePreview boardTheme={cfg.id} blockTheme={cfg.id} uiMode={activeUiMode} />
                       </div>
 
                       <div className="flex items-center gap-2 pt-1">
@@ -702,6 +723,173 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                     </div>
                   );
                 })}
+              </div>
+
+              {/* 8 Sanrio Collab Full Sets — 1-Click Equip for All Owned Parts! */}
+              <div className="pt-2 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black flex items-center gap-1.5">
+                      <Sparkles size={16} className="text-pink-500" />
+                      <span>
+                        {lang === 'zh'
+                          ? '三麗鷗聯名套裝 · 一鍵套用已擁有部件'
+                          : 'Sanrio Collab Sets · 1-Click Equip Owned Parts'}
+                      </span>
+                    </h3>
+                    <p className="text-[11px] opacity-75">
+                      {lang === 'zh'
+                        ? '免去逐一分頁切換，按一下即可把該角色已解鎖的背景、棋盤、方塊、寵物與稱號一次換上！'
+                        : 'Apply every unlocked Backdrop, Board, Blocks, Pet & Title for a character in one tap!'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {SANRIO_THEMES.map((cfg) => {
+                    const cid = cfg.id as SanrioCharacterId;
+                    const meta = SANRIO_CHARACTER_META[cid];
+                    const hasBg = isDeveloper || unlockedCosmetics.backgrounds.includes(cid);
+                    const hasBoard = isDeveloper || unlockedCosmetics.boards.includes(cid);
+                    const hasBlocks = isDeveloper || unlockedCosmetics.blocks.includes(cid);
+                    const hasPet = isDeveloper || unlockedCosmetics.pets.includes(cid);
+                    const ownedCount = [hasBg, hasBoard, hasBlocks, hasPet].filter(Boolean).length;
+                    const allOwnedEquipped =
+                      ownedCount > 0 &&
+                      (!hasBg || loadout.background === cid) &&
+                      (!hasBoard || loadout.board === cid) &&
+                      (!hasBlocks || loadout.blocks === cid) &&
+                      (!hasPet || loadout.pet === cid);
+                    const previewing =
+                      previewLoadout?.background === cid &&
+                      previewLoadout?.board === cid &&
+                      previewLoadout?.blocks === cid;
+
+                    const partBadges = [
+                      { label: lang === 'zh' ? '背景' : 'BG', ok: hasBg },
+                      { label: lang === 'zh' ? '棋盤' : 'Board', ok: hasBoard },
+                      { label: lang === 'zh' ? '方塊' : 'Blocks', ok: hasBlocks },
+                      { label: lang === 'zh' ? '寵物' : 'Pet', ok: hasPet },
+                    ];
+
+                    return (
+                      <div
+                        key={`sanrio-set-${cid}`}
+                        className={`rounded-3xl p-4 border-2 flex flex-col justify-between gap-3 transition-all ${
+                          allOwnedEquipped
+                            ? 'border-pink-500 ring-2 ring-pink-400/35 ' + themeCls.card
+                            : themeCls.card
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-base font-black truncate">
+                                {lang === 'zh' ? meta.nameZh : meta.nameEn}
+                              </h4>
+                              <span
+                                className="px-2 py-0.5 rounded-full text-[10px] font-black border"
+                                style={{
+                                  backgroundColor: `${meta.accentHex}1a`,
+                                  borderColor: `${meta.accentHex}45`,
+                                  color: meta.accentHex,
+                                }}
+                              >
+                                {ownedCount}/4
+                              </span>
+                              {allOwnedEquipped && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
+                                  {lang === 'zh' ? '使用中' : 'Active'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] opacity-75 truncate mt-0.5">
+                              {lang === 'zh' ? cfg.subtitle.zh : cfg.subtitle.en}
+                            </div>
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {partBadges.map((b) => (
+                                <span
+                                  key={b.label}
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${
+                                    b.ok
+                                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-slate-500/10 border-slate-400/20 opacity-45'
+                                  }`}
+                                >
+                                  {b.ok ? '✓ ' : ''}
+                                  {b.label}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 flex flex-col items-center">
+                            <SanrioLive2DChar charId={cid} animated className="w-16 h-16" />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSetPreviewLoadout(
+                                previewing
+                                  ? null
+                                  : { background: cid, board: cid, blocks: cid, pet: cid }
+                              )
+                            }
+                            className={`px-3 min-h-[40px] rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                              previewing ? 'bg-amber-500 text-white' : themeCls.iconBtn
+                            }`}
+                          >
+                            {previewing ? <EyeOff size={15} /> : <Eye size={15} />}
+                            <span>{lang === 'zh' ? '預覽' : 'Preview'}</span>
+                          </button>
+
+                          {ownedCount > 0 ? (
+                            <button
+                              type="button"
+                              disabled={allOwnedEquipped}
+                              onClick={() => {
+                                onSetPreviewLoadout(null);
+                                onSelectSanrioSet(cid);
+                              }}
+                              className={`flex-1 min-h-[40px] rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 ${
+                                allOwnedEquipped
+                                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                  : themeCls.primaryBtn
+                              }`}
+                            >
+                              {allOwnedEquipped ? <Check size={15} /> : <Sparkles size={14} />}
+                              <span>
+                                {allOwnedEquipped
+                                  ? lang === 'zh'
+                                    ? '套裝使用中'
+                                    : 'Equipped'
+                                  : ownedCount === 4
+                                  ? lang === 'zh'
+                                    ? '一鍵全套切換'
+                                    : 'Equip Full Set'
+                                  : lang === 'zh'
+                                  ? `一鍵套用 (${ownedCount}/4)`
+                                  : `Equip Owned (${ownedCount}/4)`}
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onOpenSanrioGacha(cid)}
+                              className="flex-1 min-h-[40px] rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm hover:brightness-110"
+                            >
+                              <Ticket size={14} />
+                              <span>{lang === 'zh' ? '前往星願輪盤' : 'Open Star Wheel'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
@@ -801,6 +989,108 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           <span>{lang === 'zh' ? '輪盤最終賞' : 'Gacha Final'}</span>
                         </button>
                       )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'titles' && (
+            <div className="space-y-4">
+              <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 ${themeCls.subSurface}`}>
+                <div className="min-w-0">
+                  <div className="text-xs font-black opacity-75">
+                    {lang === 'zh' ? '目前配戴稱號（顯示於大廳與個人檔案）' : 'Equipped Title (Shown in Lobby & Profile)'}
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    {effectiveTitle ? (
+                      <PlayerTitleBadge titleId={effectiveTitle} lang={lang} size="md" />
+                    ) : (
+                      <span className="text-xs font-bold opacity-60">
+                        {lang === 'zh' ? '尚未配戴稱號' : 'No title equipped'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onEquipSlot('title', null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black ${
+                    !loadout.title ? 'bg-slate-800 text-white' : themeCls.iconBtn
+                  }`}
+                >
+                  {lang === 'zh' ? '卸下稱號' : 'Clear Title'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {ALL_PLAYER_TITLES.map((item) => {
+                  const unlocked = isPlayerTitleUnlocked(item.id, {
+                    isDeveloper,
+                    unlockedCosmetics,
+                    totalCrowns,
+                    merit,
+                    souvenirCount,
+                  });
+                  const equipped = loadout.title === item.id;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 transition-all ${
+                        equipped
+                          ? 'border-amber-500 ring-2 ring-amber-400/35 ' + themeCls.card
+                          : themeCls.card
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <PlayerTitleBadge titleId={item.id} lang={lang} size="md" />
+                        </div>
+                        <div className="text-[11px] opacity-75 truncate">
+                          {lang === 'zh' ? item.unlockHintZh : item.unlockHintEn}
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {unlocked ? (
+                          <button
+                            type="button"
+                            disabled={equipped}
+                            onClick={() => onEquipSlot('title', item.id)}
+                            className={`px-3 h-9 rounded-xl text-xs font-black inline-flex items-center gap-1 transition-all ${
+                              equipped
+                                ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                : themeCls.primaryBtn
+                            }`}
+                          >
+                            {equipped ? <Check size={13} /> : <Award size={13} />}
+                            <span>
+                              {equipped
+                                ? lang === 'zh'
+                                  ? '配戴中'
+                                  : 'Equipped'
+                                : lang === 'zh'
+                                ? '裝備'
+                                : 'Equip'}
+                            </span>
+                          </button>
+                        ) : item.sanrioPool ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSanrioGacha(item.sanrioPool)}
+                            className="px-3 h-9 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm hover:brightness-110"
+                          >
+                            <Ticket size={13} />
+                            <span>{lang === 'zh' ? '去抽獎' : 'Gacha'}</span>
+                          </button>
+                        ) : (
+                          <span className="px-2.5 py-1.5 rounded-xl bg-slate-500/10 text-[11px] font-bold opacity-60">
+                            {lang === 'zh' ? '未解鎖' : 'Locked'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

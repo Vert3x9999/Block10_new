@@ -31,6 +31,7 @@ import {
   RunTelemetry,
   StyleThemeId,
   CloudSavePayload,
+  UserCrossDeviceSyncPayload,
   FriendRequest,
   Friendship,
   FriendProfileEntry,
@@ -761,6 +762,90 @@ export async function saveUserCloudSave(uid: string, data: Omit<CloudSavePayload
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+export function subscribeUserCloudSave(
+  uid: string,
+  onData: (save: CloudSavePayload) => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'userSaves', uid),
+    (snap) => {
+      if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+      onData(snap.data() as CloudSavePayload);
+    },
+    () => {
+      // Ignore transient offline listener errors
+    }
+  );
+}
+
+// --- Private Owner-Only Cross-Device Sync (Cosmetics, Titles, Gacha, Daily, Active Match) ---
+export async function loadUserCrossDeviceSync(
+  uid: string
+): Promise<{ data: UserCrossDeviceSyncPayload | null; permissionPending?: boolean }> {
+  try {
+    const snap = await getDoc(doc(db, 'userSync', uid));
+    if (!snap.exists()) return { data: null };
+    return { data: snap.data() as UserCrossDeviceSyncPayload };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error || '');
+    const permissionPending =
+      msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED');
+    return { data: null, permissionPending };
+  }
+}
+
+export async function saveUserCrossDeviceSync(
+  uid: string,
+  data: Omit<UserCrossDeviceSyncPayload, 'uid'>
+): Promise<{ ok: boolean; permissionPending?: boolean }> {
+  const payload = {
+    uid,
+    deviceId: String(data.deviceId || 'web').slice(0, 64),
+    updatedAtMs: clampInt(data.updatedAtMs || Date.now(), 0, 4102444800000),
+    uiTheme: data.uiTheme === 'dark' ? 'dark' : 'light',
+    equippedTitle: String(data.equippedTitle || '').slice(0, 40),
+    cosmeticLoadoutJson: String(data.cosmeticLoadoutJson || '{}').slice(0, 500),
+    unlockedCosmeticsJson: String(data.unlockedCosmeticsJson || '{}').slice(0, 2500),
+    gachaStoreJson: String(data.gachaStoreJson || '{}').slice(0, 5000),
+    dailyStoreJson: String(data.dailyStoreJson || '{}').slice(0, 16000),
+    activeSessionJson:
+      data.activeSessionJson && data.activeSessionJson.length <= 48000
+        ? data.activeSessionJson
+        : '',
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'userSync', uid), payload);
+    return { ok: true };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error || '');
+    const permissionPending =
+      msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED');
+    return { ok: false, permissionPending };
+  }
+}
+
+export function subscribeUserCrossDeviceSync(
+  uid: string,
+  onData: (payload: UserCrossDeviceSyncPayload) => void,
+  onPermissionPending?: () => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'userSync', uid),
+    (snap) => {
+      if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+      onData(snap.data() as UserCrossDeviceSyncPayload);
+    },
+    (error) => {
+      const msg = error instanceof Error ? error.message : String(error || '');
+      if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+        onPermissionPending?.();
+      }
+    }
+  );
 }
 
 // --- Custom Player Avatars (Compact, LRU-Bounded, Reactive) ---

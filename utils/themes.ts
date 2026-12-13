@@ -174,12 +174,12 @@ export const BASIC_THEMES: StyleThemeConfig[] = [
     isDark: true,
     name: { en: 'Cosmic Nebula V2', zh: '極境星雲深空 V2' },
     subtitle: {
-      en: 'Planets, Stars, Crescent Moons & Comets',
-      zh: '璀璨星河背景 × 星球・星辰・彎月・彗星方塊',
+      en: 'Unified Star Gems · Sun/Moon Light-Dark Easter Egg',
+      zh: '統一星辰方塊 × 亮色太陽／暗色月亮彩蛋',
     },
     description: {
-      en: 'Deep nocturnal cosmos with drifting starlight behind beveled obsidian glass and glowing die-cut Planet, Star, Moon & Comet tiles.',
-      zh: '深邃宇宙搭配動態星塵流光，黑曜槽面鑲嵌立體光暈土星、金星、紫晶彎月與流星彗星方塊，夜玩護眼又耀眼。',
+      en: 'Unified glowing faceted star blocks across cosmic hues—plus a secret celestial Easter egg: Sun in Light UI, Crescent Moon in Dark UI!',
+      zh: '深邃星海統一採用立體光輝星辰方塊，更藏有日夜彩蛋：切換「亮色介面」展現璀璨太陽、切換「暗色介面」展現銀月星河！',
     },
     previewColors: ['#38BDF8', '#A855F7', '#F43F5E', '#34D399'],
     artBg: '/themes/nebula-bg.webp',
@@ -605,9 +605,81 @@ export interface ThemeClassRecipe {
   displayFont: string;
 }
 
-export function getThemeClasses(styleTheme: StyleThemeId): ThemeClassRecipe {
+export function getThemeClasses(
+  styleTheme: StyleThemeId,
+  uiMode?: 'light' | 'dark'
+): ThemeClassRecipe {
   const id = normalizeStyleTheme(styleTheme);
 
+  // Cosmic Nebula Light-Mode Solar Observatory Easter Egg (亮色介面展現璀璨金陽!)
+  if (id === 'nebula' && uiMode === 'light') {
+    return {
+      isDark: false,
+      accentColor: '#F59E0B',
+      card: 'bg-amber-50/92 border border-amber-300/65 shadow-[0_12px_32px_rgba(217,119,6,0.14)] text-slate-900',
+      cardHover:
+        'hover:border-amber-400 hover:shadow-[0_16px_36px_rgba(245,158,11,0.22)] active:scale-[0.99]',
+      modal:
+        'bg-[#FFFDF5]/95 border-2 border-amber-300/75 shadow-[0_24px_64px_rgba(180,83,9,0.22)] text-slate-900',
+      subSurface: 'bg-amber-100/75 border border-amber-300/55 text-amber-950',
+      iconBtn:
+        'bg-white/95 border border-amber-300/65 text-amber-950 hover:bg-amber-50 shadow-sm active:scale-95',
+      primaryBtn:
+        'bg-gradient-to-r from-amber-400 via-orange-500 to-sky-500 text-white border-b-4 border-amber-800 shadow-[0_6px_18px_rgba(245,158,11,0.32)] active:border-b-0 active:translate-y-[2px]',
+      boardFrame:
+        'bg-gradient-to-br from-sky-100/95 via-amber-50/95 to-indigo-100/92 border-[4px] border-amber-400/75 shadow-[0_20px_46px_rgba(217,119,6,0.20),0_0_24px_rgba(251,191,36,0.22),0_6px_0_#D97706] ring-2 ring-white/90 rounded-[24px]',
+      emptyCell: 'bg-white/80 border border-amber-200/80 shadow-inner',
+      cellRadius: 'rounded-[6px]',
+      traySlot:
+        'bg-white/92 border border-amber-300/60 shadow-sm rounded-[22px]',
+      traySlotSelected:
+        'bg-amber-50 border-2 border-amber-500 shadow-[0_0_18px_rgba(245,158,11,0.35)] rounded-[22px]',
+      dockBar:
+        'bg-[#FFFDF5]/95 md:backdrop-blur-md border-t border-amber-300/60 shadow-[0_-8px_24px_rgba(217,119,6,0.12)]',
+      adventureCard:
+        'bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-white border border-amber-200/60 border-b-4 border-b-orange-800 shadow-[0_14px_34px_rgba(245,158,11,0.32)]',
+      infiniteCard:
+        'bg-gradient-to-br from-sky-500 via-indigo-500 to-violet-600 text-white border border-sky-200/50 border-b-4 border-b-indigo-800 shadow-[0_14px_34px_rgba(56,189,248,0.28)]',
+      displayFont: 'font-sans tracking-tight',
+    };
+  }
+
+  const base = getBaseThemeClasses(id);
+  if (!uiMode) return base;
+
+  // Seamless polarity adaptation when user explicitly toggles Light/Dark in Settings on any other theme
+  if (uiMode === 'dark' && !base.isDark) {
+    return {
+      ...base,
+      isDark: true,
+      card: 'bg-slate-900/92 border border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.52)] text-slate-100',
+      modal: 'bg-[#0F1526]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.78)] text-slate-100',
+      subSurface: 'bg-slate-800/85 border border-white/12 text-slate-200',
+      iconBtn: 'bg-slate-800/95 border border-white/15 text-slate-100 hover:bg-slate-700 shadow-sm active:scale-95',
+      traySlot: 'bg-slate-900/90 border border-white/15 shadow-sm rounded-[22px]',
+      traySlotSelected: 'bg-slate-800 border-2 border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.32)] rounded-[22px]',
+      dockBar: 'bg-[#0D1322]/95 md:backdrop-blur-md border-t border-white/15 shadow-[0_-8px_24px_rgba(0,0,0,0.5)]',
+    };
+  }
+
+  if (uiMode === 'light' && base.isDark) {
+    return {
+      ...base,
+      isDark: false,
+      card: 'bg-white/94 border border-slate-200/90 shadow-[0_12px_30px_rgba(15,23,42,0.12)] text-slate-900',
+      modal: 'bg-white/96 border border-slate-200 shadow-[0_24px_60px_rgba(15,23,42,0.2)] text-slate-900',
+      subSurface: 'bg-slate-100/92 border border-slate-200 text-slate-800',
+      iconBtn: 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 shadow-sm active:scale-95',
+      traySlot: 'bg-white/94 border border-slate-200 shadow-sm rounded-[22px]',
+      traySlotSelected: 'bg-amber-50 border-2 border-amber-500 shadow-[0_0_18px_rgba(245,158,11,0.28)] rounded-[22px]',
+      dockBar: 'bg-white/95 md:backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
+    };
+  }
+
+  return base;
+}
+
+function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
   switch (id) {
     case 'nordic':
       return {

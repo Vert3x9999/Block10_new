@@ -167,6 +167,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidUserCrossDeviceSync(data) {
+      return data.keys().hasAll([
+          'uid', 'deviceId', 'updatedAtMs', 'uiTheme', 'equippedTitle',
+          'cosmeticLoadoutJson', 'unlockedCosmeticsJson', 'gachaStoreJson',
+          'dailyStoreJson', 'activeSessionJson', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'deviceId', 'updatedAtMs', 'uiTheme', 'equippedTitle',
+          'cosmeticLoadoutJson', 'unlockedCosmeticsJson', 'gachaStoreJson',
+          'dailyStoreJson', 'activeSessionJson', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 64
+        && data.updatedAtMs is int && data.updatedAtMs >= 0 && data.updatedAtMs <= 4102444800000
+        && (data.uiTheme == 'light' || data.uiTheme == 'dark')
+        && data.equippedTitle is string && data.equippedTitle.size() <= 40
+        && data.cosmeticLoadoutJson is string && data.cosmeticLoadoutJson.size() <= 500
+        && data.unlockedCosmeticsJson is string && data.unlockedCosmeticsJson.size() <= 2500
+        && data.gachaStoreJson is string && data.gachaStoreJson.size() <= 5000
+        && data.dailyStoreJson is string && data.dailyStoreJson.size() <= 16000
+        && data.activeSessionJson is string && data.activeSessionJson.size() <= 48000
+        && data.updatedAt is timestamp;
+    }
+
     function friendshipDocId(a, b) {
       return a < b ? a + '_' + b : b + '_' + a;
     }
@@ -388,6 +413,25 @@ service cloud.firestore {
           'unlockedSouvenirs', 'claimedLevelRewards', 'checkInHistory',
           'lastCheckIn', 'updatedAt'
         ]);
+
+      allow delete: if false;
+    }
+
+    // Private owner-only cross-device sync (cosmetics, title, gacha, daily challenge & active match)
+    match /userSync/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserCrossDeviceSync(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && isValidId(uid)
+        && isValidUserCrossDeviceSync(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
 
       allow delete: if false;
     }

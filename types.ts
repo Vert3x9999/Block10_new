@@ -26,13 +26,14 @@ export type LegacyStyleThemeId =
   | 'cyber'
   | 'pixel';
 
-export type CosmeticSlot = 'background' | 'board' | 'blocks' | 'pet';
+export type CosmeticSlot = 'background' | 'board' | 'blocks' | 'pet' | 'title';
 
 export interface CosmeticLoadout {
   background: StyleThemeId;
   board: StyleThemeId;
   blocks: StyleThemeId;
   pet: SanrioCharacterId | null;
+  title?: string | null;
 }
 
 export interface UnlockedCosmetics {
@@ -298,6 +299,19 @@ export interface CloudSavePayload {
   claimedLevelRewards: string[];
   checkInHistory: string[];
   lastCheckIn: string;
+}
+
+export interface UserCrossDeviceSyncPayload {
+  uid: string;
+  deviceId: string;
+  updatedAtMs: number;
+  uiTheme: 'light' | 'dark';
+  equippedTitle: string;
+  cosmeticLoadoutJson: string;
+  unlockedCosmeticsJson: string;
+  gachaStoreJson: string;
+  dailyStoreJson: string;
+  activeSessionJson: string;
 }
 
 export type MagneticSnapLevel = 'off' | 'normal' | 'strong';

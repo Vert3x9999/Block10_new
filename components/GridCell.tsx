@@ -24,6 +24,7 @@ interface GridCellProps {
   is25D?: boolean;
   styleTheme?: StyleThemeId;
   boardTheme?: StyleThemeId;
+  uiMode?: 'light' | 'dark';
   onCellClick?: (r: number, c: number) => void;
   onCellMouseEnter?: (r: number, c: number) => void;
   onClick?: () => void;
@@ -52,13 +53,15 @@ const getBlockMaterial = (
   is25D = false,
   isHappyHead = false,
   blinkDelaySec = 0,
-  lookDelaySec = 0
+  lookDelaySec = 0,
+  uiMode: 'light' | 'dark' = 'dark'
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
   const isSanrioHead = isSanrioThemeId(norm) && isSanrioHeadVariant(rawHex);
   const delayBucket = isSanrioHead && !isHappyHead ? blinkDelaySec : 0;
   const lookBucket = isSanrioHead && !isHappyHead ? lookDelaySec : 0;
-  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}|${isHappyHead ? 1 : 0}|${delayBucket}|${lookBucket}`;
+  const modeBucket = norm === 'nebula' ? uiMode : '';
+  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}|${isHappyHead ? 1 : 0}|${delayBucket}|${lookBucket}|${modeBucket}`;
   const cached = blockMaterialCache.get(key);
   if (cached) return cached;
 
@@ -101,8 +104,8 @@ const getBlockMaterial = (
       });
     }
   } else if (norm === 'nebula') {
-    // Deep Space Cosmic Celestial Die-Cut Tiles (Saturn Planet / Golden Star / Crescent Moon / Shooting Comet)
-    const tileUrl = getNebulaTileImageUrl(rawHex);
+    // Unified Cosmic Faceted Stars + Light-Mode Sun / Dark-Mode Moon Easter Egg!
+    const tileUrl = getNebulaTileImageUrl(rawHex, uiMode);
     style = Object.freeze({
       backgroundColor: 'transparent',
       backgroundImage: `url("${tileUrl}")`,
@@ -146,17 +149,18 @@ const getBlockMaterial = (
 const getGhostStyle = (
   styleTheme: StyleThemeId,
   baseHex: string,
-  rawHex: string
+  rawHex: string,
+  uiMode: 'light' | 'dark' = 'dark'
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
-  const key = `${norm}|${baseHex}|${rawHex}`;
+  const key = `${norm}|${baseHex}|${rawHex}|${norm === 'nebula' ? uiMode : ''}`;
   const cached = ghostStyleCache.get(key);
   if (cached) return cached;
 
   const dieCutUrl = isSanrioThemeId(norm)
     ? getSanrioTileImageUrl(norm, rawHex)
     : norm === 'nebula'
-    ? getNebulaTileImageUrl(rawHex)
+    ? getNebulaTileImageUrl(rawHex, uiMode)
     : null;
 
   const style = dieCutUrl
@@ -180,17 +184,18 @@ const getGhostStyle = (
 const getHintStyle = (
   styleTheme: StyleThemeId,
   baseHex: string,
-  rawHex: string
+  rawHex: string,
+  uiMode: 'light' | 'dark' = 'dark'
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
-  const key = `${norm}|${baseHex}|${rawHex}`;
+  const key = `${norm}|${baseHex}|${rawHex}|${norm === 'nebula' ? uiMode : ''}`;
   const cached = hintStyleCache.get(key);
   if (cached) return cached;
 
   const dieCutUrl = isSanrioThemeId(norm)
     ? getSanrioTileImageUrl(norm, rawHex)
     : norm === 'nebula'
-    ? getNebulaTileImageUrl(rawHex)
+    ? getNebulaTileImageUrl(rawHex, uiMode)
     : null;
 
   const style = dieCutUrl
@@ -259,6 +264,7 @@ const GridCell: React.FC<GridCellProps> = ({
   is25D = false,
   styleTheme = 'toybox',
   boardTheme,
+  uiMode,
   onCellClick,
   onCellMouseEnter,
   onClick,
@@ -266,8 +272,9 @@ const GridCell: React.FC<GridCellProps> = ({
 }) => {
   const activeBlockTheme = normalizeStyleTheme(styleTheme);
   const activeBoardTheme = normalizeStyleTheme(boardTheme ?? styleTheme);
-  const blockThemeCls = getThemeClasses(activeBlockTheme);
-  const boardThemeCls = getThemeClasses(activeBoardTheme);
+  const blockThemeCls = getThemeClasses(activeBlockTheme, uiMode);
+  const boardThemeCls = getThemeClasses(activeBoardTheme, uiMode);
+  const effectiveUiMode: 'light' | 'dark' = uiMode ?? (boardThemeCls.isDark ? 'dark' : 'light');
   const mappedColor = mapThemeBlockColor(color, activeBlockTheme);
   const rawColor = color || mappedColor || '#3b82f6';
   const isSanrioBlock = isSanrioThemeId(activeBlockTheme);
@@ -312,7 +319,7 @@ const GridCell: React.FC<GridCellProps> = ({
 
   if (isGhost) {
     if (isValid && mappedColor) {
-      cellStyle = getGhostStyle(activeBlockTheme, mappedColor, rawColor);
+      cellStyle = getGhostStyle(activeBlockTheme, mappedColor, rawColor, effectiveUiMode);
       opacity = isDieCutIconBlock ? 'opacity-65' : 'opacity-100';
       tailwindBgClass = isDieCutIconBlock ? 'border-2 border-dashed z-10' : 'border z-10';
     } else {
@@ -320,7 +327,7 @@ const GridCell: React.FC<GridCellProps> = ({
       opacity = 'opacity-100';
     }
   } else if (isHint && mappedColor) {
-    cellStyle = getHintStyle(activeBlockTheme, mappedColor, rawColor);
+    cellStyle = getHintStyle(activeBlockTheme, mappedColor, rawColor, effectiveUiMode);
     if (!isClearing) animation = 'animate-pulse';
     opacity = 'opacity-90';
     tailwindBgClass = isDieCutIconBlock
@@ -343,7 +350,8 @@ const GridCell: React.FC<GridCellProps> = ({
       is25D,
       isHappyHead,
       blinkDelaySec,
-      lookDelaySec
+      lookDelaySec,
+      effectiveUiMode
     );
     tailwindBgClass = isDieCutIconBlock
       ? 'border-transparent'

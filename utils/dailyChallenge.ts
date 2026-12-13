@@ -300,3 +300,43 @@ export function recordDailyChallengeResult(
   saveDailyChallengeStore(nextStore);
   return { store: nextStore, newlyEarnedCoins, medal, isNewBest };
 }
+
+export function mergeDailyChallengeStores(
+  local: DailyChallengeStore,
+  remote: DailyChallengeStore
+): DailyChallengeStore {
+  const keys = Array.from(
+    new Set([...Object.keys(local.records || {}), ...Object.keys(remote.records || {})])
+  )
+    .sort()
+    .slice(-30);
+  const records: Record<string, DailyChallengeRecord> = {};
+  for (const k of keys) {
+    const lr = local.records?.[k];
+    const rr = remote.records?.[k];
+    if (lr && rr) {
+      records[k] = {
+        dateKey: k,
+        bestScore: Math.max(lr.bestScore || 0, rr.bestScore || 0),
+        medal: Math.max(lr.medal || 0, rr.medal || 0) as 0 | 1 | 2 | 3,
+        claimedMedals: Array.from(
+          new Set([...(lr.claimedMedals || []), ...(rr.claimedMedals || [])])
+        ).sort((a, b) => a - b),
+        completed: Boolean(lr.completed || rr.completed),
+      };
+    } else if (rr) {
+      records[k] = rr;
+    } else if (lr) {
+      records[k] = lr;
+    }
+  }
+  const lastDates = [local.lastCompletedDate, remote.lastCompletedDate].filter(
+    (d): d is string => Boolean(d)
+  );
+  const lastCompletedDate = lastDates.length > 0 ? lastDates.sort().slice(-1)[0] : null;
+  return {
+    streak: Math.max(local.streak || 0, remote.streak || 0),
+    lastCompletedDate,
+    records,
+  };
+}

@@ -15,6 +15,7 @@ interface ShapeRendererProps {
   cellSize?: number;
   className?: string;
   styleTheme?: StyleThemeId;
+  uiMode?: 'light' | 'dark';
 }
 
 /**
@@ -30,6 +31,7 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   cellSize = 20,
   className = '',
   styleTheme = 'toybox',
+  uiMode = 'dark',
 }) => {
   const uid = useId().replace(/:/g, '');
   const id = normalizeStyleTheme(styleTheme);
@@ -102,7 +104,7 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   }
 
   if (id === 'nebula') {
-    const cosmicUrl = getNebulaTileImageUrl(color);
+    const cosmicUrl = getNebulaTileImageUrl(color, uiMode);
     return (
       <div
         className={`grid select-none ${className}`}

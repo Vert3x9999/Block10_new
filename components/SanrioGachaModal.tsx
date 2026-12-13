@@ -561,14 +561,26 @@ const SanrioGachaModal: React.FC<SanrioGachaModalProps> = ({
                           ? `剩餘 ${SLICE_COUNT - poolProgress.claimedSlices.length} 格未抽 · 本格不重複抽完即送！`
                           : `${SLICE_COUNT - poolProgress.claimedSlices.length} draws remaining · zero duplicates!`}
                       </p>
-                      {poolProgress.finalPetClaimed && (
+                      {(isDeveloper ||
+                        poolProgress.finalPetClaimed ||
+                        poolProgress.claimedSlices.some(
+                          (s) => s === 'background' || s === 'board' || s === 'blocks' || s === 'title'
+                        )) && (
                         <button
                           type="button"
                           onClick={() => onEquipCharacterSet(selectedPool)}
                           className={`mt-2 px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 ${themeCls.primaryBtn}`}
                         >
                           <Sparkles size={13} />
-                          <span>{lang === 'zh' ? `一鍵裝備「${charMeta.nameZh}」整套` : 'Equip Full Set'}</span>
+                          <span>
+                            {isDeveloper || poolProgress.finalPetClaimed
+                              ? lang === 'zh'
+                                ? `一鍵裝備「${charMeta.nameZh}」整套`
+                                : 'Equip Full Set'
+                              : lang === 'zh'
+                              ? `一鍵套用「${charMeta.nameZh}」已擁有部件`
+                              : 'Equip Owned Parts'}
+                          </span>
                         </button>
                       )}
                     </div>

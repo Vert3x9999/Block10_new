@@ -84,36 +84,56 @@ export function getSanrioAllTileUrls(
   ];
 }
 
-// --- Nebula Cosmic Celestial Tile Mapper (Saturn Planet / Golden Star / Crescent Moon / Shooting Comet) ---
-export type NebulaTileVariant = 'planet' | 'star' | 'moon' | 'comet';
+// --- Nebula Unified Cosmic Star Tiles + Light-Mode Sun / Dark-Mode Moon Easter Egg ---
+export type NebulaStarVariant = 'star_gold' | 'star_cyan' | 'star_violet' | 'star_rose' | 'celestial';
 
-const NEBULA_COLOR_VARIANT_MAP: Record<string, NebulaTileVariant> = {
-  '#ef4444': 'comet',
-  '#ec4899': 'comet',
-  '#3b82f6': 'planet',
-  '#06b6d4': 'planet',
-  '#eab308': 'star',
-  '#f97316': 'star',
-  '#8b5cf6': 'moon',
-  '#22c55e': 'moon',
+const NEBULA_COLOR_VARIANT_MAP: Record<string, NebulaStarVariant> = {
+  '#eab308': 'celestial', // Light UI Easter Egg -> Radiant Sun (太陽) · Dark UI -> Crescent Moon (月亮)
+  '#f97316': 'star_gold',
+  '#3b82f6': 'star_cyan',
+  '#06b6d4': 'star_cyan',
+  '#8b5cf6': 'star_violet',
+  '#22c55e': 'star_violet',
+  '#ef4444': 'star_rose',
+  '#ec4899': 'star_rose',
 };
 
-const NEBULA_CYCLE: readonly NebulaTileVariant[] = ['planet', 'star', 'moon', 'comet'];
+const NEBULA_STAR_CYCLE: readonly Exclude<NebulaStarVariant, 'celestial'>[] = [
+  'star_gold',
+  'star_cyan',
+  'star_violet',
+  'star_rose',
+];
+
+export function getNebulaPreviewTileUrls(uiMode: 'light' | 'dark' = 'dark'): [string, string, string, string] {
+  return [
+    uiMode === 'light' ? '/tiles/nebula/sun.webp' : '/tiles/nebula/moon.webp',
+    '/tiles/nebula/star_gold.webp',
+    '/tiles/nebula/star_cyan.webp',
+    '/tiles/nebula/star_violet.webp',
+  ];
+}
 
 export const NEBULA_ALL_TILE_URLS: readonly [string, string, string, string] = [
-  '/tiles/nebula/planet.webp',
-  '/tiles/nebula/star.webp',
-  '/tiles/nebula/moon.webp',
-  '/tiles/nebula/comet.webp',
+  '/tiles/nebula/star_gold.webp',
+  '/tiles/nebula/star_cyan.webp',
+  '/tiles/nebula/star_violet.webp',
+  '/tiles/nebula/star_rose.webp',
 ] as const;
 
-export function getNebulaTileImageUrl(colorHex: string): string {
+export function getNebulaTileImageUrl(
+  colorHex: string,
+  uiMode: 'light' | 'dark' = 'dark'
+): string {
   const clean = colorHex.trim().toLowerCase();
   const direct = NEBULA_COLOR_VARIANT_MAP[clean];
+  if (direct === 'celestial') {
+    return uiMode === 'light' ? '/tiles/nebula/sun.webp' : '/tiles/nebula/moon.webp';
+  }
   if (direct) return `/tiles/nebula/${direct}.webp`;
   let hash = 0;
   for (let i = 0; i < clean.length; i += 1) {
     hash = (hash * 31 + clean.charCodeAt(i)) | 0;
   }
-  return `/tiles/nebula/${NEBULA_CYCLE[Math.abs(hash) % NEBULA_CYCLE.length]}.webp`;
+  return `/tiles/nebula/${NEBULA_STAR_CYCLE[Math.abs(hash) % NEBULA_STAR_CYCLE.length]}.webp`;
 }

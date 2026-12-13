@@ -9,6 +9,9 @@ import {
   Camera,
   Trash2,
   Loader2,
+  Award,
+  RefreshCw,
+  Cloud,
 } from 'lucide-react';
 import { PlayerProfile } from '../types';
 import { AVATAR_COLORS } from '../constants';
@@ -16,6 +19,7 @@ import { sanitizeNickname } from '../utils/firebase';
 import { processAvatarUpload } from '../utils/avatarUtils';
 import { t } from '../utils/translations';
 import PlayerAvatar from './PlayerAvatar';
+import PlayerTitleBadge from './PlayerTitleBadge';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -24,10 +28,15 @@ interface AccountModalProps {
   isDeveloper?: boolean;
   profile: PlayerProfile | null;
   currentAvatarUrl: string | null;
+  equippedTitle?: string | null;
+  cloudSyncStatus?: 'idle' | 'syncing' | 'synced' | 'rules-pending';
+  lastSyncedAt?: number | null;
   lang: 'zh' | 'en';
   authBusy: boolean;
   authError: string | null;
   onClose: () => void;
+  onOpenTitleSelector?: () => void;
+  onForceCloudSync?: () => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
   onCreateProfile: (
     nickname: string,
@@ -49,10 +58,15 @@ const AccountModal: React.FC<AccountModalProps> = ({
   isDeveloper = false,
   profile,
   currentAvatarUrl,
+  equippedTitle = null,
+  cloudSyncStatus = 'idle',
+  lastSyncedAt = null,
   lang,
   authBusy,
   authError,
   onClose,
+  onOpenTitleSelector,
+  onForceCloudSync,
   onGoogleSignIn,
   onCreateProfile,
   onUpdateProfile,
@@ -250,8 +264,13 @@ const AccountModal: React.FC<AccountModalProps> = ({
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="text-base font-bold text-slate-900 dark:text-white truncate">
-                  {nickname.trim() || t('nickname', lang)}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="text-base font-bold text-slate-900 dark:text-white truncate">
+                    {nickname.trim() || t('nickname', lang)}
+                  </div>
+                  {equippedTitle && (
+                    <PlayerTitleBadge titleId={equippedTitle} lang={lang} size="xs" />
+                  )}
                 </div>
                 {profile ? (
                   <div className="flex items-center gap-2 mt-0.5">
@@ -287,10 +306,29 @@ const AccountModal: React.FC<AccountModalProps> = ({
                       type="button"
                       onClick={handleRemoveAvatar}
                       disabled={processingAvatar || authBusy}
-                      className="text-[11px] font-semibold px-2 py-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1 transition-colors whitespace-nowrap"
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1 transition-colors whitespace-nowrap"
                     >
                       <Trash2 size={11} />
                       {t('removeAvatar', lang)}
+                    </button>
+                  )}
+                  {onOpenTitleSelector && !isOnboarding && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenTitleSelector();
+                      }}
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 flex items-center gap-1 transition-colors whitespace-nowrap"
+                    >
+                      <Award size={11} />
+                      {equippedTitle
+                        ? lang === 'zh'
+                          ? '更換稱號'
+                          : 'Change Title'
+                        : lang === 'zh'
+                        ? '裝備稱號'
+                        : 'Equip Title'}
                     </button>
                   )}
                 </div>
@@ -339,6 +377,67 @@ const AccountModal: React.FC<AccountModalProps> = ({
                 ))}
               </div>
             </div>
+
+            {profile && !isOnboarding && (
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Cloud
+                      size={15}
+                      className={
+                        cloudSyncStatus === 'rules-pending'
+                          ? 'text-amber-500 shrink-0'
+                          : 'text-emerald-500 shrink-0'
+                      }
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {lang === 'zh' ? '電腦／手機跨裝置雲端同步' : 'PC & Mobile Cloud Sync'}
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                        {cloudSyncStatus === 'syncing'
+                          ? lang === 'zh'
+                            ? '正在同步進度、外觀與進行中對局…'
+                            : 'Syncing progress, cosmetics & match...'
+                          : cloudSyncStatus === 'rules-pending'
+                          ? lang === 'zh'
+                            ? '基本紀錄已同步；跨裝置外觀／對局需發布最新 firestore.rules'
+                            : 'Base save synced; deploy latest firestore.rules for cosmetics/match sync'
+                          : lastSyncedAt
+                          ? lang === 'zh'
+                            ? `已與雲端統一（${new Date(lastSyncedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}）`
+                            : `Synced (${new Date(lastSyncedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })})`
+                          : lang === 'zh'
+                          ? '自動即時同步關卡、外觀、稱號、抽獎與對局'
+                          : 'Auto-syncs stages, themes, titles, gacha & active match'}
+                      </div>
+                    </div>
+                  </div>
+                  {onForceCloudSync && (
+                    <button
+                      type="button"
+                      disabled={cloudSyncStatus === 'syncing'}
+                      onClick={() => {
+                        onForceCloudSync().catch(() => {});
+                      }}
+                      className="shrink-0 px-2.5 py-1.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-extrabold inline-flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        size={12}
+                        className={cloudSyncStatus === 'syncing' ? 'animate-spin' : ''}
+                      />
+                      <span>{lang === 'zh' ? '立即同步' : 'Sync Now'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {profile && (
               <div className="grid grid-cols-3 gap-2 text-center py-2 border-y border-slate-200 dark:border-white/10">

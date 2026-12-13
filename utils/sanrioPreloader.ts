@@ -47,10 +47,12 @@ export function preloadAllSanrioAssets(): void {
     warmUrl(`/tiles/${cid}/item1.webp`);
     warmUrl(`/tiles/${cid}/item2.webp`);
   }
-  warmUrl('/tiles/nebula/planet.webp');
-  warmUrl('/tiles/nebula/star.webp');
+  warmUrl('/tiles/nebula/star_gold.webp');
+  warmUrl('/tiles/nebula/star_cyan.webp');
+  warmUrl('/tiles/nebula/star_violet.webp');
+  warmUrl('/tiles/nebula/star_rose.webp');
+  warmUrl('/tiles/nebula/sun.webp');
   warmUrl('/tiles/nebula/moon.webp');
-  warmUrl('/tiles/nebula/comet.webp');
 
   // Priority 2: Warm animated eye/blink/happy layers & official Sanrio backdrops cleanly right after first paint
   const warmAnimLayers = () => {

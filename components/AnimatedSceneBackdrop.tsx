@@ -4,6 +4,7 @@ import { normalizeStyleTheme } from '../utils/themes';
 
 interface AnimatedSceneBackdropProps {
   bgTheme: StyleThemeId;
+  uiMode?: 'light' | 'dark';
   viewMode?: 'landing' | 'home' | 'game' | 'levels' | 'leaderboard' | 'souvenirs' | 'auth' | 'onboarding';
 }
 
@@ -46,17 +47,26 @@ const PHOTO_BG_MAP: Record<StyleThemeId, string> = {
  *   top mask fade so left/right peripheral props & clouds frame the mobile board cleanly!
  * - Zero raw emoji glyphs, zero heavy blur filters, pauses cleanly on app-paused & reduced-motion.
  */
-const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({ bgTheme, viewMode = 'home' }) => {
+const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
+  bgTheme,
+  uiMode,
+  viewMode = 'home',
+}) => {
   const id = normalizeStyleTheme(bgTheme);
   const photoBg = PHOTO_BG_MAP[id] || '/themes/toybox-bg.webp';
   const isPlaying = viewMode === 'game';
-  const isDark = id === 'nebula' || id === 'kuromi' || id === 'badtzmaru';
+  const nativeDark = id === 'nebula' || id === 'kuromi' || id === 'badtzmaru';
+  const isDark = uiMode ? uiMode === 'dark' : nativeDark;
+  const isNebulaSunEasterEgg = id === 'nebula' && !isDark;
+  const isNebulaMoonEasterEgg = id === 'nebula' && isDark;
 
   const sparkleColor =
     id === 'kuromi'
       ? '#F472B6'
       : id === 'badtzmaru'
       ? '#FACC15'
+      : isNebulaSunEasterEgg
+      ? '#F59E0B'
       : id === 'nebula'
       ? '#38BDF8'
       : id === 'mymelody' || id === 'hellokitty'
@@ -67,19 +77,23 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({ bgTheme, 
       ? '#2DD4BF'
       : '#38BDF8';
 
+  const bgGradient = isNebulaSunEasterEgg
+    ? 'linear-gradient(165deg, #FEF3C7 0%, #FDE68A 26%, #BAE6FD 65%, #E0E7FF 100%)'
+    : BACKDROP_GRADIENTS[id];
+
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
-      style={{ background: BACKDROP_GRADIENTS[id] }}
+      style={{ background: bgGradient }}
     >
       {/* Desktop Widescreen Full Diorama Stage */}
       <img
         src={photoBg}
         alt=""
         decoding="async"
-        className={`hidden md:block absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500 animate-backdrop-drift-slow ${
-          isDark ? 'opacity-95' : 'opacity-95'
+        className={`hidden md:block absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 animate-backdrop-drift-slow ${
+          isNebulaSunEasterEgg ? 'opacity-28 saturate-150 brightness-125 mix-blend-soft-light' : 'opacity-95'
         } ${isPlaying ? 'scale-[1.03]' : 'scale-100'}`}
       />
 
@@ -89,7 +103,9 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({ bgTheme, 
           src={photoBg}
           alt=""
           decoding="async"
-          className="md:hidden absolute inset-0 w-full h-full object-cover object-center opacity-92"
+          className={`md:hidden absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ${
+            isNebulaSunEasterEgg ? 'opacity-30 saturate-150 brightness-125 mix-blend-soft-light' : 'opacity-92'
+          }`}
         />
       ) : (
         <div
@@ -104,7 +120,7 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({ bgTheme, 
             alt=""
             decoding="async"
             className={`w-[122%] max-w-none h-auto object-contain object-bottom ${
-              isDark ? 'opacity-92' : 'opacity-95'
+              isDark ? 'opacity-82' : 'opacity-95'
             }`}
           />
         </div>
@@ -112,13 +128,51 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({ bgTheme, 
 
       {/* Subtle Readability Contrast Veil */}
       <div
-        className="absolute inset-0"
+        className="absolute inset-0 transition-colors duration-500"
         style={{
-          background: isDark
-            ? 'radial-gradient(circle at 50% 42%, rgba(9,13,30,0.16) 0%, rgba(7,10,22,0.52) 100%)'
+          background: isNebulaSunEasterEgg
+            ? 'radial-gradient(circle at 80% 16%, rgba(254,240,138,0.48) 0%, rgba(255,251,235,0.12) 48%, rgba(224,231,255,0.22) 100%)'
+            : isDark
+            ? 'radial-gradient(circle at 50% 42%, rgba(9,13,30,0.24) 0%, rgba(7,10,22,0.58) 100%)'
             : 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 52%, rgba(255,255,255,0.18) 100%)',
         }}
       />
+
+      {/* Nebula Celestial Light/Dark Easter Egg: Radiant Sun in Light Mode · Glowing Crescent Moon in Dark Mode! */}
+      {isNebulaSunEasterEgg && (
+        <div className="absolute top-[6%] right-[6%] sm:top-[8%] sm:right-[9%] w-24 h-24 sm:w-32 sm:h-32 md:w-40 md:h-40 opacity-95 transition-all duration-700">
+          <div
+            className="absolute -inset-6 rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(253,224,71,0.52) 0%, rgba(251,191,36,0.18) 52%, transparent 74%)',
+            }}
+          />
+          <img
+            src="/tiles/nebula/sun.webp"
+            alt=""
+            className="relative w-full h-full object-contain drop-shadow-[0_0_24px_rgba(245,158,11,0.55)] animate-spin"
+            style={{ animationDuration: '42s' }}
+          />
+        </div>
+      )}
+
+      {isNebulaMoonEasterEgg && (
+        <div className="absolute top-[7%] right-[6%] sm:top-[9%] sm:right-[10%] w-20 h-20 sm:w-28 sm:h-28 md:w-36 md:h-36 opacity-95 transition-all duration-700 animate-backdrop-float-up">
+          <div
+            className="absolute -inset-6 rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(254,240,138,0.28) 0%, rgba(167,139,250,0.16) 52%, transparent 74%)',
+            }}
+          />
+          <img
+            src="/tiles/nebula/moon.webp"
+            alt=""
+            className="relative w-full h-full object-contain drop-shadow-[0_0_22px_rgba(254,240,138,0.45)]"
+          />
+        </div>
+      )}
 
       {/* Lightweight GPU SVG 4-Point Sparkles & Bokeh Bubbles (Zero Unicode Emoji / Zero Blur!) */}
       <svg

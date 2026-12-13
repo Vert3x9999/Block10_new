@@ -11,6 +11,7 @@ interface ShapeTrayProps {
   draggingIndex: number | null;
   isCancelHover?: boolean;
   styleTheme?: StyleThemeId;
+  uiMode?: 'light' | 'dark';
   onSelectShape: (index: number) => void;
   onDragStart: (index: number, e: React.PointerEvent, cellSize: number) => void;
   trayRef?: React.RefObject<HTMLDivElement>;
@@ -27,6 +28,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   draggingIndex,
   isCancelHover,
   styleTheme = 'toybox',
+  uiMode,
   onSelectShape,
   onDragStart,
   trayRef,
@@ -36,7 +38,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   onHoldSwap,
   holdLabel,
 }) => {
-  const themeCls = getThemeClasses(styleTheme);
+  const themeCls = getThemeClasses(styleTheme, uiMode);
 
   const heldMaxDim = heldShape
     ? Math.max(heldShape.matrix.length, heldShape.matrix[0].length)
@@ -93,6 +95,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
                 color={heldShape.color}
                 cellSize={heldCellSize}
                 styleTheme={styleTheme}
+                uiMode={uiMode}
               />
             ) : (
               <ArrowLeftRight size={17} className="text-slate-400 dark:text-slate-500" />
@@ -140,6 +143,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
               color={shape.color}
               cellSize={trayCellSize}
               styleTheme={styleTheme}
+              uiMode={uiMode}
             />
           </div>
         );

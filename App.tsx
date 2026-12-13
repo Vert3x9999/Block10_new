@@ -25,6 +25,8 @@ import {
   SanrioCharacterId,
   SanrioGachaStore,
   UnlockedCosmetics,
+  CloudSavePayload,
+  UserCrossDeviceSyncPayload,
 } from './types';
 import {
   BOARD_SIZE,
@@ -65,6 +67,8 @@ import {
   createDailyGrid,
   generateDailyDeal,
   loadDailyChallengeStore,
+  saveDailyChallengeStore,
+  mergeDailyChallengeStores,
   recordDailyChallengeResult,
   getDailyMedalForScore,
 } from './utils/dailyChallenge';
@@ -103,6 +107,10 @@ import {
   submitGlobalScore,
   loadUserCloudSave,
   saveUserCloudSave,
+  subscribeUserCloudSave,
+  loadUserCrossDeviceSync,
+  saveUserCrossDeviceSync,
+  subscribeUserCrossDeviceSync,
   fetchPlayerAvatar,
   savePlayerAvatar,
   deletePlayerAvatar,
@@ -112,6 +120,8 @@ import {
 } from './utils/firebase';
 import { t } from './utils/translations';
 import {
+  BASIC_THEMES,
+  SANRIO_THEMES,
   getThemeClasses,
   getThemeConfigById,
   normalizeStyleTheme,
@@ -124,11 +134,14 @@ import {
   loadCosmeticLoadout,
   loadSanrioGachaStore,
   loadUnlockedCosmetics,
+  mergeSanrioGachaStores,
+  mergeUnlockedCosmetics,
   rollSanrioWheel,
   saveCosmeticLoadout,
   saveSanrioGachaStore,
   saveUnlockedCosmetics,
 } from './utils/sanrioGacha';
+import { isValidPlayerTitleId } from './utils/titles';
 import {
   loadActiveGameSession,
   saveActiveGameSession,
@@ -142,6 +155,7 @@ import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
 import WoodenFishWidget from './components/WoodenFishWidget';
 import PlayerAvatar from './components/PlayerAvatar';
+import PlayerTitleBadge from './components/PlayerTitleBadge';
 import Block10Logo, { LOGO_PALETTES } from './components/Block10Logo';
 import GoldCoinIcon from './components/GoldCoinIcon';
 import LandingView from './components/LandingView';
@@ -443,6 +457,7 @@ const App: React.FC = () => {
       board: previewLoadout?.board ?? cosmeticLoadout.board,
       blocks: previewLoadout?.blocks ?? cosmeticLoadout.blocks,
       pet: previewLoadout?.pet !== undefined ? previewLoadout.pet : cosmeticLoadout.pet,
+      title: previewLoadout?.title !== undefined ? previewLoadout.title : (cosmeticLoadout.title ?? null),
     }),
     [previewLoadout, cosmeticLoadout]
   );
@@ -451,40 +466,70 @@ const App: React.FC = () => {
   const effectiveStyleTheme: StyleThemeId = effectiveLoadout.board;
   const setStyleTheme = useCallback((nextId: StyleThemeId) => {
     const normalized = normalizeStyleTheme(nextId);
-    setCosmeticLoadout({
+    setCosmeticLoadout((prev) => ({
       background: normalized,
       board: normalized,
       blocks: normalized,
       pet: null,
-    });
+      title: prev.title ?? null,
+    }));
   }, []);
 
   const [logoPaletteIndex, setLogoPaletteIndex] = useState<number>(() =>
     Math.floor(Math.random() * LOGO_PALETTES.length)
   );
   const [shopModalTab, setShopModalTab] = useState<
-    'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items'
+    'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'titles' | 'items'
   >('themes');
   const [lang, setLang] = useState<'zh' | 'en'>(() => {
     return (localStorage.getItem('blockfit-lang') as 'zh' | 'en') || 'zh';
   });
 
-  const themeCls = useMemo(() => getThemeClasses(effectiveLoadout.board), [effectiveLoadout.board]);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const saved = localStorage.getItem('blockfit-theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    return getThemeConfigById(cosmeticLoadout.board).isDark ? 'dark' : 'light';
+  });
+
+  const themeCls = useMemo(
+    () => getThemeClasses(effectiveLoadout.board, theme),
+    [effectiveLoadout.board, theme]
+  );
   const activeStyleThemeConfig = useMemo(
     () => getThemeConfigById(effectiveLoadout.board),
     [effectiveLoadout.board]
   );
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => (themeCls.isDark ? 'dark' : 'light'));
 
-  // Keep Tailwind dark class synchronized directly with active board theme polarity (prevents light-on-light text!)
+  // Sync Tailwind dark class & active theme attribute with user's Light/Dark UI preference (enables Nebula Sun/Moon Easter Egg!)
   useEffect(() => {
-    const desired: 'dark' | 'light' = themeCls.isDark ? 'dark' : 'light';
-    setTheme(desired);
     const root = document.documentElement;
-    root.classList.toggle('dark', themeCls.isDark);
+    root.classList.toggle('dark', theme === 'dark');
     root.setAttribute('data-style-theme', effectiveLoadout.board);
-    localStorage.setItem('blockfit-theme', desired);
-  }, [themeCls.isDark, effectiveLoadout.board]);
+    localStorage.setItem('blockfit-theme', theme);
+  }, [theme, effectiveLoadout.board]);
+
+  const deviceIdRef = useRef<string>('');
+  if (!deviceIdRef.current) {
+    try {
+      const existing = sessionStorage.getItem('blockfit-device-id');
+      if (existing) {
+        deviceIdRef.current = existing;
+      } else {
+        const fresh = `dev-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
+        sessionStorage.setItem('blockfit-device-id', fresh);
+        deviceIdRef.current = fresh;
+      }
+    } catch {
+      deviceIdRef.current = `dev-${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<
+    'idle' | 'syncing' | 'synced' | 'rules-pending'
+  >('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const lastAppliedSyncMsRef = useRef<number>(0);
+  const suppressCloudPushUntilRef = useRef<number>(0);
+  const crossSyncLoadedRef = useRef<boolean>(false);
 
   useEffect(() => {
     saveSanrioGachaStore(gachaStore);
@@ -514,7 +559,16 @@ const App: React.FC = () => {
   // Pointer-following eye gaze removed per user preference (calm natural blinking + happy reactions only!)
 
   const openShopOrWardrobe = useCallback(
-    (initialTab: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items' = 'themes') => {
+    (
+      initialTab:
+        | 'themes'
+        | 'backgrounds'
+        | 'boards'
+        | 'blocks'
+        | 'pets'
+        | 'titles'
+        | 'items' = 'themes'
+    ) => {
       setShopModalTab(initialTab);
       setShowShop(true);
     },
@@ -1305,12 +1359,317 @@ const App: React.FC = () => {
           localStorage.setItem('blockfit-claimed-rewards', '[]');
         }
         cloudLoadedRef.current = true;
+
+        // Also pull cross-device extended sync (cosmetics, equipped title, gacha, daily challenge & active match)
+        const crossRes = await loadUserCrossDeviceSync(user.uid);
+        if (crossRes.permissionPending) {
+          setCloudSyncStatus('rules-pending');
+        } else {
+          if (crossRes.data) {
+            applyRemoteCrossDeviceSyncRef.current(crossRes.data);
+          }
+          setCloudSyncStatus('synced');
+          setLastSyncedAt(Date.now());
+        }
+        crossSyncLoadedRef.current = true;
       } catch (err) {
         console.error('Auth/profile load error:', err);
       }
     });
     return () => unsubscribe();
   }, []);
+
+  // --- Real-Time PC <-> Mobile Unified Cross-Device Cloud Sync Helpers ---
+  const applyRemoteCloudSave = useCallback((cloudSave: CloudSavePayload) => {
+    suppressCloudPushUntilRef.current = Date.now() + 2600;
+    setInventory((prev) => {
+      const next: Inventory = {
+        coins: cloudSave.coins ?? prev.coins,
+        hints: cloudSave.hints ?? prev.hints,
+        undos: cloudSave.undos ?? prev.undos,
+        refreshes: cloudSave.refreshes ?? prev.refreshes,
+        rotators: cloudSave.rotators ?? prev.rotators,
+        revives: cloudSave.revives ?? prev.revives,
+      };
+      localStorage.setItem('blockfit-inventory', JSON.stringify(next));
+      return next;
+    });
+    setLevelProgress((prev) => {
+      const merged: LevelProgress = { ...prev };
+      for (const [k, v] of Object.entries(cloudSave.levelProgress || {})) {
+        merged[k] = Math.max(merged[k] || 0, v || 0);
+      }
+      localStorage.setItem('blockfit-level-progress', JSON.stringify(merged));
+      return merged;
+    });
+    setUnlockedSouvenirs((prev) => {
+      const merged = Array.from(new Set([...prev, ...(cloudSave.unlockedSouvenirs || [])]));
+      localStorage.setItem('blockfit-souvenirs', JSON.stringify(merged));
+      return merged;
+    });
+    setClaimedLevelRewards((prev) => {
+      const merged = Array.from(new Set([...prev, ...(cloudSave.claimedLevelRewards || [])]));
+      localStorage.setItem('blockfit-claimed-rewards', JSON.stringify(merged));
+      return merged;
+    });
+    setCheckInHistory((prev) => {
+      const merged = Array.from(new Set([...prev, ...(cloudSave.checkInHistory || [])])).slice(-60);
+      localStorage.setItem('blockfit-checkin-history', JSON.stringify(merged));
+      return merged;
+    });
+    if (cloudSave.lastCheckIn) {
+      setLastCheckIn(cloudSave.lastCheckIn);
+      localStorage.setItem('blockfit-last-checkin', cloudSave.lastCheckIn);
+    }
+    setMerit((prev) => {
+      const next = Math.max(prev, cloudSave.totalMerit || 0);
+      latestMeritRef.current = next;
+      localStorage.setItem('blockfit-merit', String(next));
+      return next;
+    });
+    setLastSyncedAt(Date.now());
+  }, []);
+
+  const applyRemoteCrossDeviceSync = useCallback((remote: UserCrossDeviceSyncPayload) => {
+    if (!remote) return;
+    if (remote.deviceId === deviceIdRef.current) return;
+    if (remote.updatedAtMs && remote.updatedAtMs <= lastAppliedSyncMsRef.current) return;
+
+    lastAppliedSyncMsRef.current = remote.updatedAtMs || Date.now();
+    suppressCloudPushUntilRef.current = Date.now() + 2800;
+
+    try {
+      const parsedUnlocked = JSON.parse(remote.unlockedCosmeticsJson || '{}') as Partial<UnlockedCosmetics>;
+      if (parsedUnlocked && typeof parsedUnlocked === 'object') {
+        const cleanRemoteUnlocked: UnlockedCosmetics = {
+          backgrounds: Array.isArray(parsedUnlocked.backgrounds) ? parsedUnlocked.backgrounds : [],
+          boards: Array.isArray(parsedUnlocked.boards) ? parsedUnlocked.boards : [],
+          blocks: Array.isArray(parsedUnlocked.blocks) ? parsedUnlocked.blocks : [],
+          pets: Array.isArray(parsedUnlocked.pets) ? parsedUnlocked.pets : [],
+          titles: Array.isArray(parsedUnlocked.titles) ? parsedUnlocked.titles : [],
+        };
+        setUnlockedCosmetics((prev) => mergeUnlockedCosmetics(prev, cleanRemoteUnlocked));
+      }
+    } catch {
+      // Ignore malformed remote JSON
+    }
+
+    try {
+      const parsedGacha = JSON.parse(remote.gachaStoreJson || '{}') as SanrioGachaStore;
+      if (parsedGacha && parsedGacha.pools) {
+        setGachaStore((prev) => mergeSanrioGachaStores(prev, parsedGacha, true));
+      }
+    } catch {
+      // Ignore malformed remote JSON
+    }
+
+    try {
+      const parsedDaily = JSON.parse(remote.dailyStoreJson || '{}') as DailyChallengeStore;
+      if (parsedDaily && parsedDaily.records) {
+        setDailyStore((prev) => {
+          const merged = mergeDailyChallengeStores(prev, parsedDaily);
+          saveDailyChallengeStore(merged);
+          return merged;
+        });
+      }
+    } catch {
+      // Ignore malformed remote JSON
+    }
+
+    try {
+      const parsedLoadout = JSON.parse(remote.cosmeticLoadoutJson || '{}') as Partial<CosmeticLoadout>;
+      if (parsedLoadout && typeof parsedLoadout === 'object') {
+        const remoteTitle = isValidPlayerTitleId(remote.equippedTitle)
+          ? remote.equippedTitle
+          : isValidPlayerTitleId(parsedLoadout.title)
+          ? parsedLoadout.title
+          : null;
+        setCosmeticLoadout((prev) => ({
+          background: parsedLoadout.background ? normalizeStyleTheme(parsedLoadout.background) : prev.background,
+          board: parsedLoadout.board ? normalizeStyleTheme(parsedLoadout.board) : prev.board,
+          blocks: parsedLoadout.blocks ? normalizeStyleTheme(parsedLoadout.blocks) : prev.blocks,
+          pet: parsedLoadout.pet !== undefined ? parsedLoadout.pet : prev.pet,
+          title: remoteTitle,
+        }));
+      }
+    } catch {
+      // Ignore malformed remote JSON
+    }
+
+    if (remote.uiTheme === 'dark' || remote.uiTheme === 'light') {
+      setTheme(remote.uiTheme);
+    }
+
+    // Sync active in-progress match across PC <-> Mobile (never interrupt an active pointer drag!)
+    if (remote.activeSessionJson && !dragInfoRef.current) {
+      try {
+        const parsedSession = JSON.parse(remote.activeSessionJson) as SavedActiveSession;
+        const localSavedAt = activeSessionRef.current?.savedAt || 0;
+        if (parsedSession && parsedSession.version === 1 && parsedSession.savedAt > localSavedAt) {
+          saveActiveGameSession(parsedSession);
+          const restored = loadActiveGameSession();
+          if (restored) {
+            activeSessionRef.current = restored;
+            setGameMode(restored.gameMode);
+            if (restored.dailyDateKey) setDailyDateKey(restored.dailyDateKey);
+            if (typeof restored.dailyDealIndex === 'number') {
+              dailyDealIndexRef.current = restored.dailyDealIndex;
+            }
+            if (restored.levelConfig) {
+              setCurrentLevel(restored.levelConfig);
+              if (restored.chapterId) setCurrentChapterId(restored.chapterId);
+              if (restored.worldId) setCurrentWorldId(restored.worldId);
+            }
+            setGrid(restored.grid);
+            setScore(restored.score);
+            setAvailableShapes(restored.availableShapes);
+            setHeldShape(restored.heldShape ?? null);
+            setHoldUsedThisTurn(Boolean(restored.holdUsedThisTurn));
+            setFeverCharge(restored.feverCharge ?? 0);
+            setFeverTurnsLeft(restored.feverTurnsLeft ?? 0);
+            setComboCount(restored.comboCount);
+            setComboGrace(restored.comboGrace);
+            setStreak(restored.streak);
+            setMaxCombo(restored.maxCombo);
+            setMaxSingleClear(restored.maxSingleClear);
+            setMovesPlayed(restored.movesPlayed);
+            setBlocksPlaced(restored.blocksPlaced);
+            runElapsedSecondsRef.current = restored.elapsedSeconds;
+            setMovesLeft(restored.movesLeft);
+            setLinesClearedTotal(restored.linesClearedTotal);
+            setInfiniteInventory(restored.infiniteInventory);
+            setHistory(restored.history);
+          }
+        }
+      } catch {
+        // Ignore malformed active session
+      }
+    }
+
+    setCloudSyncStatus('synced');
+    setLastSyncedAt(Date.now());
+  }, []);
+
+  const applyRemoteCrossDeviceSyncRef = useRef(applyRemoteCrossDeviceSync);
+  applyRemoteCrossDeviceSyncRef.current = applyRemoteCrossDeviceSync;
+
+  const pushCrossDeviceSync = useCallback(
+    async (uid: string) => {
+      const latestSession = activeSessionRef.current || loadActiveGameSession();
+      let activeSessionJson = '';
+      if (latestSession) {
+        try {
+          const compactSession: SavedActiveSession = {
+            version: 1,
+            savedAt: latestSession.savedAt || Date.now(),
+            gameMode: latestSession.gameMode,
+            dailyDateKey: latestSession.dailyDateKey ?? null,
+            dailyDealIndex: latestSession.dailyDealIndex ?? 0,
+            levelId: latestSession.levelId ?? null,
+            grid: latestSession.grid,
+            score: latestSession.score,
+            availableShapes: latestSession.availableShapes,
+            heldShape: latestSession.heldShape ?? null,
+            holdUsedThisTurn: Boolean(latestSession.holdUsedThisTurn),
+            feverCharge: latestSession.feverCharge ?? 0,
+            feverTurnsLeft: latestSession.feverTurnsLeft ?? 0,
+            comboCount: latestSession.comboCount,
+            comboGrace: latestSession.comboGrace,
+            streak: latestSession.streak,
+            maxCombo: latestSession.maxCombo,
+            maxSingleClear: latestSession.maxSingleClear,
+            movesPlayed: latestSession.movesPlayed,
+            blocksPlaced: latestSession.blocksPlaced,
+            elapsedSeconds: latestSession.elapsedSeconds,
+            movesLeft: latestSession.movesLeft,
+            linesClearedTotal: latestSession.linesClearedTotal,
+            infiniteInventory: latestSession.infiniteInventory,
+            history: (latestSession.history || []).slice(-1),
+          };
+          const serialized = JSON.stringify(compactSession);
+          if (serialized.length <= 48000) {
+            activeSessionJson = serialized;
+          }
+        } catch {
+          activeSessionJson = '';
+        }
+      }
+
+      setCloudSyncStatus('syncing');
+      const nowMs = Date.now();
+      lastAppliedSyncMsRef.current = nowMs;
+      const res = await saveUserCrossDeviceSync(uid, {
+        deviceId: deviceIdRef.current,
+        updatedAtMs: nowMs,
+        uiTheme: theme,
+        equippedTitle: cosmeticLoadout.title || '',
+        cosmeticLoadoutJson: JSON.stringify(cosmeticLoadout),
+        unlockedCosmeticsJson: JSON.stringify(unlockedCosmetics),
+        gachaStoreJson: JSON.stringify(gachaStore),
+        dailyStoreJson: JSON.stringify(dailyStore),
+        activeSessionJson,
+      });
+      if (res.permissionPending) {
+        setCloudSyncStatus('rules-pending');
+      } else if (res.ok) {
+        setCloudSyncStatus('synced');
+        setLastSyncedAt(nowMs);
+      } else {
+        setCloudSyncStatus('idle');
+      }
+    },
+    [theme, cosmeticLoadout, unlockedCosmetics, gachaStore, dailyStore]
+  );
+
+  const handleForceCloudSync = useCallback(async () => {
+    if (!firebaseUser) return;
+    setCloudSyncStatus('syncing');
+    try {
+      if (!isDeveloper) {
+        const remoteSave = await loadUserCloudSave(firebaseUser.uid);
+        if (remoteSave) applyRemoteCloudSave(remoteSave);
+        await saveUserCloudSave(firebaseUser.uid, {
+          coins: inventory.coins,
+          hints: inventory.hints,
+          undos: inventory.undos,
+          refreshes: inventory.refreshes,
+          rotators: inventory.rotators,
+          revives: inventory.revives,
+          onlineActiveSeconds: onlineActiveSecondsRef.current,
+          onlineClaimedMilestones,
+          onlineRewardDate,
+          totalMerit: merit,
+          levelProgress,
+          unlockedSouvenirs,
+          claimedLevelRewards,
+          checkInHistory,
+          lastCheckIn,
+        });
+      }
+      const remoteCross = await loadUserCrossDeviceSync(firebaseUser.uid);
+      if (remoteCross.data) {
+        applyRemoteCrossDeviceSync(remoteCross.data);
+      }
+      await pushCrossDeviceSync(firebaseUser.uid);
+    } catch {
+      setCloudSyncStatus('idle');
+    }
+  }, [
+    firebaseUser,
+    isDeveloper,
+    inventory,
+    onlineClaimedMilestones,
+    onlineRewardDate,
+    merit,
+    levelProgress,
+    unlockedSouvenirs,
+    claimedLevelRewards,
+    checkInHistory,
+    lastCheckIn,
+    applyRemoteCloudSave,
+    applyRemoteCrossDeviceSync,
+    pushCrossDeviceSync,
+  ]);
 
   // --- Live Subscriptions for Friends & Friend Requests (Auto-Pauses When Tab Hidden / Offline to Save Radio Battery) ---
   useEffect(() => {
@@ -1337,13 +1696,53 @@ const App: React.FC = () => {
       (list) => setOutgoingFriendRequests(list),
       () => {}
     );
+    const unsubCloudSave = !isDeveloper
+      ? subscribeUserCloudSave(firebaseUser.uid, (save) => applyRemoteCloudSave(save))
+      : () => {};
+    const unsubCrossSync = subscribeUserCrossDeviceSync(
+      firebaseUser.uid,
+      (remote) => applyRemoteCrossDeviceSync(remote),
+      () => setCloudSyncStatus('rules-pending')
+    );
 
     return () => {
       unsubFriends();
       unsubIncoming();
       unsubOutgoing();
+      unsubCloudSave();
+      unsubCrossSync();
     };
-  }, [firebaseUser?.uid, playerProfile?.uid, isOnlineActive]);
+  }, [
+    firebaseUser?.uid,
+    playerProfile?.uid,
+    isOnlineActive,
+    isDeveloper,
+    applyRemoteCloudSave,
+    applyRemoteCrossDeviceSync,
+  ]);
+
+  // --- Debounced Cross-Device Sync Push (Cosmetics, Title, Gacha, Daily & Active Match — PC <-> Mobile Unified!) ---
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !crossSyncLoadedRef.current) return;
+    if (Date.now() < suppressCloudPushUntilRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (Date.now() < suppressCloudPushUntilRef.current) return;
+      pushCrossDeviceSync(firebaseUser.uid).catch(() => {});
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    firebaseUser,
+    theme,
+    cosmeticLoadout,
+    unlockedCosmetics,
+    gachaStore,
+    dailyStore,
+    score,
+    movesPlayed,
+    view,
+    pushCrossDeviceSync,
+  ]);
 
   // --- Debounced Cloud Save (Quota-Safe; Developer account strictly excluded from all records) ---
   useEffect(() => {
@@ -1754,6 +2153,7 @@ const App: React.FC = () => {
         board: norm,
         blocks: norm,
       }));
+      setTheme(getThemeConfigById(norm).isDark ? 'dark' : 'light');
       setPreviewLoadout(null);
       playPlaceSound();
     }
@@ -1792,15 +2192,21 @@ const App: React.FC = () => {
 
   const handleEquipCosmeticSlot = (
     slot: CosmeticSlot,
-    value: StyleThemeId | SanrioCharacterId | null
+    value: StyleThemeId | SanrioCharacterId | string | null
   ) => {
     setCosmeticLoadout((prev) => {
       if (slot === 'background' && value) return { ...prev, background: normalizeStyleTheme(value) };
       if (slot === 'board' && value) return { ...prev, board: normalizeStyleTheme(value) };
       if (slot === 'blocks' && value) return { ...prev, blocks: normalizeStyleTheme(value) };
       if (slot === 'pet') return { ...prev, pet: (value as SanrioCharacterId | null) ?? null };
+      if (slot === 'title') {
+        return { ...prev, title: value && isValidPlayerTitleId(value) ? value : null };
+      }
       return prev;
     });
+    if (slot === 'board' && value) {
+      setTheme(getThemeConfigById(normalizeStyleTheme(value)).isDark ? 'dark' : 'light');
+    }
     setPreviewLoadout(null);
     playPlaceSound();
   };
@@ -1955,19 +2361,35 @@ const App: React.FC = () => {
     playLevelWinSound();
   }, [gachaStore.missions, isDeveloper, inventory.coins, updateGlobalInventory]);
 
-  const handleEquipSanrioCharacterSet = useCallback(
+  const applySanrioCharacterSet = useCallback(
     (pool: SanrioCharacterId) => {
+      const hasBg = isDeveloper || unlockedCosmetics.backgrounds.includes(pool);
+      const hasBoard = isDeveloper || unlockedCosmetics.boards.includes(pool);
+      const hasBlocks = isDeveloper || unlockedCosmetics.blocks.includes(pool);
+      const hasPet = isDeveloper || unlockedCosmetics.pets.includes(pool);
+      const hasTitle = isDeveloper || unlockedCosmetics.titles.includes(pool);
       setCosmeticLoadout((prev) => ({
-        background:
-          isDeveloper || unlockedCosmetics.backgrounds.includes(pool) ? pool : prev.background,
-        board: isDeveloper || unlockedCosmetics.boards.includes(pool) ? pool : prev.board,
-        blocks: isDeveloper || unlockedCosmetics.blocks.includes(pool) ? pool : prev.blocks,
-        pet: isDeveloper || unlockedCosmetics.pets.includes(pool) ? pool : prev.pet,
+        background: hasBg ? pool : prev.background,
+        board: hasBoard ? pool : prev.board,
+        blocks: hasBlocks ? pool : prev.blocks,
+        pet: hasPet ? pool : prev.pet,
+        title: hasTitle ? pool : (prev.title ?? null),
       }));
+      if (hasBoard) {
+        setTheme(getThemeConfigById(pool).isDark ? 'dark' : 'light');
+      }
+      setPreviewLoadout(null);
       playLevelWinSound();
-      setShowSanrioGacha(false);
     },
     [isDeveloper, unlockedCosmetics]
+  );
+
+  const handleEquipSanrioCharacterSet = useCallback(
+    (pool: SanrioCharacterId) => {
+      applySanrioCharacterSet(pool);
+      setShowSanrioGacha(false);
+    },
+    [applySanrioCharacterSet]
   );
 
   // --- Shape Generation (Unified for Infinite / Level / Daily Seeded Challenge) ---
@@ -3922,7 +4344,7 @@ const App: React.FC = () => {
             </div>
             <button
               onClick={() => setShowAccountModal(true)}
-              className="md:hidden h-11 px-3 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-sm font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[155px]"
+              className="md:hidden h-11 px-3 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-sm font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[195px]"
             >
               {playerProfile ? (
                 <>
@@ -3935,12 +4357,22 @@ const App: React.FC = () => {
                     textClass="text-xs"
                     roundedClass="rounded-lg"
                   />
-                  <span className="truncate">{playerProfile.nickname}</span>
+                  <div className="min-w-0 flex flex-col items-start leading-tight">
+                    <span className="truncate max-w-[110px] text-xs font-extrabold">{playerProfile.nickname}</span>
+                    {effectiveLoadout.title && (
+                      <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" className="mt-0.5" />
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
                   <UserCircle2 size={19} className="text-sky-500 shrink-0" />
-                  <span className="truncate">{t('guestPlayer', lang)}</span>
+                  <div className="min-w-0 flex flex-col items-start leading-tight">
+                    <span className="truncate text-xs font-extrabold">{t('guestPlayer', lang)}</span>
+                    {effectiveLoadout.title && (
+                      <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" className="mt-0.5" />
+                    )}
+                  </div>
                 </>
               )}
             </button>
@@ -4006,6 +4438,9 @@ const App: React.FC = () => {
                     roundedClass="rounded-lg"
                   />
                   <span className="max-w-[96px] truncate">{playerProfile.nickname}</span>
+                  {effectiveLoadout.title && (
+                    <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" />
+                  )}
                   <span className="hidden xl:inline font-mono text-xs text-sky-600 dark:text-sky-400">
                     {playerProfile.playerCode}
                   </span>
@@ -4014,6 +4449,9 @@ const App: React.FC = () => {
                 <>
                   <UserCircle2 size={18} className="text-sky-500" />
                   <span>{t('signIn', lang)}</span>
+                  {effectiveLoadout.title && (
+                    <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" />
+                  )}
                 </>
               )}
             </button>
@@ -4283,6 +4721,111 @@ const App: React.FC = () => {
                 </span>
               </div>
             </button>
+
+            {/* Quick 1-Click Owned Full-Set Switcher Strip (Sanrio & Basic Sets right outside Wardrobe!) */}
+            {(() => {
+              const ownedSanrioSets = SANRIO_THEMES.filter((cfg) => {
+                const cid = cfg.id as SanrioCharacterId;
+                return (
+                  isDeveloper ||
+                  unlockedCosmetics.backgrounds.includes(cid) ||
+                  unlockedCosmetics.boards.includes(cid) ||
+                  unlockedCosmetics.blocks.includes(cid) ||
+                  unlockedCosmetics.pets.includes(cid)
+                );
+              });
+              const ownedBasicSets = BASIC_THEMES.filter(
+                (cfg) => isDeveloper || unlockedCosmetics.boards.includes(cfg.id)
+              );
+              if (ownedSanrioSets.length === 0 && ownedBasicSets.length <= 1) return null;
+
+              return (
+                <div className={`p-2.5 sm:p-3 rounded-2xl flex flex-col gap-2 ${themeCls.card}`}>
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black opacity-80">
+                      <Palette size={13} className="text-pink-500" />
+                      <span>
+                        {lang === 'zh'
+                          ? '已擁有套裝・一鍵換裝'
+                          : 'Owned Full Sets · 1-Click Switch'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openShopOrWardrobe('titles')}
+                        className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[10px] font-black text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
+                      >
+                        {lang === 'zh' ? '稱號' : 'Titles'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openShopOrWardrobe('themes')}
+                        className="text-[10.5px] font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                      >
+                        {lang === 'zh' ? '完整衣櫃 →' : 'Wardrobe →'}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto visible-scrollbar pb-0.5">
+                    {ownedSanrioSets.map((cfg) => {
+                      const cid = cfg.id as SanrioCharacterId;
+                      const meta = SANRIO_CHARACTER_META[cid];
+                      const hasBg = isDeveloper || unlockedCosmetics.backgrounds.includes(cid);
+                      const hasBoard = isDeveloper || unlockedCosmetics.boards.includes(cid);
+                      const hasBlocks = isDeveloper || unlockedCosmetics.blocks.includes(cid);
+                      const hasPet = isDeveloper || unlockedCosmetics.pets.includes(cid);
+                      const isActiveSet =
+                        (!hasBg || cosmeticLoadout.background === cid) &&
+                        (!hasBoard || cosmeticLoadout.board === cid) &&
+                        (!hasBlocks || cosmeticLoadout.blocks === cid) &&
+                        (!hasPet || cosmeticLoadout.pet === cid);
+                      return (
+                        <button
+                          key={`quick-sanrio-${cid}`}
+                          type="button"
+                          onClick={() => applySanrioCharacterSet(cid)}
+                          className={`shrink-0 h-9 pl-1.5 pr-2.5 rounded-xl border text-xs font-black inline-flex items-center gap-1.5 transition-all active:scale-95 ${
+                            isActiveSet
+                              ? 'border-pink-500 bg-pink-500/15 text-pink-700 dark:text-pink-200 ring-1 ring-pink-400/40'
+                              : `${themeCls.subSurface} hover:brightness-95`
+                          }`}
+                        >
+                          <SanrioLive2DChar charId={cid} animated={false} className="w-6 h-6 shrink-0" />
+                          <span>{lang === 'zh' ? meta.nameZh : meta.nameEn}</span>
+                          {isActiveSet && <Check size={12} className="text-pink-500" />}
+                        </button>
+                      );
+                    })}
+                    {ownedBasicSets.map((cfg) => {
+                      const isActiveBasic =
+                        cosmeticLoadout.background === cfg.id &&
+                        cosmeticLoadout.board === cfg.id &&
+                        cosmeticLoadout.blocks === cfg.id;
+                      return (
+                        <button
+                          key={`quick-basic-${cfg.id}`}
+                          type="button"
+                          onClick={() => handleSelectFullBasicTheme(cfg.id)}
+                          className={`shrink-0 h-9 px-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 transition-all active:scale-95 ${
+                            isActiveBasic
+                              ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200 ring-1 ring-amber-400/40'
+                              : `${themeCls.subSurface} hover:brightness-95`
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-white/60 shrink-0"
+                            style={{ backgroundColor: cfg.previewColors[0] }}
+                          />
+                          <span>{lang === 'zh' ? cfg.name.zh.split('．')[0] : cfg.name.en}</span>
+                          {isActiveBasic && <Check size={12} className="text-amber-500" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Mobile Clean 1-Row Online Rewards Capsule + Inline Wooden Fish (Unmounted on Desktop!) */}
             {!isMdUp ? (
@@ -6040,6 +6583,7 @@ const App: React.FC = () => {
                           willClear={willClear}
                           styleTheme={effectiveLoadout.blocks}
                           boardTheme={effectiveLoadout.board}
+                          uiMode={theme}
                           is25D={is25D}
                           onCellClick={stableCellClick}
                           onCellMouseEnter={stableCellMouseEnter}
@@ -6390,6 +6934,7 @@ const App: React.FC = () => {
                 }
                 isCancelHover={isCancelHover}
                 styleTheme={effectiveLoadout.blocks}
+                uiMode={theme}
                 onSelectShape={handleSelectShape}
                 onDragStart={handleDragStart}
                 trayRef={trayRef}
@@ -6583,6 +7128,7 @@ const App: React.FC = () => {
                 color={availableShapes[dragInfoRef.current.shapeIdx].color}
                 cellSize={dragInfoRef.current.gridCellSize}
                 styleTheme={effectiveLoadout.blocks}
+                uiMode={theme}
               />
             )}
         </div>
@@ -6594,6 +7140,7 @@ const App: React.FC = () => {
     <div className="app-canvas overflow-x-hidden text-slate-900 dark:text-slate-100">
       <AnimatedSceneBackdrop
         bgTheme={effectiveLoadout.background}
+        uiMode={theme}
         viewMode={view === 'game' ? 'game' : view === 'landing' ? 'landing' : 'home'}
       />
       <div className="relative z-10 min-h-[100dvh]">
@@ -6712,13 +7259,18 @@ const App: React.FC = () => {
               setPreviewLoadout(null);
             }}
             lang={lang}
+            uiMode={theme}
             loadout={cosmeticLoadout}
             previewLoadout={previewLoadout}
             unlockedCosmetics={unlockedCosmetics}
             coins={inventory.coins}
+            totalCrowns={totalCrowns}
+            merit={merit}
+            souvenirCount={unlockedSouvenirs.length}
             isDeveloper={isDeveloper}
             inventory={inventory}
             onSelectFullBasicTheme={handleSelectFullBasicTheme}
+            onSelectSanrioSet={applySanrioCharacterSet}
             onBuyBasicTheme={handleBuyBasicTheme}
             onEquipSlot={handleEquipCosmeticSlot}
             onSetPreviewLoadout={setPreviewLoadout}
@@ -6773,6 +7325,9 @@ const App: React.FC = () => {
             isDeveloper={isDeveloper}
             profile={playerProfile}
             currentAvatarUrl={myAvatarUrl}
+            equippedTitle={cosmeticLoadout.title ?? null}
+            cloudSyncStatus={cloudSyncStatus}
+            lastSyncedAt={lastSyncedAt}
             lang={lang}
             authBusy={authBusy}
             authError={authError}
@@ -6780,6 +7335,8 @@ const App: React.FC = () => {
               setShowAccountModal(false);
               setAuthError(null);
             }}
+            onOpenTitleSelector={() => openShopOrWardrobe('titles')}
+            onForceCloudSync={handleForceCloudSync}
             onGoogleSignIn={() => handleGoogleSignIn(false)}
             onCreateProfile={handleCreateProfile}
             onUpdateProfile={handleUpdateProfile}

@@ -16,6 +16,7 @@ import {
 } from '../constants';
 import { getTodayDateKey } from './dailyChallenge';
 import { isValidStyleTheme, normalizeStyleTheme } from './themes';
+import { isValidPlayerTitleId } from './titles';
 
 export const COSMETIC_LOADOUT_KEY = 'blockfit-cosmetic-loadout-v1';
 export const UNLOCKED_COSMETICS_KEY = 'blockfit-unlocked-cosmetics-v1';
@@ -420,7 +421,8 @@ export function loadCosmeticLoadout(): CosmeticLoadout {
         parsed.pet && (SANRIO_CHARACTER_IDS as readonly string[]).includes(parsed.pet)
           ? (parsed.pet as SanrioCharacterId)
           : null;
-      return { background: bg, board, blocks, pet };
+      const title = isValidPlayerTitleId(parsed.title) ? parsed.title : null;
+      return { background: bg, board, blocks, pet, title };
     }
     // Migrate from legacy single styleTheme
     const legacy = localStorage.getItem('blockfit-style-theme');
@@ -430,10 +432,75 @@ export function loadCosmeticLoadout(): CosmeticLoadout {
       board: migrated,
       blocks: migrated,
       pet: migrated === 'cinnamoroll' ? 'cinnamoroll' : null,
+      title: null,
     };
   } catch {
-    return { background: 'toybox', board: 'toybox', blocks: 'toybox', pet: null };
+    return { background: 'toybox', board: 'toybox', blocks: 'toybox', pet: null, title: null };
   }
+}
+
+export function mergeUnlockedCosmetics(
+  a: UnlockedCosmetics,
+  b: UnlockedCosmetics
+): UnlockedCosmetics {
+  const bgs = new Set<StyleThemeId>(['toybox', ...a.backgrounds, ...b.backgrounds]);
+  const boards = new Set<StyleThemeId>(['toybox', ...a.boards, ...b.boards]);
+  const blocks = new Set<StyleThemeId>(['toybox', ...a.blocks, ...b.blocks]);
+  const pets = new Set<SanrioCharacterId>([...a.pets, ...b.pets]);
+  const titles = new Set<SanrioCharacterId>([...a.titles, ...b.titles]);
+  return {
+    backgrounds: Array.from(bgs),
+    boards: Array.from(boards),
+    blocks: Array.from(blocks),
+    pets: Array.from(pets),
+    titles: Array.from(titles),
+  };
+}
+
+export function mergeSanrioGachaStores(
+  local: SanrioGachaStore,
+  remote: SanrioGachaStore,
+  preferRemoteMutable = true
+): SanrioGachaStore {
+  const today = getTodayDateKey();
+  const pools = { ...local.pools };
+  const validIds = new Set(GACHA_SLICES.map((s) => s.id));
+  SANRIO_CHARACTER_IDS.forEach((cid) => {
+    const lp = local.pools?.[cid] || { claimedSlices: [], finalPetClaimed: false };
+    const rp = remote.pools?.[cid] || { claimedSlices: [], finalPetClaimed: false };
+    const mergedSlices = Array.from(
+      new Set([...lp.claimedSlices, ...rp.claimedSlices].filter((x): x is GachaSliceId => validIds.has(x)))
+    );
+    pools[cid] = {
+      claimedSlices: mergedSlices,
+      finalPetClaimed: Boolean(
+        lp.finalPetClaimed || rp.finalPetClaimed || mergedSlices.length >= GACHA_SLICES.length
+      ),
+    };
+  });
+
+  const lm = local.missions?.dateKey === today ? local.missions : createEmptyDailyMissions(today);
+  const rm = remote.missions?.dateKey === today ? remote.missions : createEmptyDailyMissions(today);
+  const missions: DailyTicketMissionState = {
+    dateKey: today,
+    loginClaimed: lm.loginClaimed || rm.loginClaimed,
+    linesClearedToday: Math.max(lm.linesClearedToday || 0, rm.linesClearedToday || 0),
+    linesMissionClaimed: lm.linesMissionClaimed || rm.linesMissionClaimed,
+    comboOrDailyDone: lm.comboOrDailyDone || rm.comboOrDailyDone,
+    comboMissionClaimed: lm.comboMissionClaimed || rm.comboMissionClaimed,
+    blocksPlacedToday: Math.max(lm.blocksPlacedToday || 0, rm.blocksPlacedToday || 0),
+    blocksMissionClaimed: lm.blocksMissionClaimed || rm.blocksMissionClaimed,
+    coinExchangeBought: lm.coinExchangeBought || rm.coinExchangeBought,
+  };
+
+  return {
+    tickets: preferRemoteMutable
+      ? Math.max(0, Math.floor(remote.tickets ?? local.tickets))
+      : Math.max(0, Math.floor(local.tickets)),
+    selectedPool: preferRemoteMutable ? remote.selectedPool || local.selectedPool : local.selectedPool,
+    pools,
+    missions,
+  };
 }
 
 export function saveCosmeticLoadout(loadout: CosmeticLoadout): void {
