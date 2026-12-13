@@ -479,5 +479,83 @@ service cloud.firestore {
         && isValidId(friendshipId)
         && (existing().uidA == request.auth.uid || existing().uidB == request.auth.uid);
     }
+
+    // --- Player Bug Reports & Developer Admin Inbox ---
+    function isValidBugReportCategory(cat) {
+      return cat in ['visual_ui', 'gameplay_feel', 'theme_gacha', 'level_record', 'suggestion'];
+    }
+
+    function isValidBugReportStatus(st) {
+      return st in ['open', 'in_progress', 'resolved'];
+    }
+
+    function isValidBugReportDiagnostics(diag) {
+      return diag is map
+        && diag.keys().hasAll(['appVersion', 'view', 'styleSummary', 'viewport', 'userAgent', 'lang'])
+        && diag.keys().hasOnly(['appVersion', 'view', 'styleSummary', 'viewport', 'userAgent', 'lang'])
+        && diag.appVersion is string && diag.appVersion.size() >= 1 && diag.appVersion.size() <= 32
+        && diag.view is string && diag.view.size() >= 1 && diag.view.size() <= 40
+        && diag.styleSummary is string && diag.styleSummary.size() >= 1 && diag.styleSummary.size() <= 140
+        && diag.viewport is string && diag.viewport.size() >= 1 && diag.viewport.size() <= 40
+        && diag.userAgent is string && diag.userAgent.size() >= 1 && diag.userAgent.size() <= 240
+        && (diag.lang == 'zh' || diag.lang == 'en');
+    }
+
+    function isValidBugReportCreate(data) {
+      return data.keys().hasAll([
+          'category',
+          'title',
+          'description',
+          'status',
+          'reporterUid',
+          'reporterCode',
+          'reporterNickname',
+          'diagnostics',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'category',
+          'title',
+          'description',
+          'status',
+          'reporterUid',
+          'reporterCode',
+          'reporterNickname',
+          'contact',
+          'diagnostics',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && isValidBugReportCategory(data.category)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1200
+        && data.status == 'open'
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && (data.reporterUid == 'guest' || (isSignedIn() && data.reporterUid == request.auth.uid))
+        && data.reporterCode is string && data.reporterCode.size() >= 1 && data.reporterCode.size() <= 16
+        && data.reporterNickname is string && data.reporterNickname.size() >= 1 && data.reporterNickname.size() <= 30
+        && (!('contact' in data) || (data.contact is string && data.contact.size() <= 80))
+        && isValidBugReportDiagnostics(data.diagnostics)
+        && data.createdAtMs is int && data.createdAtMs >= 1700000000000
+        && data.createdAt == request.time;
+    }
+
+    match /bug_reports/{reportId} {
+      // Any player (signed-in or guest) can submit a validated bug report
+      allow create: if isValidId(reportId)
+        && isValidBugReportCreate(incoming());
+
+      // Strictly developer-only backend read, triage, note, and cleanup
+      allow get, list: if isDeveloper();
+
+      allow update: if isDeveloper()
+        && isValidId(reportId)
+        && isValidBugReportStatus(incoming().status)
+        && (!('devNote' in incoming()) || (incoming().devNote is string && incoming().devNote.size() <= 500));
+
+      allow delete: if isDeveloper()
+        && isValidId(reportId);
+    }
   }
 }

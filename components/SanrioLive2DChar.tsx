@@ -14,10 +14,14 @@ interface SanrioLive2DCharProps {
   className?: string;
 }
 
-const gazeStyle = (interactive: boolean, mult: number): React.CSSProperties =>
+const gazeStyle = (
+  interactive: boolean,
+  multX: number,
+  multY: number = multX
+): React.CSSProperties =>
   interactive
     ? {
-        transform: `translate3d(calc(var(--pet-lx, 0px) * ${mult}), calc(var(--pet-ly, 0px) * ${mult}), 0)`,
+        transform: `translate3d(calc(var(--pet-lx, 0px) * ${multX}), calc(var(--pet-ly, 0px) * ${multY}), 0)`,
         transition: 'transform 120ms ease-out',
       }
     : {};
@@ -90,7 +94,9 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
 
   const isHappy = mood === 'happy';
   const showOpenEyes = !isHappy && blink !== 'closed';
-  const trackMult = rig.enclosedEyes ? 0.52 : 0.26;
+  const trackMultX = rig.badtzEyes ? 0.42 : rig.enclosedEyes ? 0.52 : 0.26;
+  const trackMultY = rig.badtzEyes ? 0.24 : trackMultX;
+  const hasBitmapExpressions = Boolean(rig.blinkSrc && rig.happySrc);
 
   return (
     <div
@@ -119,13 +125,51 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           decoding="async"
           draggable={false}
           onError={retryImageOnError}
-          style={gazeStyle(interactive, trackMult)}
+          style={gazeStyle(interactive, trackMultX, trackMultY)}
           className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
         />
       )}
 
-      {/* Pure Vector Eyelid / Expression Overlay ONLY when blinking or happy */}
-      {(isHappy || blink !== 'open') && (
+      {/* Contour-Fitted Bitmap Expression Overlay (e.g. Badtz-Maru akanbe pose keeps pink pulled-down lower eyelid 100% intact!) */}
+      {hasBitmapExpressions && !isHappy && blink === 'half' && rig.halfBlinkSrc && (
+        <img
+          src={rig.halfBlinkSrc}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={retryImageOnError}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
+        />
+      )}
+      {hasBitmapExpressions && !isHappy && blink === 'closed' && rig.blinkSrc && (
+        <img
+          src={rig.blinkSrc}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={retryImageOnError}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
+        />
+      )}
+      {hasBitmapExpressions && isHappy && rig.happySrc && (
+        <img
+          src={rig.happySrc}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={retryImageOnError}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
+        />
+      )}
+
+      {/* Pure Vector Eyelid / Expression Overlay ONLY for rigs without contour bitmap expressions */}
+      {!hasBitmapExpressions && (isHappy || blink !== 'open') && (
         <svg
           viewBox="0 0 400 400"
           className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"

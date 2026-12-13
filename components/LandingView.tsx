@@ -12,6 +12,7 @@ import {
   Layers,
   Gem,
   Palette,
+  Bug,
 } from 'lucide-react';
 import { PlayerProfile, StyleThemeId } from '../types';
 import { getThemeClasses } from '../utils/themes';
@@ -38,6 +39,7 @@ interface LandingViewProps {
   onOpenOnboarding: () => void;
   onSignOut: () => Promise<void>;
   onOpenChangelog: () => void;
+  onOpenBugReport: (tab?: 'submit' | 'admin') => void;
 }
 
 const GoogleMarkSVG: React.FC<{ size?: number }> = ({ size = 20 }) => (
@@ -79,6 +81,7 @@ const LandingView: React.FC<LandingViewProps> = ({
   onOpenOnboarding,
   onSignOut,
   onOpenChangelog,
+  onOpenBugReport,
 }) => {
   const themeCls = getThemeClasses(styleTheme);
 
@@ -116,18 +119,38 @@ const LandingView: React.FC<LandingViewProps> = ({
           <span>Block10 · {LATEST_CHANGELOG_VERSION}</span>
         </div>
 
-        {/* Always-reachable Corner Changelog Trigger */}
-        <button
-          type="button"
-          onClick={onOpenChangelog}
-          className={`relative h-11 px-3.5 sm:px-4 rounded-2xl flex items-center gap-2 text-xs sm:text-sm font-extrabold transition-all active:scale-95 ${themeCls.iconBtn}`}
-        >
-          <span className="relative flex items-center justify-center">
-            <ScrollText size={17} className="text-amber-500 dark:text-amber-400" />
-            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.95)]" />
-          </span>
-          <span>{t('changelogBtn', lang)}</span>
-        </button>
+        {/* Top-Right Utility Cluster: Bug Report (+ Developer Admin shortcut) & Always-Reachable Changelog */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenBugReport(isDeveloper ? 'admin' : 'submit')}
+            className={`relative h-11 px-3 sm:px-3.5 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all active:scale-95 ${themeCls.iconBtn}`}
+            title={lang === 'zh' ? '問題回報與建議' : 'Bug Report'}
+          >
+            <Bug size={16} className="text-rose-500 shrink-0" />
+            <span className="hidden xs:inline sm:inline">
+              {isDeveloper
+                ? lang === 'zh'
+                  ? 'Bug 後台'
+                  : 'Bug Admin'
+                : lang === 'zh'
+                ? 'Bug 回報'
+                : 'Report'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenChangelog}
+            className={`relative h-11 px-3.5 sm:px-4 rounded-2xl flex items-center gap-2 text-xs sm:text-sm font-extrabold transition-all active:scale-95 ${themeCls.iconBtn}`}
+          >
+            <span className="relative flex items-center justify-center">
+              <ScrollText size={17} className="text-amber-500 dark:text-amber-400" />
+              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.95)]" />
+            </span>
+            <span>{t('changelogBtn', lang)}</span>
+          </button>
+        </div>
       </header>
 
       {/* Centerpiece Ceremonial Brand Stage */}

@@ -50,12 +50,14 @@ const getBlockMaterial = (
   rawHex: string,
   is25D = false,
   isHappyHead = false,
-  blinkDelaySec = 0
+  blinkDelaySec = 0,
+  lookDelaySec = 0
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
   const isSanrioHead = isSanrioThemeId(norm) && isSanrioHeadVariant(rawHex);
   const delayBucket = isSanrioHead && !isHappyHead ? blinkDelaySec : 0;
-  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}|${isHappyHead ? 1 : 0}|${delayBucket}`;
+  const lookBucket = isSanrioHead && !isHappyHead ? lookDelaySec : 0;
+  const key = `${norm}|${baseHex}|${rawHex}|${is25D ? 1 : 0}|${isHappyHead ? 1 : 0}|${delayBucket}|${lookBucket}`;
   const cached = blockMaterialCache.get(key);
   if (cached) return cached;
 
@@ -78,12 +80,13 @@ const getBlockMaterial = (
           backgroundRepeat: 'no-repeat',
         });
       } else {
-        // Real-time moving eyes (`--tile-lx`, `--tile-ly`) + organic staggered CSS blinking (`::after`)!
+        // Autonomous cute staggered idle eye glancing + organic blinking (`::after`)!
         style = Object.freeze({
           backgroundColor: 'transparent',
           backgroundImage: `url("${layers.eyes}"), url("${layers.base}")`,
           '--tile-blink-url': `url("${layers.blink}")`,
           '--tile-blink-delay': `-${delayBucket.toFixed(2)}s`,
+          '--tile-look-delay': `-${lookBucket.toFixed(2)}s`,
         } as React.CSSProperties);
       }
     } else {
@@ -273,6 +276,10 @@ const GridCell: React.FC<GridCellProps> = ({
     isSanrioHeadVariant(rawColor);
   const isHappyHead = isNormalSanrioHead && Boolean(willClear || isClearing);
   const blinkDelaySec = (((row ?? 0) * 7 + (col ?? 0) * 11) % 13) * 0.37;
+  const lookDelaySec = (((row ?? 0) * 5 + (col ?? 0) * 3) % 9) * 0.78;
+  const lookRhythmIdx = ((row ?? 0) * 3 + (col ?? 0)) % 3;
+  const lookRhythmClass =
+    lookRhythmIdx === 0 ? 'sanrio-look-a' : lookRhythmIdx === 1 ? 'sanrio-look-b' : 'sanrio-look-c';
 
   const isPresetGold =
     isFilledBlock && activeBlockTheme === 'toybox' && color?.toLowerCase() === '#eab308' && !special;
@@ -313,7 +320,8 @@ const GridCell: React.FC<GridCellProps> = ({
       rawColor,
       is25D,
       isHappyHead,
-      blinkDelaySec
+      blinkDelaySec,
+      lookDelaySec
     );
     tailwindBgClass = isSanrioBlock
       ? 'border-transparent'
@@ -325,7 +333,9 @@ const GridCell: React.FC<GridCellProps> = ({
   const sanrioHeadAnimClass = isNormalSanrioHead
     ? isHappyHead
       ? 'sanrio-head-cell-happy'
-      : 'sanrio-head-cell'
+      : isPlacement || isClearing
+      ? 'sanrio-head-cell'
+      : `sanrio-head-cell ${lookRhythmClass}`
     : '';
 
   const frostGlow =

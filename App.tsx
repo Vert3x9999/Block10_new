@@ -160,6 +160,7 @@ const SouvenirsVaultView = lazy(() => import('./components/SouvenirsVaultView'))
 const ThemeWardrobeModal = lazy(() => import('./components/ThemeWardrobeModal'));
 const ChangelogModal = lazy(() => import('./components/ChangelogModal'));
 const SanrioGachaModal = lazy(() => import('./components/SanrioGachaModal'));
+const BugReportModal = lazy(() => import('./components/BugReportModal'));
 import {
   Trophy,
   RefreshCw,
@@ -205,6 +206,8 @@ import {
   Flame,
   Award,
   Ticket,
+  Bug,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface DragInfo {
@@ -550,8 +553,14 @@ const App: React.FC = () => {
     []
   );
 
-  // --- Audio & Placement Settings ---
+  // --- Audio & Placement Settings + Bug Report Modal ---
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showBugReportModal, setShowBugReportModal] = useState(false);
+  const [bugReportInitialTab, setBugReportInitialTab] = useState<'submit' | 'admin'>('submit');
+  const openBugReportModal = useCallback((tab: 'submit' | 'admin' = 'submit') => {
+    setBugReportInitialTab(tab);
+    setShowBugReportModal(true);
+  }, []);
   const [sfxVolume, setSfxVolume] = useState<number>(() => getMasterVolume());
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => getSoundMuted());
   const [placementSettings, setPlacementSettings] = useState<PlacementSettings>(() => {
@@ -3672,6 +3681,7 @@ const App: React.FC = () => {
       showResetConfirm ||
       showBriefingModal ||
       showSettingsModal ||
+      showBugReportModal ||
       showShop ||
       showAccountModal
     ) {
@@ -3705,6 +3715,7 @@ const App: React.FC = () => {
     showResetConfirm,
     showBriefingModal,
     showSettingsModal,
+    showBugReportModal,
     showShop,
     showAccountModal,
     availableShapes.length,
@@ -3897,6 +3908,27 @@ const App: React.FC = () => {
 
             <div className="hidden sm:block">{renderThemeSwitcherPill(false)}</div>
             <div className="sm:hidden">{renderThemeSwitcherPill(true)}</div>
+
+            <button
+              onClick={() => openBugReportModal(isDeveloper ? 'admin' : 'submit')}
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all relative ${themeCls.iconBtn}`}
+              title={
+                isDeveloper
+                  ? lang === 'zh'
+                    ? '開發者 Bug 後台'
+                    : 'Developer Bug Inbox'
+                  : lang === 'zh'
+                  ? 'Bug 回報 / 建議'
+                  : 'Bug Report'
+              }
+              aria-label={lang === 'zh' ? '問題回報' : 'Bug Report'}
+            >
+              {isDeveloper ? (
+                <ShieldCheck size={20} className="text-amber-500" />
+              ) : (
+                <Bug size={19} className="text-rose-500" />
+              )}
+            </button>
 
             <button
               onClick={() => setShowSettingsModal(true)}
@@ -4501,6 +4533,22 @@ const App: React.FC = () => {
               >
                 <ScrollText size={13} />
                 <span>{t('changelogBtn', lang)} {LATEST_CHANGELOG_VERSION}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openBugReportModal(isDeveloper ? 'admin' : 'submit')}
+                className="inline-flex items-center gap-1 hover:text-rose-500 dark:hover:text-rose-400 font-semibold transition-colors"
+              >
+                <Bug size={13} />
+                <span>
+                  {isDeveloper
+                    ? lang === 'zh'
+                      ? 'Bug 回報與開發者後台'
+                      : 'Bug Report & Dev Inbox'
+                    : lang === 'zh'
+                    ? 'Bug 回報箱'
+                    : 'Bug Report'}
+                </span>
               </button>
               <button
                 type="button"
@@ -6432,6 +6480,7 @@ const App: React.FC = () => {
           }}
           onSignOut={handleSignOut}
           onOpenChangelog={handleOpenChangelogManually}
+          onOpenBugReport={openBugReportModal}
         />
       )}
       {view === 'home' && renderHome()}
@@ -6620,6 +6669,25 @@ const App: React.FC = () => {
             placementSettings={placementSettings}
             onUpdatePlacementSettings={handleUpdatePlacementSettings}
             onResetPlacementSettings={handleResetPlacementSettings}
+            isDeveloper={isDeveloper}
+            onOpenBugReport={openBugReportModal}
+          />
+        </Suspense>
+      )}
+
+      {/* Player Bug Report Box & Developer Cloud Admin Inbox */}
+      {showBugReportModal && (
+        <Suspense fallback={null}>
+          <BugReportModal
+            isOpen={showBugReportModal}
+            onClose={() => setShowBugReportModal(false)}
+            lang={lang}
+            styleTheme={effectiveStyleTheme}
+            isDeveloper={isDeveloper}
+            profile={playerProfile}
+            currentView={view}
+            loadout={effectiveLoadout}
+            initialTab={bugReportInitialTab}
           />
         </Suspense>
       )}

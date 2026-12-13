@@ -3,6 +3,9 @@ import { SanrioCharacterId } from '../types';
 export interface EyesOnlyPetRig {
   baseSrc: string;
   eyesSrc: string;
+  halfBlinkSrc?: string;
+  blinkSrc?: string;
+  happySrc?: string;
   eyeBoxes: [number, number, number, number][];
   enclosedEyes?: boolean;
   badtzEyes?: boolean;
@@ -116,8 +119,11 @@ export const HYBRID_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = {
   badtzmaru: {
     baseSrc: '/pets/rig/badtzmaru/base.png',
     eyesSrc: '/pets/rig/badtzmaru/eyes.png',
+    halfBlinkSrc: '/pets/rig/badtzmaru/half_blink.png',
+    blinkSrc: '/pets/rig/badtzmaru/blink.png',
+    happySrc: '/pets/rig/badtzmaru/happy.png',
     eyeBoxes: [
-      [119, 136, 187, 184],
+      [119, 137, 187, 184],
       [205, 143, 272, 192],
     ],
     enclosedEyes: true,

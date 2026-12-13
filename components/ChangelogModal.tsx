@@ -6,7 +6,6 @@ import {
   Crown,
   Compass,
   Palette,
-  Smartphone,
   Check,
   History,
 } from 'lucide-react';
@@ -49,38 +48,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '100% 三麗鷗日本官網正版素材全制霸（正臉可動眼頭像 × 官方搭檔 × 官方徽記）'
-          : '100% Official Sanrio Japan Art — Moving-Eye Heads, Friends & Emblems',
+          ? '精準修復三麗鷗眼部圖層（美樂蒂・人魚漢頓大頭 × 酷企鵝拉下眼皮寵物）'
+          : 'Surgical Eye Fixes — My Melody & Hangyodon Heads × Badtz-Maru Pet',
       desc:
         lang === 'zh'
-          ? '深入對接三麗鷗日本官網正版圖組！全部 8 位頭像重新精修為圓潤端正不歪斜的可動眼造型（支援眼神跟隨、錯開眨眼與消行笑眼），代表方塊全面替換為官方原版好夥伴與專屬徽記（牛奶・肉桂捲・彼安諾・巴庫・愛心骷髏・馬芬・官方布丁狗焦糖布丁・皮奇三兄弟・小百合・魚板・泰尼查姆・原版正立紅蝴蝶結・波奇鱷魚・XO）！'
-          : 'Sourced 100% official Sanrio Japan artwork across all 8 characters: studio-rounded moving-eye heads paired with official friends & signature emblems (Milk, Cinnamon Roll, Piano, Baku, Heart Skull, Muffin, Official Pudding, Piichans, Sayuri, Narutomaki, Tiny Chum, Bow, Pochi & XO)!',
+          ? '完整修復美樂蒂大頭眼底殘影、人魚漢頓眼球黑框裁切，並為酷企鵝招牌「拉左下眼皮」挑釁動作量身打造貼合輪廓的眨眼與笑眼圖層，絕不再遮蓋粉色下眼皮！同時升級全部 8 位角色方塊為 Retina 256px 質感貼紙與 Full HD 1080p 官方原版世界背景。'
+          : 'Fixed My Melody head oval eyes, Hangyodon crisp circular eye rings, and custom contour-fitted blink/happy overlays for Badtz-Maru’s iconic pulled-down pink lower eyelid — plus Retina 256px tiles and Full HD 1080p official Sanrio world backdrops!',
     },
     {
-      icon: Palette,
+      icon: Compass,
       accent: 'text-sky-500',
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '正版三麗鷗日本官方世界主題背景 × 原生防破圖極速預載引擎'
-          : 'Official Sanrio Japan World Backdrops × Zero-Broken-Image Engine',
+          ? '棋盤方塊自主靈動張望 × 托盤拖曳眼神追隨分層體驗'
+          : 'Autonomous Board Idle Gaze × Live Pointer Gaze on Tray & Pet',
       desc:
         lang === 'zh'
-          ? '8 款三麗鷗角色動態背景全面採用日本官網原版無縫底紋標誌、官方白線角色剪影與角落好夥伴精心構築，搭配原生 HTML 圖片預載與自動重試機制，手機與電腦一律正版高質感秒開不破圖！'
-          : 'All 8 Sanrio backdrops now use official Sanrio Japan seamless motif patterns, character line-art silhouettes & corner friends, backed by native eager HTML <img> preloading and auto-retry!',
-    },
-    {
-      icon: Smartphone,
-      accent: 'text-emerald-500',
-      bg: 'bg-emerald-500/15 border-emerald-400/30',
-      title:
-        lang === 'zh'
-          ? '星願輪盤 12 點鐘精準對齊指針 × 純粹 2D 零殘影手感'
-          : 'Pinpoint 12-O’Clock Roulette Alignment & Zero-Smudge 2D Board',
-      desc:
-        lang === 'zh'
-          ? '修復轉盤旋轉曲線與角度校準，得獎格正對上方指針高亮顯示且不再提前改字；純粹 2D 棋盤搭零重影拖放，手機與電腦同樣銳利順滑。'
-          : 'Fixed roulette CSS curve & angle math so won prizes stop dead-center beneath the top pointer needle, paired with crisp pure-2D zero-smudge dragging.',
+          ? '底部待選區、拖曳中的方塊與角落陪伴寵物保留絲滑追隨手勢眼神，而放到棋盤上的角色大頭方塊改為各自錯開節奏的可愛自主東張西望與自然眨眼，整座棋盤生動療癒不雜亂！'
+          : 'Tray/dragged pieces and the corner pet keep responsive pointer gaze, while placed board heads now look around gently on organic staggered idle rhythms and blink naturally.',
     },
     {
       icon: Crown,
@@ -88,12 +74,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '自由模組混搭衣櫃 × 親民每日星願券任務'
-          : 'Modular Cosmetic Mixer & Daily Star Ticket Missions',
+          ? '紫檀鎏金木魚大升級 × 織錦軟墊・祥雲雕紋・禪心連叩光環'
+          : 'Luxury Lacquered Rosewood Wooden Fish × Brocade Cushion & Zen Flow',
       desc:
         lang === 'zh'
-          ? '動態背景・風格棋盤・角色方塊・Live2D 寵物四件自由分開配搭；每天解簡單任務或 800 金幣兌換穩定拿券！'
-          : 'Mix & match any Backdrop, Board, Inlaid Blocks & Live2D Pet independently while earning steady tickets via daily tasks.',
+          ? '全新精雕紫檀木魚搭配刺繡織錦軟墊、24K 金漆祥雲浮雕、紅金流蘇木魚槌與叩擊雙重金色聲波漣漪，連續叩擊還會觸發「心靜連叩」與「佛光普照」視覺回饋！'
+          : 'Rebuilt the Wooden Fish with lacquered rosewood shading, embroidered crimson-gold cushion, auspicious cloud gold relief, tasseled mallet, dual golden soundwaves & Zen combo rhythm.',
+    },
+    {
+      icon: Palette,
+      accent: 'text-rose-500',
+      bg: 'bg-rose-500/15 border-rose-400/35',
+      title:
+        lang === 'zh'
+          ? '全新 Bug 回報建議箱 × 開發者專屬雲端後台'
+          : 'Player Bug Report Box × Developer Cloud Admin Inbox',
+      desc:
+        lang === 'zh'
+          ? '登入頁、首頁與設定頁皆可直接回報畫面異常或建議（自動附帶非個資版本與裝置參數），開發者登入後可於專屬後台即時篩選、備註並追蹤修復狀態！'
+          : 'Submit bugs or suggestions from Login, Home, or Settings with auto-attached diagnostics; verified developers can triage, add notes, and manage statuses live in the Dev Admin Inbox.',
     },
   ];
 

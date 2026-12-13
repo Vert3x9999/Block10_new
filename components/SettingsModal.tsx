@@ -12,6 +12,8 @@ import {
   Sun,
   Moon,
   Languages,
+  Bug,
+  ShieldCheck,
 } from 'lucide-react';
 import { PlacementSettings, MagneticSnapLevel, StyleThemeId } from '../types';
 import { playVolumeTestSound } from '../utils/soundEffects';
@@ -35,6 +37,8 @@ interface SettingsModalProps {
   placementSettings: PlacementSettings;
   onUpdatePlacementSettings: (patch: Partial<PlacementSettings>) => void;
   onResetPlacementSettings: () => void;
+  isDeveloper?: boolean;
+  onOpenBugReport?: (tab?: 'submit' | 'admin') => void;
 }
 
 const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -54,6 +58,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   placementSettings,
   onUpdatePlacementSettings,
   onResetPlacementSettings,
+  isDeveloper = false,
+  onOpenBugReport,
 }) => {
   if (!isOpen) return null;
 
@@ -352,6 +358,38 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
         </section>
+
+        {/* Section 4: Player Bug Report & Developer Admin Backend */}
+        {onOpenBugReport && (
+          <section className="flex flex-col gap-2">
+            <div className={isDeveloper ? 'grid grid-cols-2 gap-2.5' : 'flex'}>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenBugReport('submit');
+                }}
+                className={`flex-1 h-11 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all border border-rose-400/35 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 dark:text-rose-300`}
+              >
+                <Bug size={16} />
+                <span>{lang === 'zh' ? '問題回報 / Bug' : 'Report Bug'}</span>
+              </button>
+              {isDeveloper && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenBugReport('admin');
+                  }}
+                  className="flex-1 h-11 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm hover:brightness-105"
+                >
+                  <ShieldCheck size={16} />
+                  <span>{lang === 'zh' ? '開發者後台' : 'Dev Inbox'}</span>
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         <button
           onClick={onClose}

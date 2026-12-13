@@ -634,18 +634,45 @@
   animation-duration: 0.65s;
 }
 
-/* Animated Blinking & Gazing Sanrio Character-Head Tiles (Zero extra DOM nodes!) */
+/* Animated Blinking & Autonomous Idle-Looking Sanrio Character-Head Tiles (Zero extra DOM nodes!) */
+/* Note: Tray/dragged pieces & corner pet keep real-time pointer tracking (--tile-lx/--pet-lx);
+   placed board blocks look around gently on their own staggered organic rhythms! */
 @keyframes tile-head-blink {
   0%, 92%, 100% { opacity: 0; }
   94.5%, 97.5% { opacity: 1; }
 }
+@keyframes tile-head-idle-look-a {
+  0%, 18%, 48%, 74%, 100% { background-position: 50% 50%, 50% 50%; }
+  24%, 38% { background-position: calc(50% - 1.5px) calc(50% - 0.5px), 50% 50%; }
+  56%, 68% { background-position: calc(50% + 1.5px) calc(50% + 0.4px), 50% 50%; }
+}
+@keyframes tile-head-idle-look-b {
+  0%, 22%, 56%, 80%, 100% { background-position: 50% 50%, 50% 50%; }
+  30%, 46% { background-position: calc(50% + 1.6px) calc(50% - 0.5px), 50% 50%; }
+  64%, 74% { background-position: calc(50% - 1.3px) calc(50% + 0.6px), 50% 50%; }
+}
+@keyframes tile-head-idle-look-c {
+  0%, 28%, 62%, 86%, 100% { background-position: 50% 50%, 50% 50%; }
+  36%, 50% { background-position: calc(50% - 1.4px) calc(50% + 0.5px), 50% 50%; }
+  70%, 80% { background-position: calc(50% + 1.4px) calc(50% - 0.6px), 50% 50%; }
+}
 .sanrio-head-cell {
   background-color: transparent;
   background-size: 98% 98%, 98% 98%;
-  background-position:
-    calc(50% + var(--tile-lx, 0px)) calc(50% + var(--tile-ly, 0px)),
-    50% 50%;
+  background-position: 50% 50%, 50% 50%;
   background-repeat: no-repeat, no-repeat;
+}
+.sanrio-look-a {
+  animation: tile-head-idle-look-a 6.8s ease-in-out infinite;
+  animation-delay: var(--tile-look-delay, 0s);
+}
+.sanrio-look-b {
+  animation: tile-head-idle-look-b 7.6s ease-in-out infinite;
+  animation-delay: var(--tile-look-delay, 0s);
+}
+.sanrio-look-c {
+  animation: tile-head-idle-look-c 8.4s ease-in-out infinite;
+  animation-delay: var(--tile-look-delay, 0s);
 }
 .sanrio-head-cell::after {
   content: '';
@@ -722,6 +749,7 @@ html.app-paused *::after {
   .animate-pet-sassy,
   .animate-pet-sway,
   .animate-pet-react-jump,
+  .sanrio-head-cell,
   .sanrio-head-cell::after,
   .sanrio-tray-blink,
   [class*="l2d-"] {

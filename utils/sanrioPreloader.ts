@@ -18,6 +18,11 @@ const warmUrl = (url: string) => {
 export function preloadSanrioCharacter(charId: SanrioCharacterId): void {
   warmUrl(`/pets/rig/${charId}/base.png`);
   warmUrl(`/pets/rig/${charId}/eyes.png`);
+  if (charId === 'badtzmaru') {
+    warmUrl('/pets/rig/badtzmaru/half_blink.png');
+    warmUrl('/pets/rig/badtzmaru/blink.png');
+    warmUrl('/pets/rig/badtzmaru/happy.png');
+  }
   warmUrl(`/tiles/${charId}/head.webp`);
   warmUrl(`/tiles/${charId}/head_base.webp`);
   warmUrl(`/tiles/${charId}/head_eyes.webp`);
@@ -43,6 +48,9 @@ export function preloadAllSanrioAssets(): void {
     warmUrl(`/tiles/${cid}/item1.webp`);
     warmUrl(`/tiles/${cid}/item2.webp`);
   }
+  warmUrl('/pets/rig/badtzmaru/half_blink.png');
+  warmUrl('/pets/rig/badtzmaru/blink.png');
+  warmUrl('/pets/rig/badtzmaru/happy.png');
 
   // Priority 2: Warm animated eye/blink/happy layers & official Sanrio backdrops cleanly right after first paint
   const warmAnimLayers = () => {

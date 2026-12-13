@@ -340,3 +340,41 @@ export interface FriendProfileEntry {
   avatarUrl: string | null;
 }
 
+// --- Bug Report & Developer Admin Inbox Types ---
+
+export type BugReportCategory =
+  | 'visual_ui'
+  | 'gameplay_feel'
+  | 'theme_gacha'
+  | 'level_record'
+  | 'suggestion';
+
+export type BugReportStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface BugReportDiagnostics {
+  appVersion: string;
+  view: string;
+  styleSummary: string;
+  viewport: string;
+  userAgent: string;
+  lang: 'zh' | 'en';
+}
+
+export interface BugReportEntry {
+  id: string;
+  category: BugReportCategory;
+  title: string;
+  description: string;
+  status: BugReportStatus;
+  reporterUid: string;
+  reporterCode: string;
+  reporterNickname: string;
+  contact?: string;
+  diagnostics: BugReportDiagnostics;
+  devNote?: string;
+  createdAtMs: number;
+  updatedAtMs?: number;
+  localOnly?: boolean;
+}
+
+

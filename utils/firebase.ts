@@ -34,6 +34,10 @@ import {
   FriendRequest,
   Friendship,
   FriendProfileEntry,
+  BugReportCategory,
+  BugReportDiagnostics,
+  BugReportEntry,
+  BugReportStatus,
 } from '../types';
 import { isValidAvatarDataUrl } from './avatarUtils';
 import { isValidStyleTheme } from './themes';
@@ -1113,4 +1117,218 @@ export async function fetchFriendProfiles(
     .filter((item): item is FriendProfileEntry => item !== null)
     .sort((a, b) => b.profile.bestScore - a.profile.bestScore);
 }
+
+// --- Player Bug Reports & Developer Admin Backend ---
+
+const LOCAL_BUG_REPORTS_KEY = 'blockfit-bug-reports-local-v1';
+
+export function loadLocalBugReports(): BugReportEntry[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_BUG_REPORTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as BugReportEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalBugReports(list: BugReportEntry[]): void {
+  try {
+    localStorage.setItem(LOCAL_BUG_REPORTS_KEY, JSON.stringify(list.slice(0, 60)));
+  } catch {
+    // Ignore storage quota error
+  }
+}
+
+export function deleteLocalBugReport(id: string): void {
+  saveLocalBugReports(loadLocalBugReports().filter((r) => r.id !== id));
+}
+
+export interface SubmitBugReportInput {
+  category: BugReportCategory;
+  title: string;
+  description: string;
+  contact?: string;
+  reporterUid: string;
+  reporterCode: string;
+  reporterNickname: string;
+  diagnostics: BugReportDiagnostics;
+}
+
+export interface SubmitBugReportResult {
+  entry: BugReportEntry;
+  syncedToCloud: boolean;
+  permissionPending?: boolean;
+}
+
+export async function submitBugReport(
+  input: SubmitBugReportInput
+): Promise<SubmitBugReportResult> {
+  const title = input.title.trim().slice(0, 80);
+  const description = input.description.trim().slice(0, 1200);
+  const contact = (input.contact || '').trim().slice(0, 80);
+  if (!title || !description) {
+    throw new Error('Title and description are required');
+  }
+
+  const createdAtMs = Date.now();
+  const reportId = `bug_${createdAtMs}_${Math.random().toString(36).slice(2, 8)}`;
+  const reporterUid =
+    auth.currentUser?.uid && input.reporterUid === auth.currentUser.uid
+      ? auth.currentUser.uid
+      : 'guest';
+  const reporterCode = (input.reporterCode || 'GUEST').trim().slice(0, 16) || 'GUEST';
+  const reporterNickname = (input.reporterNickname || 'Guest').trim().slice(0, 30) || 'Guest';
+
+  const cleanDiagnostics: BugReportDiagnostics = {
+    appVersion: (input.diagnostics.appVersion || 'unknown').slice(0, 32),
+    view: (input.diagnostics.view || 'home').slice(0, 40),
+    styleSummary: (input.diagnostics.styleSummary || 'toybox').slice(0, 140),
+    viewport: (input.diagnostics.viewport || 'unknown').slice(0, 40),
+    userAgent: (input.diagnostics.userAgent || 'unknown').slice(0, 240),
+    lang: input.diagnostics.lang === 'en' ? 'en' : 'zh',
+  };
+
+  const payload: Record<string, unknown> = {
+    category: input.category,
+    title,
+    description,
+    status: 'open' as BugReportStatus,
+    reporterUid,
+    reporterCode,
+    reporterNickname,
+    diagnostics: cleanDiagnostics,
+    createdAtMs,
+    createdAt: serverTimestamp(),
+  };
+  if (contact) {
+    payload.contact = contact;
+  }
+
+  const entry: BugReportEntry = {
+    id: reportId,
+    category: input.category,
+    title,
+    description,
+    status: 'open',
+    reporterUid,
+    reporterCode,
+    reporterNickname,
+    ...(contact ? { contact } : {}),
+    diagnostics: cleanDiagnostics,
+    createdAtMs,
+  };
+
+  try {
+    await setDoc(doc(db, 'bug_reports', reportId), payload);
+    return { entry, syncedToCloud: true };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error || '');
+    const permissionPending =
+      msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED');
+    const localEntry: BugReportEntry = { ...entry, localOnly: true };
+    saveLocalBugReports([localEntry, ...loadLocalBugReports()]);
+    return { entry: localEntry, syncedToCloud: false, permissionPending };
+  }
+}
+
+export async function fetchBugReportsAdmin(maxCount = 120): Promise<{
+  entries: BugReportEntry[];
+  cloudError?: string;
+  permissionPending?: boolean;
+}> {
+  const localItems = loadLocalBugReports();
+  if (!isDeveloperUser(auth.currentUser)) {
+    return { entries: [], cloudError: 'Developer authentication required' };
+  }
+
+  try {
+    const q = query(
+      collection(db, 'bug_reports'),
+      orderBy('createdAtMs', 'desc'),
+      limit(maxCount)
+    );
+    const snap = await getDocs(q);
+    const cloudEntries: BugReportEntry[] = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        category: (data.category as BugReportCategory) || 'visual_ui',
+        title: String(data.title || ''),
+        description: String(data.description || ''),
+        status: (data.status as BugReportStatus) || 'open',
+        reporterUid: String(data.reporterUid || 'guest'),
+        reporterCode: String(data.reporterCode || 'GUEST'),
+        reporterNickname: String(data.reporterNickname || 'Guest'),
+        contact: typeof data.contact === 'string' ? data.contact : undefined,
+        diagnostics: (data.diagnostics as BugReportDiagnostics) || {
+          appVersion: 'unknown',
+          view: 'unknown',
+          styleSummary: 'unknown',
+          viewport: 'unknown',
+          userAgent: 'unknown',
+          lang: 'zh',
+        },
+        devNote: typeof data.devNote === 'string' ? data.devNote : undefined,
+        createdAtMs: typeof data.createdAtMs === 'number' ? data.createdAtMs : 0,
+        updatedAtMs: typeof data.updatedAtMs === 'number' ? data.updatedAtMs : undefined,
+      };
+    });
+    const seen = new Set(cloudEntries.map((e) => e.id));
+    const merged = [
+      ...cloudEntries,
+      ...localItems.filter((item) => !seen.has(item.id)),
+    ].sort((a, b) => b.createdAtMs - a.createdAtMs);
+    return { entries: merged };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error || '');
+    const permissionPending =
+      msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED');
+    return {
+      entries: localItems.sort((a, b) => b.createdAtMs - a.createdAtMs),
+      cloudError: msg,
+      permissionPending,
+    };
+  }
+}
+
+export async function updateBugReportAdmin(
+  reportId: string,
+  patch: { status: BugReportStatus; devNote?: string },
+  isLocalOnly = false
+): Promise<void> {
+  const cleanNote = (patch.devNote ?? '').trim().slice(0, 500);
+  const updatedAtMs = Date.now();
+  if (isLocalOnly) {
+    const next = loadLocalBugReports().map((r) =>
+      r.id === reportId ? { ...r, status: patch.status, devNote: cleanNote, updatedAtMs } : r
+    );
+    saveLocalBugReports(next);
+    return;
+  }
+  if (!isDeveloperUser(auth.currentUser)) {
+    throw new Error('Developer authentication required');
+  }
+  await updateDoc(doc(db, 'bug_reports', reportId), {
+    status: patch.status,
+    devNote: cleanNote,
+    updatedAtMs,
+  });
+}
+
+export async function deleteBugReportAdmin(
+  reportId: string,
+  isLocalOnly = false
+): Promise<void> {
+  if (isLocalOnly) {
+    deleteLocalBugReport(reportId);
+    return;
+  }
+  if (!isDeveloperUser(auth.currentUser)) {
+    throw new Error('Developer authentication required');
+  }
+  await deleteDoc(doc(db, 'bug_reports', reportId));
+}
+
 
