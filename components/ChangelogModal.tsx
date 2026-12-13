@@ -49,12 +49,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '精細分件向量 Live2D 角色伴玩（五官・四肢・配件全拆件）'
-          : 'True Multi-Layer Parted Live2D Rigs (Face, Limbs & Accessories)',
+          ? '100% 原版比例分件 Live2D 角色伴玩（零波浪・零走樣・零破圖）'
+          : '100% Official-Proportion Hybrid Live2D Rigs (Zero Warp / Zero Drift)',
       desc:
         lang === 'zh'
-          ? '徹底移除波浪扭曲！將 8 位角色的五官、眼睛眨眼眼瞼、嘴巴／鳥喙、耳朵、四肢、尾巴與蝴蝶結／貝雷帽／章魚包精細拆件並綁定真實關節，自然靈動零破圖。'
-          : 'Eliminated jelly warping! Separated all 8 characters into articulated Live2D parts (tracking eyes, smooth eyelids, mouths, ears, limbs, tails & accessories) on crisp anatomical hinges.',
+          ? '直接從 8 位三麗鷗原版官方圖精準拆解耳朵、蝴蝶結、貝雷帽、魚鰭、小章魚包、翅膀、鬍鬚、尾巴與獨立眼神，保留 100% 原始比例並搭載平滑眨眼與消行笑眼！'
+          : 'Directly segmented all 8 official illustrations into seamless articulated Live2D parts (100% original proportions, zero wave distortion, smooth vector blinking & eye tracking!).',
     },
     {
       icon: Palette,

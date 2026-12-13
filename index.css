@@ -482,34 +482,34 @@
   50% { transform: rotate(4.2deg); }
 }
 @keyframes l2d-ear-flap-l {
-  0%, 100% { transform: rotate(8deg); }
-  50% { transform: rotate(-14deg); }
+  0%, 100% { transform: rotate(6deg); }
+  50% { transform: rotate(-11deg); }
 }
 @keyframes l2d-ear-flap-r {
-  0%, 100% { transform: rotate(-8deg); }
-  50% { transform: rotate(14deg); }
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(11deg); }
 }
 @keyframes l2d-ear-sway-l {
-  0%, 100% { transform: rotate(-6deg); }
-  50% { transform: rotate(5.5deg); }
+  0%, 100% { transform: rotate(-5.5deg); }
+  50% { transform: rotate(5deg); }
 }
 @keyframes l2d-ear-perk-l {
-  0%, 100% { transform: rotate(-5.5deg); }
-  35% { transform: rotate(5deg); }
-  65% { transform: rotate(-3deg); }
+  0%, 100% { transform: rotate(-5deg); }
+  35% { transform: rotate(4.5deg); }
+  65% { transform: rotate(-2.5deg); }
 }
 @keyframes l2d-ear-perk-r {
-  0%, 100% { transform: rotate(5.5deg); }
-  35% { transform: rotate(-5deg); }
-  65% { transform: rotate(3deg); }
+  0%, 100% { transform: rotate(5deg); }
+  35% { transform: rotate(-4.5deg); }
+  65% { transform: rotate(2.5deg); }
 }
 @keyframes l2d-ear-flop-l {
-  0%, 100% { transform: rotate(4deg); }
-  50% { transform: rotate(-10deg); }
+  0%, 100% { transform: rotate(3.5deg); }
+  50% { transform: rotate(-7.5deg); }
 }
 @keyframes l2d-ear-flop-r {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(10deg); }
+  0%, 100% { transform: rotate(-3.5deg); }
+  50% { transform: rotate(7.5deg); }
 }
 @keyframes l2d-tail-wag {
   0%, 100% { transform: rotate(-9deg); }
