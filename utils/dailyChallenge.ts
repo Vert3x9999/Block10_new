@@ -15,6 +15,7 @@ import {
   ShapeObj,
 } from '../types';
 import { canShapeFitAnywhere, createEmptyGrid, isCellFilled } from './gameLogic';
+import { SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
 
 const DAILY_STORAGE_KEY = 'blockfit-daily-challenge-v1';
 
@@ -128,11 +129,19 @@ export function createDailyGrid(dateKey: string): GridType {
 export function generateDailyDeal(dateKey: string, dealIndex: number, grid: GridType): ShapeObj[] {
   const rng = createSeededRng(hashStringToSeed(`block10-daily-${dateKey}-deal-${dealIndex}`));
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)];
-  const makeShape = (matrix: ShapeDefinition, slotIdx: number): ShapeObj => ({
-    id: `d-${dealIndex}-${slotIdx}-${Math.floor(rng() * 1e6).toString(36)}`,
-    matrix,
-    color: pick(SHAPE_COLORS),
-  });
+  const bucketOrder = [0, 1, 2];
+  for (let i = bucketOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [bucketOrder[i], bucketOrder[j]] = [bucketOrder[j], bucketOrder[i]];
+  }
+  const makeShape = (matrix: ShapeDefinition, slotIdx: number): ShapeObj => {
+    const bucket = SANRIO_BALANCED_COLOR_BUCKETS[bucketOrder[slotIdx % 3]];
+    return {
+      id: `d-${dealIndex}-${slotIdx}-${Math.floor(rng() * 1e6).toString(36)}`,
+      matrix,
+      color: pick(bucket),
+    };
+  };
 
   let filledCount = 0;
   for (let r = 0; r < BOARD_SIZE; r++) {

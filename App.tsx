@@ -5304,7 +5304,7 @@ const App: React.FC = () => {
 
     return (
       <div
-        className="min-h-[100dvh] w-full max-w-7xl mx-auto px-2.5 sm:px-5 py-2.5 sm:py-4 flex flex-col justify-between lg:justify-start gap-2 lg:gap-4 relative"
+        className="min-h-[100dvh] w-full max-w-7xl mx-auto px-2 sm:px-5 py-1.5 sm:py-3.5 flex flex-col justify-between lg:justify-start gap-1.5 lg:gap-4 relative"
         onClick={() => {
           if (!isDragging) {
             setSelectedShapeIdx(null);
@@ -5313,7 +5313,7 @@ const App: React.FC = () => {
       >
         {/* Top Slim Capsule Header Bar (Desktop full telemetry controls + Mobile compact HUD) */}
         <header
-          className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-2xl ${themeCls.card}`}
+          className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 rounded-2xl ${themeCls.card}`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Left Controls */}
@@ -5783,67 +5783,91 @@ const App: React.FC = () => {
                 )}
               </div>
             )}
+            {/* Desktop Dedicated Large Companion Stage (100% outside board & tray — zero placement interference!) */}
+            {effectiveLoadout.pet && (
+              <div
+                className={`p-4 rounded-3xl flex flex-col items-center gap-1 ${themeCls.card}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="w-full flex items-center justify-between text-[11px] font-extrabold text-slate-500 dark:text-slate-400 px-1">
+                  <span>{lang === 'zh' ? '陪伴寵物' : 'Companion'}</span>
+                  <span className="text-[10px] font-semibold opacity-75">
+                    {lang === 'zh' ? '點擊互動' : 'Tap to cheer'}
+                  </span>
+                </div>
+                <InteractiveCornerPet
+                  petId={effectiveLoadout.pet}
+                  lang={lang}
+                  reaction={petReaction}
+                  gazeContainerRef={petGazeRef}
+                  placement="desktop-stage"
+                />
+              </div>
+            )}
           </aside>
           )}
 
           {/* CENTER PRIMARY STAGE: 100% CRISP SQUARE 10×10 BOARD */}
-          <main className="lg:col-span-6 flex flex-col items-center justify-center">
-            {/* Fixed-height Live Status Strip (Zero board layout shift, zero Confirm bar!) */}
+          <main className="lg:col-span-6 flex flex-col items-center justify-center w-full">
+            {/* Mobile Dedicated Status + Bigger Non-Blocking Companion Perch ABOVE Board (Zero board/tray overlap!) */}
             <div
-              className="h-8 flex items-center justify-center mb-1"
+              className={`w-full max-w-[404px] sm:max-w-[464px] lg:max-w-none flex items-end ${
+                !isDesktop && effectiveLoadout.pet
+                  ? 'justify-between min-h-[82px] sm:min-h-[94px] px-1.5 mb-0.5'
+                  : 'justify-center h-7 mb-1'
+              }`}
               onClick={(e) => e.stopPropagation()}
             >
-              {specialToast ? (
-                <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5 animate-modal-enter">
-                  <Sparkles size={13} /> {specialToast}
-                </span>
-              ) : totalAnticipatedLines > 0 ? (
-                <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300">
-                  {t('willClearLines', lang)} {totalAnticipatedLines} {t('linesUnit', lang)}
-                </span>
-              ) : isFeverActive ? (
-                <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-xs font-mono font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
-                  <Flame size={13} className="fill-amber-400 text-amber-500" />
-                  {t('feverActive', lang)} · {feverTurnsLeft}
-                </span>
-              ) : hint !== null && !isDragging ? (
-                <span className="text-xs font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1">
-                  <Lightbulb size={13} /> {t('hint', lang)} · {t('checkBoard', lang)}
-                </span>
-              ) : isLevelMode && currentLevel.gimmick === 'gravity' ? (
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <ArrowDown size={12} className="animate-gravity-arrow" />
-                  {t('ch9_rule', lang)}
-                </span>
-              ) : null}
+              <div className="flex items-center min-h-[30px] pb-1">
+                {specialToast ? (
+                  <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5 animate-modal-enter">
+                    <Sparkles size={13} /> {specialToast}
+                  </span>
+                ) : totalAnticipatedLines > 0 ? (
+                  <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/45 text-xs font-extrabold text-amber-600 dark:text-amber-300">
+                    {t('willClearLines', lang)} {totalAnticipatedLines} {t('linesUnit', lang)}
+                  </span>
+                ) : isFeverActive ? (
+                  <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-xs font-mono font-extrabold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
+                    <Flame size={13} className="fill-amber-400 text-amber-500" />
+                    {t('feverActive', lang)} · {feverTurnsLeft}
+                  </span>
+                ) : hint !== null && !isDragging ? (
+                  <span className="text-xs font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1">
+                    <Lightbulb size={13} /> {t('hint', lang)} · {t('checkBoard', lang)}
+                  </span>
+                ) : isLevelMode && currentLevel.gimmick === 'gravity' ? (
+                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <ArrowDown size={12} className="animate-gravity-arrow" />
+                    {t('ch9_rule', lang)}
+                  </span>
+                ) : null}
+              </div>
+
+              {!isDesktop && effectiveLoadout.pet && (
+                <InteractiveCornerPet
+                  petId={effectiveLoadout.pet}
+                  lang={lang}
+                  reaction={petReaction}
+                  gazeContainerRef={petGazeRef}
+                  placement="mobile-perch"
+                />
+              )}
             </div>
 
-            {/* 10x10 SQUARE BOARD CHASSIS (Supports 2.5D Tabletop Depth Mode) */}
+            {/* 10x10 SQUARE BOARD CHASSIS (100% unobstructed placement grid!) */}
             <div className={is25D ? 'board-stage-25d' : ''}>
               <div
-                className={`relative p-2.5 sm:p-3.5 rounded-3xl touch-none ${themeCls.boardFrame} ${
+                className={`relative p-2 sm:p-3 lg:p-3.5 rounded-3xl touch-none ${themeCls.boardFrame} ${
                   is25D ? 'board-chassis-25d' : ''
                 } ${isFeverActive ? 'fever-board-glow' : ''} ${
                   isBoardBumping ? 'animate-board-bump' : ''
                 }`}
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Interactive 3D Sanrio Corner Companion (Non-blocking floating shelf charm) */}
-                {effectiveLoadout.pet && (
-                  <div className="pointer-events-none absolute -top-9 right-1 sm:-top-11 sm:right-2 lg:static z-20">
-                    <InteractiveCornerPet
-                      petId={effectiveLoadout.pet}
-                      lang={lang}
-                      reaction={petReaction}
-                      gazeContainerRef={petGazeRef}
-                      placement="board-corner"
-                    />
-                  </div>
-                )}
-
                 {/* Slim Fever Energy Bar (Zero layout shift · 4px edge bar) */}
                 <div
-                  className="h-1 w-full rounded-full bg-slate-900/15 dark:bg-white/10 mb-1.5 overflow-hidden pr-10"
+                  className="h-1 w-full rounded-full bg-slate-900/15 dark:bg-white/10 mb-1.5 overflow-hidden"
                   title={`${t('feverLabel', lang)}: ${isFeverActive ? `${feverTurnsLeft} turns` : `${feverCharge}%`}`}
                 >
                   <div
@@ -5887,7 +5911,7 @@ const App: React.FC = () => {
 
                 <div
                   ref={gridRef}
-                  className="board-grid-size board-contain grid gap-[3px] sm:gap-[4.5px]"
+                  className="board-grid-size board-contain grid gap-[2.5px] sm:gap-[4px]"
                   style={{
                     gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
                     gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
@@ -6293,7 +6317,7 @@ const App: React.FC = () => {
                   </button>
                 </div>
               )}
-              <div className="grid grid-cols-4 lg:grid-cols-2 gap-2 lg:gap-2.5">
+              <div className="grid grid-cols-4 lg:grid-cols-2 gap-1.5 sm:gap-2 lg:gap-2.5">
                 {/* Undo */}
                 <button
                   onClick={handleUndo}
@@ -6306,12 +6330,12 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('undo', lang)}
                 >
-                  <RotateCcw size={18} />
+                  <RotateCcw size={16} />
                   <span className="hidden lg:inline">{t('undo', lang)}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('undos'))}
                   </span>
                 </button>
@@ -6329,12 +6353,12 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('rotate', lang)}
                 >
-                  <RotateCw size={18} />
+                  <RotateCw size={16} />
                   <span className="hidden lg:inline">{t('rotate', lang)}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('rotators'))}
                   </span>
                 </button>
@@ -6351,12 +6375,12 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-12 px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('shuffle', lang)}
                 >
-                  <Shuffle size={18} />
+                  <Shuffle size={16} />
                   <span className="hidden lg:inline">{t('shuffle', lang)}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('refreshes'))}
                   </span>
                 </button>
@@ -6374,12 +6398,12 @@ const App: React.FC = () => {
                     showRevivePrompt ||
                     !hasCurrentItem('hints')
                   }
-                  className="gold-btn relative h-12 px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
+                  className="gold-btn relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
                   title={t('hint', lang)}
                 >
-                  <Lightbulb size={18} />
+                  <Lightbulb size={16} />
                   <span className="hidden lg:inline">{t('hint', lang)}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-amber-950/20 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-950/20 font-mono text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('hints'))}
                   </span>
                 </button>

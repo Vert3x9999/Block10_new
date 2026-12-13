@@ -79,18 +79,20 @@ const getMeritRankKey = (merit: number): string => {
 };
 
 /**
- * Museum-grade sculpted temple lacquered rosewood/sandalwood Mokugyo (紫檀鎏金木魚):
- * - Embroidered crimson-and-gold brocade silk cushion with side tassels
- * - Multi-stop hand-rubbed lacquer wood dome + concentric woodgrain lines + specular dome gloss
- * - Carved dorsal double-fish crest + 24K gold-leaf auspicious cloud (`祥雲`) & lotus relief
- * - Deep beveled acoustic resonance chamber + brass-rimmed fish-eye sound port
- * - Articulated rosewood mallet with woven crimson-gold silk tassel & golden strike spark
+ * Authentic Iconic Sculpted Camphor-Wood Mokugyo (`木魚`):
+ * - Matches the classic instantly-recognizable teardrop wooden fish silhouette with
+ *   bottom-left carved tail handle and sweeping right-opening tapered acoustic cavity
+ * - Hand-polished golden camphor hardwood radial shading, warm recessed acoustic hollow,
+ *   delicate lacquer dome gloss, and clean wooden striker mallet with golden strike spark!
  */
 export const WoodenFishSVG: React.FC<{ size?: number; striking?: boolean }> = ({
   size = 56,
   striking = false,
 }) => {
   const uid = useId().replace(/:/g, '');
+  const fishPath =
+    'M 111.2 58.1 Q 111.8 56.3 106.8 50.6 Q 101.7 44.9 95.4 41.8 Q 89.1 38.6 80.6 38.3 Q 72.1 38.0 63.2 41.1 Q 54.4 44.3 46.5 51.5 Q 38.7 58.8 30.5 75.8 Q 22.3 92.8 19.1 95.3 Q 16.0 97.9 17.2 104.8 Q 18.5 111.7 26.1 110.5 Q 33.6 109.2 45.6 113.3 Q 57.6 117.4 68.7 117.7 Q 79.7 118.0 91.3 114.2 Q 103.0 110.5 108.3 106.0 Q 113.7 101.6 116.2 96.2 Q 118.7 90.9 119.3 84.0 Q 120.0 77.1 117.5 70.4 Q 115.0 63.8 102.0 66.3 Q 89.1 68.9 69.5 80.2 Q 50.0 91.6 46.9 90.7 Q 43.7 89.7 43.1 86.6 Q 42.5 83.4 46.6 79.6 Q 50.7 75.8 80.6 67.9 Q 110.5 60.0 111.2 58.1 Z';
+
   return (
     <svg
       width={size}
@@ -99,200 +101,98 @@ export const WoodenFishSVG: React.FC<{ size?: number; striking?: boolean }> = ({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`transition-transform duration-100 select-none overflow-visible ${
-        striking ? 'scale-[0.92]' : 'scale-100'
+        striking ? 'scale-[0.91]' : 'scale-100'
       }`}
     >
       <defs>
-        {/* Multi-stop aged lacquered rosewood / sandalwood dome */}
+        {/* Warm hand-turned golden camphor hardwood dome shading */}
         <radialGradient
           id={`wfWood-${uid}`}
           cx="0"
           cy="0"
           r="1"
           gradientUnits="userSpaceOnUse"
-          gradientTransform="translate(56 46) rotate(48) scale(76 66)"
+          gradientTransform="translate(66 52) rotate(52) scale(78 62)"
         >
           <stop offset="0%" stopColor="#FDE68A" />
-          <stop offset="16%" stopColor="#F59E0B" />
-          <stop offset="44%" stopColor="#B45309" />
-          <stop offset="74%" stopColor="#6D240B" />
-          <stop offset="100%" stopColor="#2B0B04" />
+          <stop offset="28%" stopColor="#FBBF24" />
+          <stop offset="68%" stopColor="#E69235" />
+          <stop offset="100%" stopColor="#B45309" />
         </radialGradient>
 
-        {/* Warm lacquer dorsal crest gradient */}
-        <linearGradient id={`wfCrest-${uid}`} x1="34" y1="24" x2="72" y2="50" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FEF08A" />
+        {/* Subtle warm chestnut outline & depth stroke */}
+        <linearGradient id={`wfEdge-${uid}`} x1="22" y1="38" x2="116" y2="118" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FEF3C7" />
           <stop offset="45%" stopColor="#D97706" />
-          <stop offset="100%" stopColor="#5C1A09" />
-        </linearGradient>
-
-        {/* Brushed 24K gold leaf inlay */}
-        <linearGradient id={`wfGold-${uid}`} x1="26" y1="28" x2="112" y2="112" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFBEB" />
-          <stop offset="32%" stopColor="#FDE047" />
-          <stop offset="68%" stopColor="#D97706" />
           <stop offset="100%" stopColor="#78350F" />
         </linearGradient>
 
-        {/* Embroidered Imperial Crimson Brocade Cushion */}
-        <linearGradient id={`wfCushion-${uid}`} x1="24" y1="98" x2="116" y2="122" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#DC2626" />
-          <stop offset="48%" stopColor="#991B1B" />
-          <stop offset="100%" stopColor="#450A0A" />
-        </linearGradient>
-
-        {/* Rosewood Striker Handle */}
-        <linearGradient id={`wfMallet-${uid}`} x1="126" y1="12" x2="78" y2="42" gradientUnits="userSpaceOnUse">
+        {/* Clean natural hardwood mallet shaft */}
+        <linearGradient id={`wfMallet-${uid}`} x1="126" y1="12" x2="78" y2="38" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F59E0B" />
-          <stop offset="42%" stopColor="#7C2D12" />
-          <stop offset="100%" stopColor="#2E0D05" />
+          <stop offset="55%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#78350F" />
         </linearGradient>
 
-        {/* Ivory-Gold Suede Mallet Head */}
+        {/* Rounded warm ivory-gold striker head */}
         <radialGradient id={`wfHead-${uid}`} cx="0.35" cy="0.3" r="0.72">
           <stop offset="0%" stopColor="#FFFBEB" />
           <stop offset="55%" stopColor="#FCD34D" />
-          <stop offset="100%" stopColor="#92400E" />
-        </radialGradient>
-
-        {/* Glossy lacquer specular top sheen */}
-        <radialGradient id={`wfGloss-${uid}`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0%" stopColor="#FFFBEB" stopOpacity="0.82" />
-          <stop offset="58%" stopColor="#FDE68A" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="100%" stopColor="#B45309" />
         </radialGradient>
       </defs>
 
-      {/* Soft temple pedestal ground shadow */}
-      <ellipse cx="70" cy="118" rx="48" ry="10.5" fill="#1C0903" opacity="0.46" />
+      {/* Soft grounded shadow beneath the wooden fish */}
+      <ellipse cx="70" cy="121" rx="44" ry="8.5" fill="#451A03" opacity="0.28" />
+      <ellipse cx="70" cy="119" rx="34" ry="5" fill="#78350F" opacity="0.24" />
 
-      {/* Embroidered Imperial Crimson-Gold Brocade Cushion (織錦軟墊) */}
-      <g>
-        {/* Lower cushion bolster */}
-        <path
-          d="M24 107C24 99 44 95 70 95C96 95 116 99 116 107C116 115 97 120 70 120C43 120 24 115 24 107Z"
-          fill={`url(#wfCushion-${uid})`}
-          stroke={`url(#wfGold-${uid})`}
-          strokeWidth="2.1"
-        />
-        {/* Brocade gold piping trim */}
-        <path
-          d="M30 107.5C42 113.5 98 113.5 110 107.5"
-          stroke="#FDE68A"
-          strokeOpacity="0.78"
-          strokeWidth="1.5"
-          strokeDasharray="3.5 2.5"
-          strokeLinecap="round"
-        />
-        {/* Left & Right corner gold silk tassels */}
-        <circle cx="24" cy="108" r="3.4" fill={`url(#wfGold-${uid})`} stroke="#78350F" strokeWidth="1" />
-        <path d="M22.5 111.2L20.5 118.5M24.2 111.5L23.5 119.2M25.6 111.2L26.5 118.2" stroke="#F59E0B" strokeWidth="1.2" strokeLinecap="round" />
-        <circle cx="116" cy="108" r="3.4" fill={`url(#wfGold-${uid})`} stroke="#78350F" strokeWidth="1" />
-        <path d="M114.4 111.2L113.5 118.2M115.8 111.5L116.5 119.2M117.5 111.2L119.5 118.5" stroke="#F59E0B" strokeWidth="1.2" strokeLinecap="round" />
-      </g>
-
-      {/* Carved Dorsal Double-Fish Fin Crest (背脊浮雕魚鰭) */}
+      {/* Deep hollow acoustic shadow tucked strictly inside the iconic mouth slit */}
       <path
-        d="M36 44C39 30 53 23 68 25C62 29 59 33 58 37C50 38 43 40 36 44Z"
-        fill={`url(#wfCrest-${uid})`}
-        stroke={`url(#wfGold-${uid})`}
-        strokeWidth="1.8"
+        d="M 115.5 62.5 C 94 67.5 60 76 44 82 C 41 84.5 42 90 47.5 91.2 C 56 91.5 92 72 116.5 68 Z"
+        fill="#2A1105"
+        opacity="0.92"
+      />
+
+      {/* Iconic Carved Camphor-Wood Mokugyo Silhouette */}
+      <path
+        d={fishPath}
+        fill={`url(#wfWood-${uid})`}
+        stroke={`url(#wfEdge-${uid})`}
+        strokeWidth="2.4"
         strokeLinejoin="round"
       />
 
-      {/* Main Sculpted Lacquered Sandalwood Body */}
+      {/* Soft lacquer dome highlight sweeping gracefully across the upper crown */}
       <path
-        d="M23 76C23 47 43 29 71 29C99 29 117 47 117 73C117 95 98 108 69 108C41 108 23 96 23 76Z"
-        fill={`url(#wfWood-${uid})`}
-        stroke={`url(#wfGold-${uid})`}
-        strokeWidth="2.8"
+        d="M 54 51 Q 74 42 96 48"
+        stroke="#FFFBEB"
+        strokeOpacity="0.72"
+        strokeWidth="4.2"
+        strokeLinecap="round"
       />
-
-      {/* Inner beveled gold filigree rim along outer contour */}
       <path
-        d="M28.5 75.5C28.5 51 46 34.5 71 34.5C95 34.5 111.5 50.5 111.5 72.5C111.5 91.5 95 102.5 69 102.5C45 102.5 28.5 92 28.5 75.5Z"
+        d="M 44 63 Q 56 54 70 51"
         stroke="#FEF3C7"
-        strokeOpacity="0.28"
-        strokeWidth="1.2"
-      />
-
-      {/* Organic curved hardwood grain striations */}
-      <path
-        d="M35 55C48 44 72 41 94 49"
-        stroke="#451A03"
-        strokeOpacity="0.28"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M31 64C45 55 68 53 91 59"
-        stroke="#451A03"
-        strokeOpacity="0.22"
-        strokeWidth="1.3"
+        strokeOpacity="0.38"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
 
-      {/* Specular curved hand-rubbed lacquer dome sheen */}
-      <ellipse
-        cx="58"
-        cy="45"
-        rx="23"
-        ry="10"
-        transform="rotate(-14 58 45)"
-        fill={`url(#wfGloss-${uid})`}
-      />
-
-      {/* Carved 24K Gold-Leaf Auspicious Cloud Relief (祥雲雕紋) */}
+      {/* Subtle carved wood-grain contour along lower belly */}
       <path
-        d="M37 52C42 46 51 45 56 49C60 45 69 44 75 48C79 46 86 47 89 51"
-        stroke={`url(#wfGold-${uid})`}
-        strokeOpacity="0.82"
+        d="M 48 106 Q 76 112 104 99"
+        stroke="#92400E"
+        strokeOpacity="0.26"
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <path
-        d="M41 90C46 85 53 85 58 90C53 93.5 46 93.5 41 90Z"
-        stroke="#FDE68A"
-        strokeOpacity="0.65"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M61 91C67 85.5 76 85.5 82 91C76 94.8 67 94.8 61 91Z"
-        stroke="#FDE68A"
-        strokeOpacity="0.62"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M84 89C89 85 95 85 99 88.5C95 92 89 92 84 89Z"
-        stroke="#FDE68A"
-        strokeOpacity="0.55"
-        strokeWidth="1.4"
-      />
 
-      {/* Deep Resonant Acoustic Mouth Slit + Brass-Rimmed Sound Chamber */}
-      <path
-        d="M37 74.5C54 69.5 76 69.5 96 76.5"
-        stroke="#1E0802"
-        strokeWidth="8.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M39 73.2C55 68.8 75 68.9 94 75.2"
-        stroke="#F59E0B"
-        strokeOpacity="0.48"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-      {/* Carved circular fish-eye resonance port */}
-      <circle cx="98.5" cy="76.5" r="7.5" fill="#1E0802" stroke={`url(#wfGold-${uid})`} strokeWidth="1.9" />
-      <circle cx="98.5" cy="76.5" r="3.6" fill="#0C0301" stroke="#B45309" strokeOpacity="0.65" strokeWidth="1" />
-
-      {/* Golden Strike Aura Flash right at Crown Contact Point */}
+      {/* Crisp Golden Strike Spark right at Upper Crown Contact Point */}
       {striking && (
         <g opacity="0.95">
-          <circle cx="74" cy="31" r="9.5" fill="#FEF08A" opacity="0.5" />
+          <circle cx="77" cy="39" r="8.5" fill="#FEF08A" opacity="0.55" />
           <path
-            d="M74 16L74 22M62 21L66 25M86 21L82 25M57 31L63 31M91 31L85 31"
+            d="M 77 25 L 77 31 M 66 29 L 70 33 M 88 29 L 84 33 M 61 39 L 67 39 M 93 39 L 87 39"
             stroke="#FEF08A"
             strokeWidth="2.2"
             strokeLinecap="round"
@@ -300,44 +200,25 @@ export const WoodenFishSVG: React.FC<{ size?: number; striking?: boolean }> = ({
         </g>
       )}
 
-      {/* Articulated Lacquered Rosewood Mallet with Crimson-Gold Tassel */}
+      {/* Clean Traditional Hardwood Striker Mallet */}
       <g
         style={{
-          transformOrigin: '108px 25px',
-          transform: striking ? 'rotate(-27deg) translate(-7px, 10px)' : 'rotate(10deg)',
+          transformOrigin: '112px 20px',
+          transform: striking ? 'rotate(-24deg) translate(-6px, 9px)' : 'rotate(9deg)',
           transition: 'transform 80ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        {/* Woven crimson silk tassel dangling from handle butt */}
-        <path
-          d="M126 15C129 21 130 27 128 33"
-          stroke="#DC2626"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-        />
-        <path
-          d="M126 15C125 22 124 27 125 32"
-          stroke="#F59E0B"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-        <circle cx="126" cy="14.5" r="2.6" fill={`url(#wfGold-${uid})`} />
-
-        {/* Rosewood tapered shaft */}
         <line
-          x1="125"
-          y1="14.5"
-          x2="83"
-          y2="37.5"
+          x1="126"
+          y1="14"
+          x2="84"
+          y2="35"
           stroke={`url(#wfMallet-${uid})`}
-          strokeWidth="5.8"
+          strokeWidth="5.4"
           strokeLinecap="round"
         />
-        {/* Golden ferrule collar */}
-        <line x1="91.5" y1="32.8" x2="87.5" y2="35" stroke="#FDE047" strokeWidth="6.4" strokeLinecap="butt" />
-        {/* Rounded ivory-gold mallet head */}
-        <circle cx="79" cy="39" r="8.8" fill={`url(#wfHead-${uid})`} stroke="#5C1A09" strokeWidth="2.1" />
-        <ellipse cx="76.5" cy="36.2" rx="3" ry="2" transform="rotate(-25 76.5 36.2)" fill="#FFFFFF" opacity="0.82" />
+        <circle cx="80" cy="37" r="8.2" fill={`url(#wfHead-${uid})`} stroke="#78350F" strokeWidth="2" />
+        <ellipse cx="77.5" cy="34.5" rx="2.8" ry="1.8" transform="rotate(-24 77.5 34.5)" fill="#FFFFFF" opacity="0.82" />
       </g>
     </svg>
   );

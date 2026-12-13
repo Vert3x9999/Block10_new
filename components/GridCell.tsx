@@ -100,30 +100,34 @@ const getBlockMaterial = (
       });
     }
   } else if (norm === 'nebula') {
+    // Deep Space Faceted Holographic Crystal: dark translucent obsidian core + glowing neon edge + X-prism facet!
     style = Object.freeze({
-      backgroundImage: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, transparent 45%, rgba(253,224,71,0.16) 100%), linear-gradient(145deg, ${shadeHex(baseHex, 0.22)} 0%, ${baseHex} 52%, ${shadeHex(baseHex, -0.22)} 100%)`,
-      boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 2px 4px rgba(255,255,255,0.26)${depthShadow}`,
+      backgroundImage: `radial-gradient(28% 28% at 72% 72%, rgba(254,240,138,0.85) 0%, transparent 72%), linear-gradient(135deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.12) 42%, transparent 44%, ${baseHex}55 100%), radial-gradient(64% 64% at 50% 50%, ${shadeHex(baseHex, -0.42)} 0%, ${baseHex} 78%, ${shadeHex(baseHex, 0.34)} 100%)`,
+      boxShadow: `inset 0 0 0 1.5px ${shadeHex(baseHex, 0.45)}, inset 0 0 7px ${baseHex}aa, 0 0 8px ${baseHex}44${depthShadow}`,
     });
   } else if (norm === 'nordic') {
+    // Scandinavian Carved Frosted Architectural Slate: sharp crisp edges + recessed gallery inner frame + matte mist veil!
     style = Object.freeze({
-      background: `linear-gradient(170deg, ${shadeHex(baseHex, 0.12)} 0%, ${baseHex} 64%, ${shadeHex(baseHex, -0.14)} 100%)`,
-      boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2.5px 0 rgba(15,23,42,0.2)${depthShadow}`,
+      backgroundImage: `linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.04) 48%, rgba(15,23,42,0.08) 100%), linear-gradient(180deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 56%, ${shadeHex(baseHex, -0.14)} 100%)`,
+      boxShadow: `inset 0 0 0 3px ${shadeHex(baseHex, 0.24)}, inset 0 0 0 4px rgba(15,23,42,0.14), inset 0 -2px 0 rgba(15,23,42,0.22)${depthShadow}`,
     });
   } else if (norm === 'matcha') {
+    // Kyoto Hand-Glazed Raku Wagashi Pebble: soft rounded ceramic dome + warm ivory kiln-glaze rim + porcelain sheen dot!
     style = Object.freeze({
-      background: `radial-gradient(58% 22% at 36% 18%, rgba(255,255,255,0.48) 0%, transparent 70%), linear-gradient(165deg, ${shadeHex(baseHex, 0.14)} 0%, ${baseHex} 60%, ${shadeHex(baseHex, -0.16)} 100%)`,
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.52), inset 0 -2.5px 0 rgba(20,40,24,0.24)${depthShadow}`,
+      backgroundImage: `radial-gradient(24% 18% at 32% 24%, rgba(255,253,242,0.82) 0%, transparent 72%), radial-gradient(78% 74% at 50% 54%, ${shadeHex(baseHex, 0.24)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.22)} 100%)`,
+      boxShadow: `inset 0 0 0 2.2px rgba(255,252,235,0.48), inset 0 -3px 5px rgba(20,40,24,0.28), 0 1.5px 3px rgba(20,40,24,0.18)${depthShadow}`,
     });
   } else if (norm === 'sunset') {
+    // Amalfi Iridescent Sun-Glass Gem: golden-hour diagonal prism band + luminous amber caustic bounce!
     style = Object.freeze({
-      background: `linear-gradient(135deg, rgba(255,255,255,0.42) 0%, transparent 48%), linear-gradient(160deg, ${shadeHex(baseHex, 0.18)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.16)} 100%)`,
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.65), inset 0 -3px 0 rgba(124,45,18,0.24)${depthShadow}`,
+      backgroundImage: `linear-gradient(125deg, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0.16) 28%, transparent 30%, transparent 62%, rgba(254,240,138,0.42) 78%, rgba(255,255,255,0.28) 100%), linear-gradient(155deg, ${shadeHex(baseHex, 0.28)} 0%, ${baseHex} 50%, ${shadeHex(baseHex, -0.18)} 100%)`,
+      boxShadow: `inset 0 1.5px 0 rgba(255,251,235,0.88), inset 0 -3px 6px rgba(251,191,36,0.34), inset 0 0 0 1px rgba(255,237,213,0.45)${depthShadow}`,
     });
   } else {
-    // Toybox Studio — molded glossy ABS interlocking brick with stud ring
+    // Toybox Atelier — iconic molded glossy LEGO-stud brick with sculpted circular stud & crisp enamel lip
     style = Object.freeze({
-      background: `radial-gradient(40% 40% at 50% 48%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 55%, rgba(0,0,0,0.12) 70%, transparent 74%), radial-gradient(62% 22% at 38% 15%, rgba(255,255,255,0.46) 0%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.16)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.14)} 100%)`,
-      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.48), inset 0 -3px 0 rgba(0,0,0,0.28)${depthShadow}`,
+      backgroundImage: `radial-gradient(36% 36% at 50% 48%, ${shadeHex(baseHex, 0.26)} 0%, ${shadeHex(baseHex, 0.14)} 52%, rgba(0,0,0,0.24) 68%, rgba(255,255,255,0.42) 73%, transparent 78%), radial-gradient(62% 20% at 38% 14%, rgba(255,255,255,0.58) 0%, transparent 72%), linear-gradient(165deg, ${shadeHex(baseHex, 0.18)} 0%, ${baseHex} 58%, ${shadeHex(baseHex, -0.16)} 100%)`,
+      boxShadow: `inset 0 2px 0 rgba(255,255,255,0.56), inset 0 -3.5px 0 rgba(0,0,0,0.30)${depthShadow}`,
     });
   }
 

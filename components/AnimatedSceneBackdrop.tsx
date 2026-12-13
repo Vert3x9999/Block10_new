@@ -79,31 +79,36 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({ bgTheme, 
         alt=""
         decoding="async"
         className={`hidden md:block absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500 animate-backdrop-drift-slow ${
-          id === 'toybox'
-            ? 'opacity-45'
-            : isDark
-            ? 'opacity-90'
-            : 'opacity-95'
+          isDark ? 'opacity-95' : 'opacity-95'
         } ${isPlaying ? 'scale-[1.03]' : 'scale-100'}`}
       />
 
-      {/* Mobile Portrait Uncropped Bottom Vignette Framing (preserves left & right peripheral props!) */}
-      <div
-        className="md:hidden absolute inset-x-0 bottom-0 h-[56dvh] flex items-end justify-center overflow-hidden"
-        style={{
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
-        }}
-      >
+      {/* Mobile Portrait Framing: Full atmospheric cover for scenic native themes, bottom-anchored vignette for Sanrio friend corners */}
+      {id === 'toybox' || id === 'nordic' || id === 'matcha' || id === 'sunset' || id === 'nebula' ? (
         <img
           src={photoBg}
           alt=""
           decoding="async"
-          className={`w-[122%] max-w-none h-auto object-contain object-bottom ${
-            id === 'toybox' ? 'opacity-50' : isDark ? 'opacity-90' : 'opacity-95'
-          }`}
+          className="md:hidden absolute inset-0 w-full h-full object-cover object-center opacity-92"
         />
-      </div>
+      ) : (
+        <div
+          className="md:hidden absolute inset-x-0 bottom-0 h-[56dvh] flex items-end justify-center overflow-hidden"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
+            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
+          }}
+        >
+          <img
+            src={photoBg}
+            alt=""
+            decoding="async"
+            className={`w-[122%] max-w-none h-auto object-contain object-bottom ${
+              isDark ? 'opacity-92' : 'opacity-95'
+            }`}
+          />
+        </div>
+      )}
 
       {/* Subtle Readability Contrast Veil */}
       <div

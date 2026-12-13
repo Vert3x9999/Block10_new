@@ -46,8 +46,8 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   return (
     <div
       ref={trayRef}
-      className={`relative flex justify-center items-center gap-2 sm:gap-2.5 w-full px-2 py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
-        compactDesktop ? 'min-h-[104px]' : 'h-[104px] sm:h-[110px]'
+      className={`relative flex justify-center items-center gap-1.5 sm:gap-2.5 w-full px-1.5 sm:px-2 py-1.5 sm:py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
+        compactDesktop ? 'min-h-[102px]' : 'h-[94px] sm:h-[108px]'
       } ${isCancelHover ? 'bg-rose-500/15 ring-2 ring-rose-400/75' : ''}`}
     >
       {isCancelHover && (

@@ -19,7 +19,6 @@ export function preloadSanrioCharacter(charId: SanrioCharacterId): void {
   warmUrl(`/pets/rig/${charId}/base.png`);
   warmUrl(`/pets/rig/${charId}/eyes.png`);
   if (charId === 'badtzmaru') {
-    warmUrl('/pets/rig/badtzmaru/half_blink.png');
     warmUrl('/pets/rig/badtzmaru/blink.png');
     warmUrl('/pets/rig/badtzmaru/happy.png');
   }
@@ -48,7 +47,6 @@ export function preloadAllSanrioAssets(): void {
     warmUrl(`/tiles/${cid}/item1.webp`);
     warmUrl(`/tiles/${cid}/item2.webp`);
   }
-  warmUrl('/pets/rig/badtzmaru/half_blink.png');
   warmUrl('/pets/rig/badtzmaru/blink.png');
   warmUrl('/pets/rig/badtzmaru/happy.png');
 

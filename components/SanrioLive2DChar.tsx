@@ -65,6 +65,16 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           scheduleNext();
           return;
         }
+        if (rig.badtzEyes) {
+          // Badtz-Maru blinks directly open -> closed -> open (zero harsh half-blink seam!)
+          setBlink('closed');
+          t3 = window.setTimeout(() => {
+            if (cancelled) return;
+            setBlink('open');
+            scheduleNext();
+          }, 120);
+          return;
+        }
         setBlink('half');
         t2 = window.setTimeout(() => {
           if (cancelled) return;

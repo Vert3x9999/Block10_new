@@ -1,5 +1,6 @@
 import { BOARD_SIZE, SHAPES_TIER_1, SHAPES_TIER_2, SHAPES_TIER_3, SHAPE_COLORS } from '../constants';
 import { GridType, BoardCell, ShapeDefinition, Position, ShapeObj, LevelConfig } from '../types';
+import { SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
 
 export const createEmptyCell = (): BoardCell => ({ color: null });
 
@@ -708,10 +709,23 @@ export const generateSmartShapes = (
   const pickRandom = (pool: ShapeDefinition[]): ShapeDefinition =>
     pool[Math.floor(Math.random() * pool.length)];
 
-  const createShape = (matrix: ShapeDefinition): ShapeObj => ({
+  // Guarantee exact 1:1:1 balanced variant distribution (head / friend / emblem) in every 3-piece hand!
+  const bucketOrder = [0, 1, 2];
+  for (let i = bucketOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bucketOrder[i], bucketOrder[j]] = [bucketOrder[j], bucketOrder[i]];
+  }
+  let colorCursor = 0;
+  const pickBalancedColor = (): string => {
+    const bucket = SANRIO_BALANCED_COLOR_BUCKETS[bucketOrder[colorCursor % 3]];
+    colorCursor += 1;
+    return bucket[Math.floor(Math.random() * bucket.length)] || SHAPE_COLORS[0];
+  };
+
+  const createShape = (matrix: ShapeDefinition, fixedColor?: string): ShapeObj => ({
     id: Math.random().toString(36).slice(2, 11),
     matrix,
-    color: SHAPE_COLORS[Math.floor(Math.random() * SHAPE_COLORS.length)],
+    color: fixedColor ?? pickBalancedColor(),
   });
 
   // Always include at least one Tier 1 piece (and two when the board is very tight)
@@ -753,7 +767,8 @@ export const generateSmartShapes = (
     if (fittingCount === 0) {
       const fittingSmall = SHAPES_TIER_1.filter((m) => canShapeFitAnywhere(grid, m));
       newShapes[0] = createShape(
-        fittingSmall.length > 0 ? pickRandom(fittingSmall) : [[1]]
+        fittingSmall.length > 0 ? pickRandom(fittingSmall) : [[1]],
+        newShapes[0].color
       );
     }
   }

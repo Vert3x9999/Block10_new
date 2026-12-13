@@ -14,7 +14,7 @@ interface InteractiveCornerPetProps {
   lang: 'zh' | 'en';
   reaction?: PetReactionSignal | null;
   gazeContainerRef?: React.RefObject<HTMLDivElement>;
-  placement?: 'board-corner' | 'lobby-shelf';
+  placement?: 'board-corner' | 'lobby-shelf' | 'mobile-perch' | 'desktop-stage';
   sizeClass?: string;
 }
 
@@ -145,22 +145,35 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
   };
 
   const wrapperPos =
-    placement === 'board-corner'
-      ? 'pointer-events-auto relative lg:absolute lg:-top-12 lg:-right-3 z-30 flex flex-col items-end'
+    placement === 'mobile-perch'
+      ? 'pointer-events-auto relative z-20 flex flex-col items-end shrink-0'
+      : placement === 'desktop-stage'
+      ? 'pointer-events-auto relative z-20 flex flex-col items-center justify-center'
+      : placement === 'board-corner'
+      ? 'pointer-events-auto relative z-20 flex flex-col items-end'
       : 'pointer-events-auto relative z-20 flex flex-col items-center';
 
   const imgBox =
     sizeClass ||
-    (placement === 'board-corner'
-      ? 'w-[74px] h-[74px] sm:w-[90px] sm:h-[90px] lg:w-[106px] lg:h-[106px]'
-      : 'w-[80px] h-[80px] sm:w-[92px] sm:h-[92px]');
+    (placement === 'desktop-stage'
+      ? 'w-[132px] h-[132px] xl:w-[148px] xl:h-[148px]'
+      : placement === 'mobile-perch'
+      ? 'w-[88px] h-[88px] sm:w-[100px] sm:h-[100px]'
+      : placement === 'board-corner'
+      ? 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] lg:w-[120px] lg:h-[120px]'
+      : 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px]');
+
+  const bubblePos =
+    placement === 'mobile-perch'
+      ? '-top-2 right-[92px] sm:right-[104px]'
+      : '-top-9 left-1/2 -translate-x-1/2';
 
   return (
     <div className={wrapperPos}>
       {speechText && (
         <div
           key={`bubble-${reactKey}`}
-          className="animate-modal-enter pointer-events-none absolute -top-9 right-1 sm:right-2 z-40 px-2.5 py-1 rounded-xl bg-white/95 dark:bg-slate-900/95 border-2 border-slate-200 dark:border-white/25 shadow-[0_8px_20px_rgba(15,23,42,0.2)] text-[11px] font-extrabold text-slate-800 dark:text-white whitespace-nowrap max-w-[190px] truncate"
+          className={`animate-modal-enter pointer-events-none absolute ${bubblePos} z-40 px-2.5 py-1 rounded-xl bg-white/95 dark:bg-slate-900/95 border-2 border-slate-200 dark:border-white/25 shadow-[0_8px_20px_rgba(15,23,42,0.2)] text-[11px] font-extrabold text-slate-800 dark:text-white whitespace-nowrap max-w-[190px] truncate`}
           style={{ borderBottomColor: meta.accentHex }}
         >
           {speechText}

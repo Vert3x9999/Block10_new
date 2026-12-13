@@ -627,7 +627,7 @@ export function getThemeClasses(styleTheme: StyleThemeId): ThemeClassRecipe {
           'bg-[#DFE7F0]/95 border-[4px] border-[#CBD5E1] shadow-[0_18px_38px_rgba(30,41,59,0.14),0_6px_0_#B8C5D4] ring-1 ring-white/85 rounded-2xl',
         emptyCell:
           'bg-[#ECF1F7] border border-[#C6D2E0] shadow-inner',
-        cellRadius: 'rounded-[6px]',
+        cellRadius: 'rounded-[3px]',
         traySlot:
           'bg-white/95 border border-[#D5DFE9] shadow-sm rounded-2xl',
         traySlotSelected:
@@ -659,7 +659,7 @@ export function getThemeClasses(styleTheme: StyleThemeId): ThemeClassRecipe {
           'bg-[#DCE6D0]/95 border-[5px] border-[#84A974] shadow-[0_18px_38px_rgba(34,84,61,0.16),0_7px_0_#6B8F5B] ring-2 ring-[#F4F7EE] rounded-[24px]',
         emptyCell:
           'bg-[#EDF3E4] border border-[#B4CAA0] shadow-inner',
-        cellRadius: 'rounded-[7px]',
+        cellRadius: 'rounded-[11px]',
         traySlot:
           'bg-[#FAFDF6]/95 border border-[#C4D7B2] shadow-sm rounded-[20px]',
         traySlotSelected:
@@ -724,7 +724,7 @@ export function getThemeClasses(styleTheme: StyleThemeId): ThemeClassRecipe {
           'bg-[#0D132B]/90 border-[4px] border-indigo-400/50 shadow-[0_20px_50px_rgba(2,6,23,0.78),0_0_28px_rgba(99,102,241,0.22),0_6px_0_#1E1B4B] ring-1 ring-sky-300/30 rounded-[24px]',
         emptyCell:
           'bg-[#131C3A] border border-indigo-400/25 shadow-inner',
-        cellRadius: 'rounded-[6px]',
+        cellRadius: 'rounded-[4px]',
         traySlot:
           'bg-[#0F1733]/95 border border-indigo-400/35 shadow-md rounded-[22px]',
         traySlotSelected:

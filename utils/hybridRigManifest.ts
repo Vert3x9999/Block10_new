@@ -119,7 +119,6 @@ export const HYBRID_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = {
   badtzmaru: {
     baseSrc: '/pets/rig/badtzmaru/base.png',
     eyesSrc: '/pets/rig/badtzmaru/eyes.png',
-    halfBlinkSrc: '/pets/rig/badtzmaru/half_blink.png',
     blinkSrc: '/pets/rig/badtzmaru/blink.png',
     happySrc: '/pets/rig/badtzmaru/happy.png',
     eyeBoxes: [
@@ -128,7 +127,7 @@ export const HYBRID_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = {
     ],
     enclosedEyes: true,
     badtzEyes: true,
-    outline: '#F8FAFC',
+    outline: '#CBD5E1',
     lidFill: '#231815',
     blush: [],
   },

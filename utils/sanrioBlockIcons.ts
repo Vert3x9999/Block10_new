@@ -11,23 +11,34 @@ export interface SanrioHeadTileLayers {
 }
 
 /**
- * Deterministic balanced mapping across the 8 standard SHAPE_COLORS:
- * - 50% Official Straight-On Character Head with animated moving eyes & blinking!
- * - 25% Signature 2D Sanrio Item #1 (`item1.webp`)
- * - 25% Signature 2D Sanrio Item #2 (`item2.webp`)
+ * Balanced 3-bucket mapping across all 8 SHAPE_COLORS so every dealt 3-piece tray
+ * contains an exact 1 : 1 : 1 distribution of:
+ * - Official Character Head (`head.webp`)
+ * - Official Friend Companion (`item1.webp`)
+ * - Official Signature Emblem (`item2.webp`)
  */
+export const SANRIO_BALANCED_COLOR_BUCKETS: readonly [
+  readonly string[],
+  readonly string[],
+  readonly string[],
+] = [
+  ['#ef4444', '#3b82f6', '#eab308'], // head
+  ['#f97316', '#22c55e', '#ec4899'], // item1
+  ['#06b6d4', '#8b5cf6'],            // item2
+] as const;
+
 const BASE_COLOR_VARIANT_MAP: Record<string, SanrioTileVariant> = {
   '#ef4444': 'head',
   '#3b82f6': 'head',
   '#eab308': 'head',
-  '#ec4899': 'head',
   '#f97316': 'item1',
   '#22c55e': 'item1',
+  '#ec4899': 'item1',
   '#06b6d4': 'item2',
   '#8b5cf6': 'item2',
 };
 
-const FALLBACK_CYCLE: readonly SanrioTileVariant[] = ['head', 'head', 'item1', 'item2'];
+const FALLBACK_CYCLE: readonly SanrioTileVariant[] = ['head', 'item1', 'item2'];
 
 export function getSanrioTileVariant(colorHex: string): SanrioTileVariant {
   const clean = colorHex.trim().toLowerCase();

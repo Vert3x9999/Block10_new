@@ -66,15 +66,15 @@
     0 18px 46px rgba(245, 158, 11, 0.32) !important;
 }
 
-/* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC */
+/* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC (generous chunky cells on phones!) */
 .board-grid-size {
-  width: min(92vw, 46dvh, 368px);
-  height: min(92vw, 46dvh, 368px);
+  width: min(94vw, 49dvh, 396px);
+  height: min(94vw, 49dvh, 396px);
 }
 @media (min-width: 640px) {
   .board-grid-size {
-    width: min(82vw, 54dvh, 432px);
-    height: min(82vw, 54dvh, 432px);
+    width: min(84vw, 55dvh, 450px);
+    height: min(84vw, 55dvh, 450px);
   }
 }
 @media (min-width: 1024px) {
@@ -662,17 +662,20 @@
   background-position: 50% 50%, 50% 50%;
   background-repeat: no-repeat, no-repeat;
 }
-.sanrio-look-a {
-  animation: tile-head-idle-look-a 6.8s ease-in-out infinite;
-  animation-delay: var(--tile-look-delay, 0s);
-}
-.sanrio-look-b {
-  animation: tile-head-idle-look-b 7.6s ease-in-out infinite;
-  animation-delay: var(--tile-look-delay, 0s);
-}
-.sanrio-look-c {
-  animation: tile-head-idle-look-c 8.4s ease-in-out infinite;
-  animation-delay: var(--tile-look-delay, 0s);
+/* Mobile / touch devices keep eyes cleanly centered (blink + happy only); desktop hovers get subtle idle glancing */
+@media (min-width: 768px) and (hover: hover) {
+  .sanrio-look-a {
+    animation: tile-head-idle-look-a 6.8s ease-in-out infinite;
+    animation-delay: var(--tile-look-delay, 0s);
+  }
+  .sanrio-look-b {
+    animation: tile-head-idle-look-b 7.6s ease-in-out infinite;
+    animation-delay: var(--tile-look-delay, 0s);
+  }
+  .sanrio-look-c {
+    animation: tile-head-idle-look-c 8.4s ease-in-out infinite;
+    animation-delay: var(--tile-look-delay, 0s);
+  }
 }
 .sanrio-head-cell::after {
   content: '';
