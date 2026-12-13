@@ -48,12 +48,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '美樂蒂・凱蒂貓・酷洛米完美圓潤完整大頭 × 酷企鵝柔順眨眼 × 1:1:1 均勻發牌'
-          : 'Unbroken Official Heads × Subtle Badtz Blink × Exact 1:1:1 Tile Balance',
+          ? '8 位陪伴寵物像素對齊重繪 × 氣泡零壓字 × 專屬溫和被動技能登場'
+          : 'Pixel-Aligned 8 Pet Eyes × Zero-Overlap Bubbles × 8 Gentle Passive Skills',
       desc:
         lang === 'zh'
-          ? '美樂蒂、凱蒂貓與酷洛米頭像全面替換為無接縫完整輪廓與微笑嘴巴；移除酷企鵝突兀半眨眼條紋改為柔順閉眼；每次三格發牌嚴格 1:1:1 均勻分配「角色大頭・官方搭檔・專屬徽記」，不再滿盤重複！'
-          : 'Rebuilt My Melody, Hello Kitty & Kuromi heads with unbroken outlines and smiles, refined Badtz-Maru’s blink smoothly, and balanced every 3-piece deal 1:1:1 across Head, Friend & Emblem!',
+          ? '人魚漢頓、帕恰狗、大耳狗等全 8 位寵物眨眼／笑眼依頭部傾斜角度逐像素重製（徹底消除白邊與偏移），取消過快的跟隨滑鼠眼神；大耳狗放大並強化線條清晰度；首頁與遊玩區對話框皆改為不遮擋、不裁切設計，並新增 8 種不破壞平衡的可愛被動技能與點擊愛心互動！'
+          : 'Rebuilt all 8 pets’ blink & happy eyes pixel-aligned to each head tilt, enlarged & sharpened Cinnamoroll, removed overly fast mouse eye-tracking, fixed all speech bubble clipping/overlap, and added 8 balanced passive companion skills + heart-burst petting!',
     },
     {
       icon: Compass,
@@ -61,25 +61,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/30',
       title:
         lang === 'zh'
-          ? '托盤與手機端靜止眼神專注遊玩 × 手機放大棋盤與不遮擋陪伴寵物'
-          : 'Calm Fixed Tray & Mobile Eyes × Larger Unobstructed Pet & Board',
+          ? '電腦版滑鼠拖曳與點放吸附精準度全面修復'
+          : 'Precision Desktop Mouse Drag & Click Placement Fix',
       desc:
         lang === 'zh'
-          ? '托盤內與手機端棋盤的角色眼睛固定居中（僅保留自然眨眼與消行笑眼）；陪伴寵物全面移出棋盤放置區外並升級放大展示，手機棋盤同步放大更順手！'
-          : 'Tray & mobile board eyes stay cleanly centered (blink + happy clear only), while companion pets now perch larger completely outside the placement grid and tray.',
+          ? '徹底修正電腦版右側托盤高度誤觸取消判定、點擊方塊留白處導致吸附位移 2~3 格、以及懸停預覽與點擊落子基準不一致的問題，現在滑鼠指哪就精準吸哪！'
+          : 'Fixed desktop right-sidebar cancel-zone false positives, centered mouse grab anchor across scale ratios, and unified hover preview + click-to-place snapping with crisp precision hysteresis.',
     },
     {
       icon: Palette,
-      accent: 'text-emerald-500',
-      bg: 'bg-emerald-500/15 border-emerald-400/35',
+      accent: 'text-indigo-500',
+      bg: 'bg-indigo-500/15 border-indigo-400/35',
       title:
         lang === 'zh'
-          ? '5 款原生主題 1080p 美術背景全面重繪 × 5 種截然不同方塊工藝'
-          : '5 Redesigned 1080p Native Theme Worlds × 5 Distinct Block Crafts',
+          ? '極境星雲方塊全面進化：立體光暈土星・黃金星辰・紫晶彎月・流星彗星'
+          : 'Cosmic Nebula Blocks: Glowing Planets, Golden Stars, Moons & Comets',
       desc:
         lang === 'zh'
-          ? '玩具盒工坊、北歐峽灣、京都抹茶茶庭、阿瑪菲海岸落日、極境深空觀測站 5 大背景全數高質感重繪，方塊材質同步區隔為立體積木圓粒、北歐雕刻霧框、京都釉面和菓圓磚、落日琉璃光帶與深空霓虹黑曜晶塊！'
-          : 'All 5 native backdrops redesigned at 1920x1080 alongside 5 unmistakable physical block crafts: Studded Toy Brick, Carved Nordic Slate, Glazed Kyoto Pebble, Sunset Sea-Glass & Obsidian Nebula Crystal.',
+          ? '星雲主題方塊從幾何晶塊升級為 2× 超採樣 Retina 宇宙星體造型——土星環星球、八芒光輝金星、紫晶新月與玫瑰藍彗星，搭配星光消行掃光帶特效超夢幻！'
+          : 'Upgraded Nebula blocks to Retina 256×256 die-cut Saturn planets, golden faceted stars, amethyst crescent moons & blazing comets paired with luminous line-clear starlight sweep ribbons.',
     },
     {
       icon: Crown,
@@ -87,12 +87,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '經典原味木魚外型回歸 × Bug 回報與開發者雲端後台'
-          : 'Authentic Classic Wooden Fish Silhouette × Bug Report & Dev Inbox',
+          ? '消行星光掃光帶 × 摸寵物愛心互動'
+          : 'Line-Clear Starlight Sweep Ribbons & Petting Heart Bursts',
       desc:
         lang === 'zh'
-          ? '木魚重繪為經典一眼認出的水滴開口樟木造型並保留金色聲波連叩特效；登入頁、首頁與設定皆內建 Bug 回報箱與開發者後台！'
-          : 'Redesigned the Wooden Fish to the unmistakable classic teardrop camphor-wood silhouette with golden soundwaves, alongside the full Bug Report & Developer Admin Inbox.',
+          ? '每當整行／整列消除時，盤面將瞬間劃過純 GPU 加速星光流光帶；點擊陪伴寵物會冒出角色專屬配色愛心並觸發可愛應援語錄！'
+          : 'Clearing rows or columns now fires GPU-only luminous starlight sweep ribbons across the board, while tapping your companion launches colored affection hearts!',
     },
   ];
 

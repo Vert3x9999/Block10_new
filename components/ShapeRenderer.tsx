@@ -2,6 +2,7 @@ import React, { useId } from 'react';
 import { ShapeDefinition, StyleThemeId } from '../types';
 import { isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
 import {
+  getNebulaTileImageUrl,
   getSanrioHeadTileLayers,
   getSanrioTileImageUrl,
   isSanrioHeadVariant,
@@ -100,14 +101,46 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
     );
   }
 
+  if (id === 'nebula') {
+    const cosmicUrl = getNebulaTileImageUrl(color);
+    return (
+      <div
+        className={`grid select-none ${className}`}
+        style={{
+          width,
+          height,
+          gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+          gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+          pointerEvents: 'none',
+        }}
+      >
+        {matrix.map((row, r) =>
+          row.map((cell, c) => {
+            if (cell !== 1) return <div key={`${r}-${c}`} />;
+            return (
+              <img
+                key={`${r}-${c}`}
+                src={cosmicUrl}
+                alt=""
+                loading="eager"
+                decoding="async"
+                draggable={false}
+                onError={retryImageOnError}
+                className="w-full h-full object-contain block select-none"
+              />
+            );
+          })
+        )}
+      </div>
+    );
+  }
+
   const themedColor = mapThemeBlockColor(color, id) || color;
-  const topColor = shadeHex(themedColor, id === 'nebula' ? 0.3 : id === 'sunset' ? 0.26 : 0.18);
-  const bottomColor = shadeHex(themedColor, id === 'nebula' ? -0.34 : -0.18);
+  const topColor = shadeHex(themedColor, id === 'sunset' ? 0.26 : 0.18);
+  const bottomColor = shadeHex(themedColor, -0.18);
   const rx =
     id === 'nordic'
       ? 1.8
-      : id === 'nebula'
-      ? 2.4
       : id === 'matcha'
       ? 6.4
       : id === 'sunset'
@@ -144,17 +177,14 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                 height="18"
                 rx={rx}
                 fill={`url(#blk-${uid})`}
-                fillOpacity={id === 'nebula' ? 0.96 : 1}
                 stroke={
-                  id === 'nebula'
-                    ? shadeHex(themedColor, 0.48)
-                    : id === 'matcha'
+                  id === 'matcha'
                     ? 'rgba(255,252,235,0.65)'
                     : id === 'sunset'
                     ? 'rgba(255,247,237,0.55)'
                     : 'rgba(0,0,0,0.16)'
                 }
-                strokeWidth={id === 'nebula' || id === 'matcha' ? '1.3' : '0.95'}
+                strokeWidth={id === 'matcha' ? '1.3' : '0.95'}
               />
               {/* Distinct Material Geometry per Native Theme */}
               {id === 'toybox' && (
@@ -233,29 +263,6 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                   />
                   <rect x={x + 2.4} y={y + 14.3} width="13.2" height="2.2" rx="1.1" fill="rgba(254,240,138,0.52)" />
                   <circle cx={x + 5.5} cy={y + 5.2} r="1.4" fill="rgba(255,255,255,0.85)" />
-                </>
-              )}
-              {id === 'nebula' && (
-                <>
-                  {/* Faceted obsidian-core starlight crystal + diamond facet + 4-pt star glint */}
-                  <rect
-                    x={x + 3.2}
-                    y={y + 3.2}
-                    width="11.6"
-                    height="11.6"
-                    rx="1.4"
-                    fill={shadeHex(themedColor, -0.46)}
-                    stroke="rgba(255,255,255,0.36)"
-                    strokeWidth="0.7"
-                  />
-                  <polygon
-                    points={`${x + 1.5},${y + 1.5} ${x + 16.5},${y + 1.5} ${x + 1.5},${y + 12.5}`}
-                    fill="rgba(255,255,255,0.26)"
-                  />
-                  <path
-                    d={`M ${x + 13.6} ${y + 11.2} L ${x + 14.3} ${y + 13} L ${x + 16.1} ${y + 13.7} L ${x + 14.3} ${y + 14.4} L ${x + 13.6} ${y + 16.2} L ${x + 12.9} ${y + 14.4} L ${x + 11.1} ${y + 13.7} L ${x + 12.9} ${y + 13} Z`}
-                    fill="#FEF08A"
-                  />
                 </>
               )}
             </g>

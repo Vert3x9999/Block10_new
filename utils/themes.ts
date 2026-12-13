@@ -174,12 +174,12 @@ export const BASIC_THEMES: StyleThemeConfig[] = [
     isDark: true,
     name: { en: 'Cosmic Nebula V2', zh: '極境星雲深空 V2' },
     subtitle: {
-      en: 'Animated Starfield & Obsidian Prism',
-      zh: '漂移動態星塵 × 黑曜極光琉璃',
+      en: 'Planets, Stars, Crescent Moons & Comets',
+      zh: '璀璨星河背景 × 星球・星辰・彎月・彗星方塊',
     },
     description: {
-      en: 'Deep nocturnal cosmos with drifting starlight behind beveled obsidian glass and radiant nova gems.',
-      zh: '深邃宇宙搭配動態星塵流光，黑曜槽面內嵌高對比極光晶塊，夜玩護眼又耀眼。',
+      en: 'Deep nocturnal cosmos with drifting starlight behind beveled obsidian glass and glowing die-cut Planet, Star, Moon & Comet tiles.',
+      zh: '深邃宇宙搭配動態星塵流光，黑曜槽面鑲嵌立體光暈土星、金星、紫晶彎月與流星彗星方塊，夜玩護眼又耀眼。',
     },
     previewColors: ['#38BDF8', '#A855F7', '#F43F5E', '#34D399'],
     artBg: '/themes/nebula-bg.webp',

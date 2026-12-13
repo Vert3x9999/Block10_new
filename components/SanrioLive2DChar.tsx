@@ -14,17 +14,7 @@ interface SanrioLive2DCharProps {
   className?: string;
 }
 
-const gazeStyle = (
-  interactive: boolean,
-  multX: number,
-  multY: number = multX
-): React.CSSProperties =>
-  interactive
-    ? {
-        transform: `translate3d(calc(var(--pet-lx, 0px) * ${multX}), calc(var(--pet-ly, 0px) * ${multY}), 0)`,
-        transition: 'transform 120ms ease-out',
-      }
-    : {};
+const gazeStyle = (): React.CSSProperties => ({});
 
 /**
  * 100% Untouched Original Artwork + Eyes-Only Facial Expression Companion:
@@ -65,14 +55,14 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           scheduleNext();
           return;
         }
-        if (rig.badtzEyes) {
-          // Badtz-Maru blinks directly open -> closed -> open (zero harsh half-blink seam!)
+        if (rig.blinkSrc) {
+          // Clean direct bitmap blink open -> closed -> open across all 8 pixel-aligned rigs
           setBlink('closed');
           t3 = window.setTimeout(() => {
             if (cancelled) return;
             setBlink('open');
             scheduleNext();
-          }, 120);
+          }, 135);
           return;
         }
         setBlink('half');
@@ -104,9 +94,8 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
 
   const isHappy = mood === 'happy';
   const showOpenEyes = !isHappy && blink !== 'closed';
-  const trackMultX = rig.badtzEyes ? 0.42 : rig.enclosedEyes ? 0.52 : 0.26;
-  const trackMultY = rig.badtzEyes ? 0.24 : trackMultX;
   const hasBitmapExpressions = Boolean(rig.blinkSrc && rig.happySrc);
+  void interactive;
 
   return (
     <div
@@ -125,7 +114,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
         className="w-full h-full object-contain pointer-events-none select-none block"
       />
 
-      {/* Exact Official Open Eyes / Real-Time Gaze Tracking Pupils — Standard Eager HTML <img> */}
+      {/* Exact Official Open Eyes (Calm Fixed Position — Zero Pointer Darting!) */}
       {showOpenEyes && (
         <img
           src={rig.eyesSrc}
@@ -135,7 +124,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           decoding="async"
           draggable={false}
           onError={retryImageOnError}
-          style={gazeStyle(interactive, trackMultX, trackMultY)}
+          style={gazeStyle()}
           className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
         />
       )}

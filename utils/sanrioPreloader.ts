@@ -18,10 +18,8 @@ const warmUrl = (url: string) => {
 export function preloadSanrioCharacter(charId: SanrioCharacterId): void {
   warmUrl(`/pets/rig/${charId}/base.png`);
   warmUrl(`/pets/rig/${charId}/eyes.png`);
-  if (charId === 'badtzmaru') {
-    warmUrl('/pets/rig/badtzmaru/blink.png');
-    warmUrl('/pets/rig/badtzmaru/happy.png');
-  }
+  warmUrl(`/pets/rig/${charId}/blink.png`);
+  warmUrl(`/pets/rig/${charId}/happy.png`);
   warmUrl(`/tiles/${charId}/head.webp`);
   warmUrl(`/tiles/${charId}/head_base.webp`);
   warmUrl(`/tiles/${charId}/head_eyes.webp`);
@@ -39,16 +37,20 @@ export function preloadAllSanrioAssets(): void {
   if (typeof window === 'undefined' || globalPreloadStarted) return;
   globalPreloadStarted = true;
 
-  // Priority 1: Immediately warm all 8 pets + Wardrobe 3-charm preview strips
+  // Priority 1: Immediately warm all 8 pets + Wardrobe 3-charm preview strips + Nebula cosmic tiles
   for (const cid of SANRIO_CHARACTER_IDS) {
     warmUrl(`/pets/rig/${cid}/base.png`);
     warmUrl(`/pets/rig/${cid}/eyes.png`);
+    warmUrl(`/pets/rig/${cid}/blink.png`);
+    warmUrl(`/pets/rig/${cid}/happy.png`);
     warmUrl(`/tiles/${cid}/head.webp`);
     warmUrl(`/tiles/${cid}/item1.webp`);
     warmUrl(`/tiles/${cid}/item2.webp`);
   }
-  warmUrl('/pets/rig/badtzmaru/blink.png');
-  warmUrl('/pets/rig/badtzmaru/happy.png');
+  warmUrl('/tiles/nebula/planet.webp');
+  warmUrl('/tiles/nebula/star.webp');
+  warmUrl('/tiles/nebula/moon.webp');
+  warmUrl('/tiles/nebula/comet.webp');
 
   // Priority 2: Warm animated eye/blink/happy layers & official Sanrio backdrops cleanly right after first paint
   const warmAnimLayers = () => {

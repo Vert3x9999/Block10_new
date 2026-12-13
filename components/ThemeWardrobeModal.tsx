@@ -41,10 +41,12 @@ import {
 } from '../utils/themes';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
 import {
+  getNebulaTileImageUrl,
   getSanrioAllTileUrls,
   getSanrioHeadTileLayers,
   getSanrioTileImageUrl,
   isSanrioHeadVariant,
+  NEBULA_ALL_TILE_URLS,
 } from '../utils/sanrioBlockIcons';
 import { retryImageOnError } from '../utils/sanrioPreloader';
 import { t } from '../utils/translations';
@@ -117,6 +119,20 @@ const MiniBoardTilePreview: React.FC<{
                   className="w-full h-full"
                   style={{
                     backgroundImage: `url("${getSanrioTileImageUrl(sanrioBlock, raw)}")`,
+                    backgroundSize: '100% 100%',
+                    backgroundPosition: 'center',
+                    backgroundRepeat: 'no-repeat',
+                  }}
+                />
+              );
+            }
+            if (normBlock === 'nebula') {
+              return (
+                <div
+                  key={`${r}-${c}`}
+                  className="w-full h-full"
+                  style={{
+                    backgroundImage: `url("${getNebulaTileImageUrl(raw)}")`,
                     backgroundSize: '100% 100%',
                     backgroundPosition: 'center',
                     backgroundRepeat: 'no-repeat',
@@ -291,6 +307,27 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           src={tileUrl}
                           alt={`${cfg.name.zh} tile ${i + 1}`}
                           className={i === 0 ? 'w-9 h-9 object-contain' : 'w-7 h-7 object-contain'}
+                          loading="eager"
+                          decoding="async"
+                          draggable={false}
+                          onError={retryImageOnError}
+                        />
+                      ))}
+                    </div>
+                  ) : slot === 'blocks' && cfg.id === 'nebula' ? (
+                    <div
+                      className="h-12 px-1.5 rounded-2xl border border-indigo-400/45 flex items-center gap-0.5 shrink-0 shadow-inner"
+                      style={{
+                        background:
+                          'linear-gradient(135deg, rgba(15,23,42,0.92), rgba(49,46,129,0.88))',
+                      }}
+                    >
+                      {NEBULA_ALL_TILE_URLS.map((tileUrl, i) => (
+                        <img
+                          key={tileUrl}
+                          src={tileUrl}
+                          alt={`Nebula cosmic tile ${i + 1}`}
+                          className="w-7 h-7 object-contain"
                           loading="eager"
                           decoding="async"
                           draggable={false}
@@ -684,8 +721,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                   </h3>
                   <p className="text-xs opacity-75">
                     {lang === 'zh'
-                      ? '100% 完整保留官方原圖與原始比例（絕不切裂身軀或變形），專注打造自然眨眼、眼神跟隨與消行開心笑眼互動！'
-                      : '100% intact official artwork & proportions (zero cuts or warping), animating strictly natural blinking, eye tracking & happy smiling eyes!'}
+                      ? '100% 完整保留官方原圖與自然眨眼／開心笑眼動畫，點擊還能觸發愛心互動；每位寵物都附帶專屬「溫和被動技能」，裝備即可生效！'
+                      : '100% intact official artwork with natural blinking, happy smiles & heart bursts on tap — each companion grants a gentle passive skill when equipped!'}
                   </p>
                 </div>
                 <button
@@ -718,12 +755,26 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                       <div className={owned ? '' : 'opacity-90'}>
                         <SanrioLive2DChar charId={cid} animated className="w-20 h-20" />
                       </div>
-                      <div className="w-full">
+                      <div className="w-full space-y-1">
                         <div className="text-sm font-black truncate">
                           {lang === 'zh' ? meta.nameZh : meta.nameEn}
                         </div>
                         <div className="text-[10px] font-bold opacity-70 truncate">
                           {lang === 'zh' ? meta.titleZh : meta.titleEn}
+                        </div>
+                        <div
+                          className="mt-1 px-2 py-1 rounded-xl text-[10px] leading-tight border"
+                          style={{
+                            backgroundColor: `${meta.accentHex}14`,
+                            borderColor: `${meta.accentHex}45`,
+                          }}
+                        >
+                          <div className="font-black truncate" style={{ color: meta.accentHex }}>
+                            ✦ {lang === 'zh' ? meta.skillNameZh : meta.skillNameEn}
+                          </div>
+                          <div className="text-[9.5px] opacity-85 mt-0.5 line-clamp-2">
+                            {lang === 'zh' ? meta.skillDescZh : meta.skillDescEn}
+                          </div>
                         </div>
                       </div>
                       {owned ? (

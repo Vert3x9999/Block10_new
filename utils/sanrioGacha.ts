@@ -100,6 +100,10 @@ export interface SanrioCharacterMeta {
   nameEn: string;
   titleZh: string;
   titleEn: string;
+  skillNameZh: string;
+  skillNameEn: string;
+  skillDescZh: string;
+  skillDescEn: string;
   petImg: string;
   accentHex: string;
   secondaryHex: string;
@@ -119,6 +123,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Cinnamoroll',
     titleZh: '軟綿雲朵小飛犬',
     titleEn: 'Cloud Pup Ambassador',
+    skillNameZh: '雲朵護航',
+    skillNameEn: 'Cloud Grace',
+    skillDescZh: '連擊緩衝多 +1 步（3 步內不斷連）',
+    skillDescEn: '+1 combo grace turn (3 turns)',
     petImg: '/pets/cinnamoroll.webp',
     accentHex: '#38BDF8',
     secondaryHex: '#BAE6FD',
@@ -136,6 +144,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'My Melody',
     titleZh: '森林甜心烘焙師',
     titleEn: 'Sweet Meadow Baker',
+    skillNameZh: '草莓甜心',
+    skillNameEn: 'Berry Sweet',
+    skillDescZh: '每次消行額外獲得 +8% 分數',
+    skillDescEn: '+8% bonus score on every clear',
     petImg: '/pets/mymelody.webp',
     accentHex: '#F472B6',
     secondaryHex: '#A5E3FF',
@@ -153,6 +165,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Kuromi',
     titleZh: '叛逆小惡魔頭領',
     titleEn: 'Cheeky Jester Queen',
+    skillNameZh: '叛逆爆擊',
+    skillNameEn: 'Jester Crit',
+    skillDescZh: '雙行以上多消額外 +15% 爆發分',
+    skillDescEn: '+15% score on 2+ multi-line clears',
     petImg: '/pets/kuromi.webp',
     accentHex: '#EC4899',
     secondaryHex: '#A855F7',
@@ -170,6 +186,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Pompompurin',
     titleZh: '焦糖布丁鑑賞家',
     titleEn: 'Caramel Nap Champion',
+    skillNameZh: '焦糖聚寶',
+    skillNameEn: 'Caramel Mint',
+    skillDescZh: '過關金幣 +15% · 每消 5 行額外 +2 金幣',
+    skillDescEn: '+15% stage coins & +2 coins / 5 lines',
     petImg: '/pets/pompompurin.webp',
     accentHex: '#F59E0B',
     secondaryHex: '#FDE68A',
@@ -187,6 +207,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Pochacco',
     titleZh: '元氣運動冠軍犬',
     titleEn: 'Varsity Dash Pup',
+    skillNameZh: '活力充能',
+    skillNameEn: 'Dash Charge',
+    skillDescZh: 'Fever 超載蓄力速度 +25%',
+    skillDescEn: '+25% faster Fever overdrive charge',
     petImg: '/pets/pochacco.webp',
     accentHex: '#EF4444',
     secondaryHex: '#F1F5F9',
@@ -204,6 +228,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Hangyodon',
     titleZh: '深海喜劇浪漫派',
     titleEn: 'Lagoon Comedian',
+    skillNameZh: '幸運小百合',
+    skillNameEn: 'Sayuri Charm',
+    skillDescZh: '每放 6 塊自動 +2 功德（默默生金幣）',
+    skillDescEn: '+2 automatic Merit every 6 placements',
     petImg: '/pets/hangyodon.webp',
     accentHex: '#06B6D4',
     secondaryHex: '#F472B6',
@@ -221,6 +249,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Hello Kitty',
     titleZh: '經典蘋果派甜心',
     titleEn: 'Apple Pie Icon',
+    skillNameZh: '蝴蝶結祝福',
+    skillNameEn: 'Ribbon Hint',
+    skillDescZh: '每局第 1 次使用提示免費不扣道具',
+    skillDescEn: '1st Hint every match is completely free',
     petImg: '/pets/hellokitty.webp',
     accentHex: '#EF4444',
     secondaryHex: '#3B82F6',
@@ -238,6 +270,10 @@ export const SANRIO_CHARACTER_META: Record<SanrioCharacterId, SanrioCharacterMet
     nameEn: 'Badtz-Maru',
     titleZh: 'XO 街頭酷帥老大',
     titleEn: 'XO Street Boss',
+    skillNameZh: '酷炫連擊',
+    skillNameEn: 'XO Streak',
+    skillDescZh: '每次連擊額外 +120 酷炫紅利分',
+    skillDescEn: '+120 bonus points on every Combo clear',
     petImg: '/pets/badtzmaru.webp',
     accentHex: '#FACC15',
     secondaryHex: '#334155',

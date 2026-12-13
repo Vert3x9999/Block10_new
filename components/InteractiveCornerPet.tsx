@@ -6,7 +6,8 @@ import SanrioLive2DChar from './SanrioLive2DChar';
 
 export interface PetReactionSignal {
   id: number;
-  type: 'place' | 'clear' | 'combo' | 'fever' | 'perfect';
+  type: 'place' | 'clear' | 'combo' | 'fever' | 'perfect' | 'skill';
+  skillToast?: string;
 }
 
 interface InteractiveCornerPetProps {
@@ -16,6 +17,7 @@ interface InteractiveCornerPetProps {
   gazeContainerRef?: React.RefObject<HTMLDivElement>;
   placement?: 'board-corner' | 'lobby-shelf' | 'mobile-perch' | 'desktop-stage';
   sizeClass?: string;
+  showSkillBadge?: boolean;
 }
 
 const AmbientPropAccent: React.FC<{ petId: SanrioCharacterId }> = ({ petId }) => {
@@ -73,9 +75,11 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
   gazeContainerRef,
   placement = 'board-corner',
   sizeClass,
+  showSkillBadge = false,
 }) => {
   const [speechText, setSpeechText] = useState<string | null>(null);
   const [reactKey, setReactKey] = useState(0);
+  const [heartBurstKey, setHeartBurstKey] = useState(0);
   const [isReacting, setIsReacting] = useState(false);
   const speechTimerRef = useRef<number | null>(null);
   const reactTimerRef = useRef<number | null>(null);
@@ -110,6 +114,12 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
     const meta = SANRIO_CHARACTER_META[petId];
     if (!meta) return;
 
+    if (reaction.type === 'skill' && reaction.skillToast) {
+      triggerJump();
+      showBubble(reaction.skillToast, 2200);
+      return;
+    }
+
     if (
       reaction.type === 'clear' ||
       reaction.type === 'combo' ||
@@ -118,7 +128,7 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
     ) {
       triggerJump();
       const lines = lang === 'zh' ? meta.clearLinesZh : meta.clearLinesEn;
-      const picked = lines[reaction.id % lines.length];
+      const picked = reaction.skillToast || lines[reaction.id % lines.length];
       showBubble(picked, 2400);
     }
   }, [reaction, petId, lang]);
@@ -131,6 +141,7 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
     e.stopPropagation();
     playPetChimeSound(petId);
     triggerJump();
+    setHeartBurstKey((k) => k + 1);
     tapCountRef.current += 1;
     const pool =
       tapCountRef.current % 3 === 0
@@ -148,32 +159,54 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
     placement === 'mobile-perch'
       ? 'pointer-events-auto relative z-20 flex flex-col items-end shrink-0'
       : placement === 'desktop-stage'
-      ? 'pointer-events-auto relative z-20 flex flex-col items-center justify-center'
+      ? 'pointer-events-auto relative z-20 w-full flex flex-col items-center justify-center gap-1'
       : placement === 'board-corner'
       ? 'pointer-events-auto relative z-20 flex flex-col items-end'
-      : 'pointer-events-auto relative z-20 flex flex-col items-center';
+      : 'pointer-events-auto relative z-20 flex flex-col items-end';
 
   const imgBox =
     sizeClass ||
     (placement === 'desktop-stage'
-      ? 'w-[132px] h-[132px] xl:w-[148px] xl:h-[148px]'
+      ? 'w-[136px] h-[136px] xl:w-[148px] xl:h-[148px]'
       : placement === 'mobile-perch'
       ? 'w-[88px] h-[88px] sm:w-[100px] sm:h-[100px]'
-      : placement === 'board-corner'
-      ? 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] lg:w-[120px] lg:h-[120px]'
-      : 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px]');
+      : placement === 'lobby-shelf'
+      ? 'w-[76px] h-[76px] sm:w-[86px] sm:h-[86px]'
+      : 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] lg:w-[120px] lg:h-[120px]');
 
-  const bubblePos =
+  const isInlineBubble = placement === 'desktop-stage';
+  // Non-clipping right-aligned bubbles for lobby-shelf & mobile-perch!
+  const floatingBubblePos =
     placement === 'mobile-perch'
-      ? '-top-2 right-[92px] sm:right-[104px]'
-      : '-top-9 left-1/2 -translate-x-1/2';
+      ? 'bottom-6 right-[92px] sm:right-[106px]'
+      : '-top-11 right-0';
 
   return (
     <div className={wrapperPos}>
-      {speechText && (
+      {/* Dedicated Non-Overlapping Inline Bubble Slot for Desktop Stage */}
+      {isInlineBubble && (
+        <div className="min-h-[30px] w-full flex items-center justify-center px-1">
+          {speechText ? (
+            <div
+              key={`bubble-${reactKey}`}
+              className="animate-modal-enter pointer-events-none px-2.5 py-1 rounded-xl bg-white/95 dark:bg-slate-900/95 border-2 border-slate-200 dark:border-white/25 shadow-[0_6px_16px_rgba(15,23,42,0.16)] text-[11px] font-extrabold text-slate-800 dark:text-white text-center leading-tight max-w-full truncate"
+              style={{ borderBottomColor: meta.accentHex }}
+            >
+              {speechText}
+            </div>
+          ) : (
+            <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
+              {lang === 'zh' ? meta.nameZh : meta.nameEn}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Floating Right-Anchored Bubble for Lobby Shelf & Mobile Perch (Zero Card Clipping!) */}
+      {!isInlineBubble && speechText && (
         <div
           key={`bubble-${reactKey}`}
-          className={`animate-modal-enter pointer-events-none absolute ${bubblePos} z-40 px-2.5 py-1 rounded-xl bg-white/95 dark:bg-slate-900/95 border-2 border-slate-200 dark:border-white/25 shadow-[0_8px_20px_rgba(15,23,42,0.2)] text-[11px] font-extrabold text-slate-800 dark:text-white whitespace-nowrap max-w-[190px] truncate`}
+          className={`animate-modal-enter pointer-events-none absolute ${floatingBubblePos} z-40 px-2.5 py-1 rounded-xl bg-white/95 dark:bg-slate-900/95 border-2 border-slate-200 dark:border-white/25 shadow-[0_8px_20px_rgba(15,23,42,0.2)] text-[11px] font-extrabold text-slate-800 dark:text-white whitespace-nowrap max-w-[205px] truncate`}
           style={{ borderBottomColor: meta.accentHex }}
         >
           {speechText}
@@ -195,6 +228,29 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
           <AmbientPropAccent petId={petId} />
         </span>
 
+        {/* Delightful Affection Heart/Star Burst on Petting! */}
+        {heartBurstKey > 0 && (
+          <div key={`hb-${heartBurstKey}`} className="pointer-events-none absolute -top-2 inset-x-0 flex justify-center z-30">
+            {[
+              { hx: '-14px', delay: '0ms' },
+              { hx: '0px', delay: '60ms' },
+              { hx: '14px', delay: '120ms' },
+            ].map((p, i) => (
+              <svg
+                key={i}
+                viewBox="0 0 24 24"
+                className="animate-pet-heart-pop w-3.5 h-3.5 absolute"
+                style={{ '--hx': p.hx, animationDelay: p.delay } as React.CSSProperties}
+              >
+                <path
+                  d="M12 21s-7-4.5-9.2-9C1 8.4 3.5 5 7 5c2 0 3.7 1.1 5 2.8C13.3 6.1 15 5 17 5c3.5 0 6 3.4 4.2 7-2.2 4.5-9.2 9-9.2 9z"
+                  fill={i === 1 ? '#F472B6' : meta.accentHex}
+                />
+              </svg>
+            ))}
+          </div>
+        )}
+
         {/* Grounded contact shadow under mascot */}
         <div
           className="pointer-events-none absolute -bottom-1 w-[62%] h-2.5 rounded-full opacity-35"
@@ -214,11 +270,26 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
             charId={petId}
             mood={isReacting ? 'happy' : speechText ? 'talking' : 'idle'}
             animated
-            interactive
+            interactive={false}
             className={imgBox}
           />
         </div>
       </button>
+
+      {/* Clean Passive Companion Skill Pill */}
+      {showSkillBadge && (
+        <div
+          className="mt-1 w-full px-2.5 py-1.5 rounded-xl bg-slate-900/[0.04] dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-center"
+          style={{ borderLeftWidth: 3, borderLeftColor: meta.accentHex }}
+        >
+          <div className="text-[11px] font-black text-slate-800 dark:text-white leading-tight">
+            ✦ {lang === 'zh' ? meta.skillNameZh : meta.skillNameEn}
+          </div>
+          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+            {lang === 'zh' ? meta.skillDescZh : meta.skillDescEn}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

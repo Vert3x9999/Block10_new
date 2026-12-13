@@ -83,3 +83,37 @@ export function getSanrioAllTileUrls(
     `/tiles/${themeId}/item2.webp`,
   ];
 }
+
+// --- Nebula Cosmic Celestial Tile Mapper (Saturn Planet / Golden Star / Crescent Moon / Shooting Comet) ---
+export type NebulaTileVariant = 'planet' | 'star' | 'moon' | 'comet';
+
+const NEBULA_COLOR_VARIANT_MAP: Record<string, NebulaTileVariant> = {
+  '#ef4444': 'comet',
+  '#ec4899': 'comet',
+  '#3b82f6': 'planet',
+  '#06b6d4': 'planet',
+  '#eab308': 'star',
+  '#f97316': 'star',
+  '#8b5cf6': 'moon',
+  '#22c55e': 'moon',
+};
+
+const NEBULA_CYCLE: readonly NebulaTileVariant[] = ['planet', 'star', 'moon', 'comet'];
+
+export const NEBULA_ALL_TILE_URLS: readonly [string, string, string, string] = [
+  '/tiles/nebula/planet.webp',
+  '/tiles/nebula/star.webp',
+  '/tiles/nebula/moon.webp',
+  '/tiles/nebula/comet.webp',
+] as const;
+
+export function getNebulaTileImageUrl(colorHex: string): string {
+  const clean = colorHex.trim().toLowerCase();
+  const direct = NEBULA_COLOR_VARIANT_MAP[clean];
+  if (direct) return `/tiles/nebula/${direct}.webp`;
+  let hash = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash = (hash * 31 + clean.charCodeAt(i)) | 0;
+  }
+  return `/tiles/nebula/${NEBULA_CYCLE[Math.abs(hash) % NEBULA_CYCLE.length]}.webp`;
+}

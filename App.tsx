@@ -225,7 +225,7 @@ interface DragInfo {
   startY: number;
   hasDragged: boolean;
   gridRect: DOMRect | null;
-  trayTop: number | null;
+  trayRect: DOMRect | null;
 }
 
 const NOOP = () => {};
@@ -292,7 +292,8 @@ const findMagneticPlacement = (
   shapeMatrix: number[][],
   rawR: number,
   rawC: number,
-  snapLevel: MagneticSnapLevel
+  snapLevel: MagneticSnapLevel,
+  isTouch = true
 ): { r: number; c: number; valid: boolean } => {
   const exactR = Math.round(rawR);
   const exactC = Math.round(rawC);
@@ -305,8 +306,15 @@ const findMagneticPlacement = (
     return { r: exactR, c: exactC, valid: false };
   }
 
-  const maxDist = snapLevel === 'strong' ? 1.35 : 0.92;
-  const searchSpan = snapLevel === 'strong' ? 2 : 1;
+  // Tighter snap radius on precision desktop mouse so pieces never jump unexpectedly to wrong slots
+  const maxDist = isTouch
+    ? snapLevel === 'strong'
+      ? 1.35
+      : 0.92
+    : snapLevel === 'strong'
+    ? 0.95
+    : 0.62;
+  const searchSpan = isTouch && snapLevel === 'strong' ? 2 : 1;
   let bestPos: Position | null = null;
   let bestScore = Infinity;
 
@@ -503,47 +511,7 @@ const App: React.FC = () => {
     preloadAllSanrioAssets();
   }, []);
 
-  // Zero-re-render global eye gaze tracker for animated Sanrio head tiles & corner pet
-  useEffect(() => {
-    let rafId = 0;
-    let lastX = 0;
-    let lastY = 0;
-    const applyGaze = () => {
-      rafId = 0;
-      const cx = window.innerWidth * 0.5;
-      const cy = window.innerHeight * 0.5;
-      const nx = Math.max(-1, Math.min(1, (lastX - cx) / Math.max(180, cx)));
-      const ny = Math.max(-1, Math.min(1, (lastY - cy) / Math.max(220, cy)));
-      document.documentElement.style.setProperty('--tile-lx', `${(nx * 2.0).toFixed(2)}px`);
-      document.documentElement.style.setProperty('--tile-ly', `${(ny * 1.4).toFixed(2)}px`);
-      if (petGazeRef.current) {
-        petGazeRef.current.style.setProperty('--pet-lx', `${(nx * 8).toFixed(1)}px`);
-        petGazeRef.current.style.setProperty('--pet-ly', `${(ny * 6).toFixed(1)}px`);
-      }
-    };
-    const onPointerMove = (e: PointerEvent) => {
-      lastX = e.clientX;
-      lastY = e.clientY;
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(applyGaze);
-      }
-    };
-    const onPointerLeave = () => {
-      document.documentElement.style.setProperty('--tile-lx', '0px');
-      document.documentElement.style.setProperty('--tile-ly', '0px');
-      if (petGazeRef.current) {
-        petGazeRef.current.style.setProperty('--pet-lx', '0px');
-        petGazeRef.current.style.setProperty('--pet-ly', '0px');
-      }
-    };
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerleave', onPointerLeave);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
+  // Pointer-following eye gaze removed per user preference (calm natural blinking + happy reactions only!)
 
   const openShopOrWardrobe = useCallback(
     (initialTab: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'items' = 'themes') => {
@@ -1109,6 +1077,7 @@ const App: React.FC = () => {
   );
   const [placedAnimationCells, setPlacedAnimationCells] = useState<{ r: number; c: number }[]>([]);
   const [hint, setHint] = useState<{ shapeIdx: number; r: number; c: number } | null>(null);
+  const [kittyFreeHintUsed, setKittyFreeHintUsed] = useState<boolean>(false);
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
   const [comboCount, setComboCount] = useState<number>(() => initialSession?.comboCount ?? 0);
   const [comboGrace, setComboGrace] = useState<number>(() => initialSession?.comboGrace ?? 0);
@@ -2130,6 +2099,7 @@ const App: React.FC = () => {
     setClearingLines(null);
     setPlacedAnimationCells([]);
     setHint(null);
+    setKittyFreeHintUsed(false);
     setSpecialToast(null);
     setCallout(null);
     setHeldShape(null);
@@ -2225,7 +2195,11 @@ const App: React.FC = () => {
       if (!currentLevel) return;
       const levelNum = currentLevel.levelIndex;
       const rewards: string[] = [];
-      const coinsEarned = currentLevel.coinReward || 0;
+      const baseCoins = currentLevel.coinReward || 0;
+      const coinsEarned =
+        cosmeticLoadout.pet === 'pompompurin' && baseCoins > 0
+          ? Math.max(baseCoins + 5, Math.round(baseCoins * 1.15))
+          : baseCoins;
       updateGlobalInventory('coins', coinsEarned);
 
       // Reward remaining moves when player hits 3 Crowns early!
@@ -2255,7 +2229,7 @@ const App: React.FC = () => {
       saveLevelProgress(currentLevel.id, crowns);
       playLevelWinSound();
     },
-    [currentLevel, claimedLevelRewards, lang, levelProgress, updateGlobalInventory]
+    [currentLevel, claimedLevelRewards, lang, levelProgress, updateGlobalInventory, cosmeticLoadout.pet]
   );
 
   const finishDailyChallenge = useCallback(
@@ -2648,16 +2622,60 @@ const App: React.FC = () => {
         const nextMaxSingle = Math.max(maxSingleClear, totalClearedThisTurn);
         const finalRemainingMoves = nextMovesAfterPlace + resolution.bonusMoves;
 
+        const activePet = cosmeticLoadout.pet;
         const perfectClear = isBoardPerfectClear(resolution.grid);
         const perfectBonus = perfectClear ? Math.floor(5000 * feverMult) : 0;
         const baseLineBonus =
           totalLines * 2000 + (totalLines > 1 ? (totalLines - 1) * 1000 : 0);
         const comboMultiplier = 1 + (newCombo - 1) * 0.35;
-        const earned =
+        let earned =
           Math.floor(
             (baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore) *
               feverMult
           ) + perfectBonus;
+
+        // Gentle, balanced Companion Pet Passive Skills!
+        let petSkillToast: string | undefined;
+        if (activePet === 'mymelody') {
+          const berryBonus = Math.round(earned * 0.08);
+          earned += berryBonus;
+          if (nextLinesTotal % 2 === 0) {
+            petSkillToast =
+              lang === 'zh'
+                ? `✦ 草莓甜心 +${berryBonus.toLocaleString()} 分`
+                : `✦ Berry Sweet +${berryBonus.toLocaleString()}`;
+          }
+        } else if (activePet === 'kuromi' && totalClearedThisTurn >= 2) {
+          const critBonus = Math.round(earned * 0.15);
+          earned += critBonus;
+          petSkillToast =
+            lang === 'zh'
+              ? `✦ 叛逆爆擊 +${critBonus.toLocaleString()}！`
+              : `✦ Jester Crit +${critBonus.toLocaleString()}!`;
+        } else if (activePet === 'badtzmaru' && newCombo >= 2) {
+          earned += 120;
+          petSkillToast =
+            lang === 'zh' ? '✦ 酷炫連擊 +120！' : '✦ XO Streak +120!';
+        }
+
+        if (activePet === 'pompompurin') {
+          const coinTicks =
+            Math.floor(nextLinesTotal / 5) - Math.floor(linesClearedTotal / 5);
+          if (coinTicks > 0) {
+            const bonusCoins = coinTicks * 2;
+            if (!isDeveloper) updateGlobalInventory('coins', bonusCoins);
+            petSkillToast =
+              lang === 'zh'
+                ? `✦ 焦糖聚寶 +${bonusCoins} 金幣！`
+                : `✦ Caramel Mint +${bonusCoins} Coins!`;
+          }
+        }
+        if (activePet === 'hangyodon' && nextMovesPlayed > 0 && nextMovesPlayed % 6 === 0) {
+          handleAddMerit(2, false);
+          petSkillToast =
+            lang === 'zh' ? '✦ 幸運小百合 · 功德 +2！' : '✦ Sayuri Charm · +2 Merit!';
+        }
+
         const finalNewScore = scoreAfterPlacement + earned;
 
         let nextFeverCharge = feverCharge;
@@ -2667,21 +2685,29 @@ const App: React.FC = () => {
           nextFeverTurnsLeft = Math.max(0, feverTurnsLeft - 1);
           nextFeverCharge = nextFeverTurnsLeft > 0 ? 100 : 0;
         } else {
-          const gain =
+          let gain =
             (totalClearedThisTurn === 1 ? 22 : totalClearedThisTurn === 2 ? 48 : 75) +
             Math.min(24, (newCombo - 1) * 8);
+          if (activePet === 'pochacco') {
+            gain = Math.round(gain * 1.25);
+          }
           nextFeverCharge = Math.min(100, feverCharge + gain);
           if (nextFeverCharge >= 100) {
             nextFeverCharge = 100;
             nextFeverTurnsLeft = 5;
             triggeredFeverNow = true;
+            if (activePet === 'pochacco') {
+              petSkillToast =
+                lang === 'zh' ? '✦ 活力充能！Fever 爆發！' : '✦ Dash Charge! Fever ON!';
+            }
           }
         }
         setFeverCharge(nextFeverCharge);
         setFeverTurnsLeft(nextFeverTurnsLeft);
 
+        const nextGraceTurns = activePet === 'cinnamoroll' ? 3 : 2;
         setComboCount(newCombo);
-        setComboGrace(2);
+        setComboGrace(nextGraceTurns);
         setStreak(newStreak);
         setMaxCombo(nextMaxCombo);
         setMaxSingleClear(nextMaxSingle);
@@ -2714,6 +2740,7 @@ const App: React.FC = () => {
             : newCombo >= 2
             ? 'combo'
             : 'clear',
+          skillToast: petSkillToast,
         });
         if (totalLines >= 2 || resolution.bombsTriggered > 0 || perfectClear) {
           triggerBoardBump();
@@ -2748,7 +2775,7 @@ const App: React.FC = () => {
             feverCharge: nextFeverCharge,
             feverTurnsLeft: nextFeverTurnsLeft,
             comboCount: newCombo,
-            comboGrace: 2,
+            comboGrace: nextGraceTurns,
             streak: newStreak,
             maxCombo: nextMaxCombo,
             maxSingleClear: nextMaxSingle,
@@ -2851,6 +2878,15 @@ const App: React.FC = () => {
           setComboCount(0);
           setStreak(0);
         }
+        if (cosmeticLoadout.pet === 'hangyodon' && nextMovesPlayed > 0 && nextMovesPlayed % 6 === 0) {
+          handleAddMerit(2, false);
+          setPetReaction({
+            id: Date.now(),
+            type: 'skill',
+            skillToast:
+              lang === 'zh' ? '✦ 幸運小百合 · 功德 +2！' : '✦ Sayuri Charm · +2 Merit!',
+          });
+        }
         playPlaceSound();
         const willHitThreeCrowns =
           gameMode === 'level' &&
@@ -2902,6 +2938,8 @@ const App: React.FC = () => {
       lang,
       processLevelWin,
       updateGlobalInventory,
+      handleAddMerit,
+      cosmeticLoadout.pet,
       triggerSpecialToast,
       triggerCallout,
       triggerBoardBump,
@@ -3059,12 +3097,25 @@ const App: React.FC = () => {
         }
         return;
       }
-      if (lastHoverPosRef.current?.r === r && lastHoverPosRef.current?.c === c) return;
-      const nextPos = { r, c };
+      const shape = availableShapes[selectedShapeIdx];
+      if (!shape) return;
+      // Use the EXACT same centered + snapped resolver as handleClickCell so preview === drop!
+      const centeredR = r - Math.floor(shape.matrix.length / 2);
+      const centeredC = c - Math.floor(shape.matrix[0].length / 2);
+      const snapped = findMagneticPlacement(
+        grid,
+        shape.matrix,
+        centeredR,
+        centeredC,
+        placementSettings.magneticSnap,
+        false
+      );
+      const nextPos = { r: snapped.r, c: snapped.c };
+      if (lastHoverPosRef.current?.r === nextPos.r && lastHoverPosRef.current?.c === nextPos.c) return;
       lastHoverPosRef.current = nextPos;
       setHoverPos(nextPos);
     },
-    [isDragging, selectedShapeIdx]
+    [isDragging, selectedShapeIdx, availableShapes, grid, placementSettings.magneticSnap]
   );
 
   const handleClickCell = useCallback(
@@ -3085,7 +3136,7 @@ const App: React.FC = () => {
       const shape = availableShapes[selectedShapeIdx];
       if (!shape) return;
 
-      // Resolve best valid anchor around tapped cell using Magnetic Snap and commit immediately
+      // Resolve exact same centered + snapped anchor as hover preview and commit immediately
       const centeredR = r - Math.floor(shape.matrix.length / 2);
       const centeredC = c - Math.floor(shape.matrix[0].length / 2);
       const snapped = findMagneticPlacement(
@@ -3093,7 +3144,8 @@ const App: React.FC = () => {
         shape.matrix,
         centeredR,
         centeredC,
-        placementSettings.magneticSnap === 'off' ? 'normal' : placementSettings.magneticSnap
+        placementSettings.magneticSnap,
+        false
       );
 
       if (snapped.valid) {
@@ -3198,12 +3250,9 @@ const App: React.FC = () => {
         grabOffsetX = shapePixelWidth / 2;
         grabOffsetY = shapePixelHeight * 0.68;
       } else {
-        const target = e.currentTarget as HTMLElement;
-        const rect = target.getBoundingClientRect();
-        const offsetLeft = (rect.width - shapePixelWidth) / 2;
-        const offsetTop = (rect.height - shapePixelHeight) / 2;
-        grabOffsetX = e.clientX - (rect.left + offsetLeft);
-        grabOffsetY = e.clientY - (rect.top + offsetTop);
+        // Center grabbed piece cleanly under desktop mouse pointer (prevents 3x tray-padding drift!)
+        grabOffsetX = shapePixelWidth / 2;
+        grabOffsetY = shapePixelHeight / 2;
       }
 
       dragInfoRef.current = {
@@ -3221,7 +3270,7 @@ const App: React.FC = () => {
         startY: e.clientY,
         hasDragged: false,
         gridRect,
-        trayTop: trayRect ? trayRect.top : null,
+        trayRect,
       };
       lockedCellRef.current = null;
       pointerSamplesRef.current = [];
@@ -3235,11 +3284,6 @@ const App: React.FC = () => {
 
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
-      }
-      if (petGazeRef.current) {
-        petGazeRef.current.style.setProperty('--pet-lx', '0px');
-        petGazeRef.current.style.setProperty('--pet-ly', '0px');
-        petGazeRef.current.style.setProperty('--pet-rot', '0deg');
       }
     },
     [
@@ -3273,7 +3317,16 @@ const App: React.FC = () => {
       const visualX = e.clientX - dragInfo.grabOffsetX * scaleRatio;
       const visualY = e.clientY - dragInfo.grabOffsetY * scaleRatio - dragInfo.touchOffset;
 
-      const inCancelZone = dragInfo.trayTop !== null && e.clientY >= dragInfo.trayTop - 10;
+      // True 2D tray rectangle check on Desktop (fixes bottom-of-board false cancel when tray is in right sidebar!)
+      const tr = dragInfo.trayRect;
+      const inCancelZone =
+        tr !== null &&
+        (dragInfo.isTouch
+          ? e.clientY >= tr.top - 10
+          : e.clientX >= tr.left - 12 &&
+            e.clientX <= tr.right + 12 &&
+            e.clientY >= tr.top - 12 &&
+            e.clientY <= tr.bottom + 24);
       if (inCancelZone !== lastCancelHoverRef.current) {
         lastCancelHoverRef.current = inCancelZone;
         setIsCancelHover(inCancelZone);
@@ -3293,10 +3346,11 @@ const App: React.FC = () => {
           let targetC = Math.round(rawC);
           let valid = false;
 
+          const hysteresis = dragInfo.isTouch ? 0.56 : 0.4;
           if (
             lockedCellRef.current &&
-            Math.abs(rawR - lockedCellRef.current.r) <= 0.58 &&
-            Math.abs(rawC - lockedCellRef.current.c) <= 0.58 &&
+            Math.abs(rawR - lockedCellRef.current.r) <= hysteresis &&
+            Math.abs(rawC - lockedCellRef.current.c) <= hysteresis &&
             canPlaceShape(grid, shape.matrix, {
               r: lockedCellRef.current.r,
               c: lockedCellRef.current.c,
@@ -3311,7 +3365,8 @@ const App: React.FC = () => {
               shape.matrix,
               rawR,
               rawC,
-              placementSettings.magneticSnap
+              placementSettings.magneticSnap,
+              dragInfo.isTouch
             );
             targetR = magnetic.r;
             targetC = magnetic.c;
@@ -3338,21 +3393,10 @@ const App: React.FC = () => {
                 playSnapTickSound();
                 if (dragInfo.isTouch) vibrateIfEnabled(6);
               }
-              // Crisp opacity: 1.0 eliminates double-image drag ghost ("拖影") over 22% recessed slot frame!
-              scheduleFloatingStyle(visualX, visualY, 1.03, '1');
+              scheduleFloatingStyle(visualX, visualY, 1.02, '1');
             } else {
               lockedCellRef.current = null;
               scheduleFloatingStyle(visualX, visualY, 0.98, '0.96');
-            }
-
-            if (petGazeRef.current) {
-              const cx = window.innerWidth * 0.5;
-              const cy = window.innerHeight * 0.5;
-              const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(180, cx)));
-              const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(220, cy)));
-              petGazeRef.current.style.setProperty('--pet-lx', `${(nx * 8).toFixed(1)}px`);
-              petGazeRef.current.style.setProperty('--pet-ly', `${(ny * 6).toFixed(1)}px`);
-              petGazeRef.current.style.setProperty('--pet-rot', `${(nx * 5.5).toFixed(1)}deg`);
             }
 
             if (lastHoverPosRef.current?.r !== targetR || lastHoverPosRef.current?.c !== targetC) {
@@ -3367,15 +3411,6 @@ const App: React.FC = () => {
 
       lockedCellRef.current = null;
       scheduleFloatingStyle(visualX, visualY, inCancelZone ? 0.76 : 0.98, inCancelZone ? '0.45' : '1');
-      if (petGazeRef.current) {
-        const cx = window.innerWidth * 0.5;
-        const cy = window.innerHeight * 0.5;
-        const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(180, cx)));
-        const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(220, cy)));
-        petGazeRef.current.style.setProperty('--pet-lx', `${(nx * 8).toFixed(1)}px`);
-        petGazeRef.current.style.setProperty('--pet-ly', `${(ny * 6).toFixed(1)}px`);
-        petGazeRef.current.style.setProperty('--pet-rot', `${(nx * 5.5).toFixed(1)}deg`);
-      }
       if (lastHoverPosRef.current !== null) {
         lastHoverPosRef.current = null;
         setHoverPos(null);
@@ -3398,8 +3433,15 @@ const App: React.FC = () => {
       const shape = availableShapes[dragInfo.shapeIdx];
       let cancelled = false;
       if (trayRef.current) {
-        const trayRect = trayRef.current.getBoundingClientRect();
-        if (e.clientY >= trayRect.top - 10) {
+        const tr = trayRef.current.getBoundingClientRect();
+        if (
+          dragInfo.isTouch
+            ? e.clientY >= tr.top - 10
+            : e.clientX >= tr.left - 12 &&
+              e.clientX <= tr.right + 12 &&
+              e.clientY >= tr.top - 12 &&
+              e.clientY <= tr.bottom + 24
+        ) {
           cancelled = true;
         }
       }
@@ -3493,11 +3535,6 @@ const App: React.FC = () => {
       pendingDragStyleRef.current = null;
       if (floatingShapeRef.current) {
         floatingShapeRef.current.style.opacity = '0';
-      }
-      if (petGazeRef.current) {
-        petGazeRef.current.style.setProperty('--pet-lx', '0px');
-        petGazeRef.current.style.setProperty('--pet-ly', '0px');
-        petGazeRef.current.style.setProperty('--pet-rot', '0deg');
       }
       dragInfoRef.current = null;
       lockedCellRef.current = null;
@@ -3651,6 +3688,8 @@ const App: React.FC = () => {
     triggerRotateAction();
   };
 
+  const hasKittyFreeHint = cosmeticLoadout.pet === 'hellokitty' && !kittyFreeHintUsed;
+
   const handleHint = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (
@@ -3663,11 +3702,23 @@ const App: React.FC = () => {
       showRevivePrompt
     )
       return;
-    if (!hasCurrentItem('hints')) return;
+    if (!hasKittyFreeHint && !hasCurrentItem('hints')) return;
     const bestMove = findBestMove(grid, availableShapes);
     if (bestMove) {
       setHint(bestMove);
-      useInventoryItem('hints');
+      if (hasKittyFreeHint) {
+        setKittyFreeHintUsed(true);
+        setPetReaction({
+          id: Date.now(),
+          type: 'skill',
+          skillToast:
+            lang === 'zh'
+              ? '✦ 蝴蝶結祝福 · 本次提示免費！'
+              : '✦ Ribbon Hint · Free Hint!',
+        });
+      } else {
+        useInventoryItem('hints');
+      }
     }
   };
 
@@ -4000,7 +4051,7 @@ const App: React.FC = () => {
             ) : (
               /* Desktop & Tablet Full WOW Hero Brand Stage (Not mounted on phones!) */
               <div
-                className={`flex relative overflow-hidden rounded-3xl p-5 sm:p-6 flex-col gap-3.5 ${themeCls.card}`}
+                className={`flex relative overflow-visible rounded-3xl p-5 sm:p-6 flex-col gap-3.5 ${themeCls.card}`}
               >
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
@@ -4018,7 +4069,7 @@ const App: React.FC = () => {
                         petId={effectiveLoadout.pet}
                         lang={lang}
                         placement="lobby-shelf"
-                        sizeClass="w-16 h-16"
+                        sizeClass="w-20 h-20"
                       />
                     </div>
                   ) : activeStyleThemeConfig.badgeImg ? (
@@ -5550,7 +5601,7 @@ const App: React.FC = () => {
                   <span>Combo ×{Math.max(1, comboCount)}</span>
                   {comboCount >= 1 && (
                     <span className="inline-flex items-center gap-0.5" title={lang === 'zh' ? '連擊保持步數' : 'Combo grace turns'}>
-                      {[0, 1].map((dot) => (
+                      {(cosmeticLoadout.pet === 'cinnamoroll' ? [0, 1, 2] : [0, 1]).map((dot) => (
                         <span
                           key={dot}
                           className={`w-1.5 h-1.5 rounded-full ${
@@ -5801,6 +5852,7 @@ const App: React.FC = () => {
                   reaction={petReaction}
                   gazeContainerRef={petGazeRef}
                   placement="desktop-stage"
+                  showSkillBadge={true}
                 />
               </div>
             )}
@@ -5840,6 +5892,21 @@ const App: React.FC = () => {
                   <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                     <ArrowDown size={12} className="animate-gravity-arrow" />
                     {t('ch9_rule', lang)}
+                  </span>
+                ) : !isDesktop && effectiveLoadout.pet ? (
+                  <span
+                    className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border inline-flex items-center gap-1 bg-white/80 dark:bg-slate-900/75"
+                    style={{
+                      borderColor: `${SANRIO_CHARACTER_META[effectiveLoadout.pet].accentHex}55`,
+                      color: SANRIO_CHARACTER_META[effectiveLoadout.pet].accentHex,
+                    }}
+                  >
+                    <span>✦</span>
+                    <span>
+                      {lang === 'zh'
+                        ? SANRIO_CHARACTER_META[effectiveLoadout.pet].skillNameZh
+                        : SANRIO_CHARACTER_META[effectiveLoadout.pet].skillNameEn}
+                    </span>
                   </span>
                 ) : null}
               </div>
@@ -5909,6 +5976,7 @@ const App: React.FC = () => {
                   </div>
                 )}
 
+                <div className="relative">
                 <div
                   ref={gridRef}
                   className="board-grid-size board-contain grid gap-[2.5px] sm:gap-[4px]"
@@ -5979,6 +6047,43 @@ const App: React.FC = () => {
                       );
                     })
                   )}
+                </div>
+
+                {/* GPU-Only Luminous Starlight Sweep Ribbons on Line Clear (Strictly outside 100-node grid!) */}
+                {clearingLines && (
+                  <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl">
+                    {clearingLines.rows.map((r) => (
+                      <div
+                        key={`sweep-r-${r}`}
+                        className="animate-clear-sweep-row absolute left-0 right-0 rounded-full"
+                        style={{
+                          top: `${r * 10 + 0.9}%`,
+                          height: '8.2%',
+                          background:
+                            effectiveLoadout.blocks === 'nebula'
+                              ? 'linear-gradient(90deg, transparent 0%, rgba(56,189,248,0.68) 18%, rgba(254,240,138,0.98) 50%, rgba(192,132,252,0.68) 82%, transparent 100%)'
+                              : 'linear-gradient(90deg, transparent 0%, rgba(253,224,71,0.58) 16%, rgba(255,255,255,0.96) 50%, rgba(251,191,36,0.58) 84%, transparent 100%)',
+                          boxShadow: '0 0 18px rgba(254,240,138,0.85)',
+                        }}
+                      />
+                    ))}
+                    {clearingLines.cols.map((c) => (
+                      <div
+                        key={`sweep-c-${c}`}
+                        className="animate-clear-sweep-col absolute top-0 bottom-0 rounded-full"
+                        style={{
+                          left: `${c * 10 + 0.9}%`,
+                          width: '8.2%',
+                          background:
+                            effectiveLoadout.blocks === 'nebula'
+                              ? 'linear-gradient(180deg, transparent 0%, rgba(56,189,248,0.68) 18%, rgba(254,240,138,0.98) 50%, rgba(192,132,252,0.68) 82%, transparent 100%)'
+                              : 'linear-gradient(180deg, transparent 0%, rgba(253,224,71,0.58) 16%, rgba(255,255,255,0.96) 50%, rgba(251,191,36,0.58) 84%, transparent 100%)',
+                          boxShadow: '0 0 18px rgba(254,240,138,0.85)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
                 </div>
 
                 {/* Daily Seeded Challenge Complete Overlay */}
@@ -6396,15 +6501,25 @@ const App: React.FC = () => {
                     !!levelResult ||
                     !!dailyResult ||
                     showRevivePrompt ||
-                    !hasCurrentItem('hints')
+                    (!hasCurrentItem('hints') && !hasKittyFreeHint)
                   }
                   className="gold-btn relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
-                  title={t('hint', lang)}
+                  title={
+                    hasKittyFreeHint
+                      ? lang === 'zh'
+                        ? '凱蒂貓蝴蝶結祝福：本次提示免費！'
+                        : 'Hello Kitty Ribbon Hint: Free!'
+                      : t('hint', lang)
+                  }
                 >
                   <Lightbulb size={16} />
                   <span className="hidden lg:inline">{t('hint', lang)}</span>
                   <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-950/20 font-mono text-xs font-extrabold tabular-nums">
-                    {formatItemDisplay(getCurrentInventory('hints'))}
+                    {hasKittyFreeHint
+                      ? lang === 'zh'
+                        ? '免費'
+                        : 'FREE'
+                      : formatItemDisplay(getCurrentInventory('hints'))}
                   </span>
                 </button>
               </div>

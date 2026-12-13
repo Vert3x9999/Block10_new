@@ -453,6 +453,33 @@
 .animate-pet-sway { animation: pet-bubble 3.6s ease-in-out infinite; }
 .animate-pet-react-jump { animation: pet-react-jump 0.58s cubic-bezier(0.22, 1.4, 0.36, 1); }
 
+/* Petting Affection Floating Mini-Hearts & Line-Clear Starlight Sweep Ribbons (100% GPU compositor-only!) */
+@keyframes pet-heart-pop {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.5); }
+  25% { opacity: 1; transform: translate3d(var(--hx, 0px), -10px, 0) scale(1.12); }
+  100% { opacity: 0; transform: translate3d(calc(var(--hx, 0px) * 1.6), -34px, 0) scale(0.82); }
+}
+.animate-pet-heart-pop {
+  animation: pet-heart-pop 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes clear-sweep-row {
+  0% { opacity: 0; transform: scaleX(0.15); }
+  30% { opacity: 0.95; transform: scaleX(1.02); }
+  100% { opacity: 0; transform: scaleX(1.06); }
+}
+@keyframes clear-sweep-col {
+  0% { opacity: 0; transform: scaleY(0.15); }
+  30% { opacity: 0.95; transform: scaleY(1.02); }
+  100% { opacity: 0; transform: scaleY(1.06); }
+}
+.animate-clear-sweep-row {
+  animation: clear-sweep-row 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-clear-sweep-col {
+  animation: clear-sweep-col 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* =========================================================
    TRUE MULTI-LAYER LIVE2D RIGGED JOINT ANIMATIONS (ZERO WAVE!)
    Pure anatomical hinge rotations & crisp breathing

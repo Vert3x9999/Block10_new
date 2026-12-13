@@ -3,6 +3,7 @@ import { SpecialCellType, StyleThemeId } from '../types';
 import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
 import { getThemeClasses, isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
 import {
+  getNebulaTileImageUrl,
   getSanrioHeadTileLayers,
   getSanrioTileImageUrl,
   isSanrioHeadVariant,
@@ -100,10 +101,14 @@ const getBlockMaterial = (
       });
     }
   } else if (norm === 'nebula') {
-    // Deep Space Faceted Holographic Crystal: dark translucent obsidian core + glowing neon edge + X-prism facet!
+    // Deep Space Cosmic Celestial Die-Cut Tiles (Saturn Planet / Golden Star / Crescent Moon / Shooting Comet)
+    const tileUrl = getNebulaTileImageUrl(rawHex);
     style = Object.freeze({
-      backgroundImage: `radial-gradient(28% 28% at 72% 72%, rgba(254,240,138,0.85) 0%, transparent 72%), linear-gradient(135deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.12) 42%, transparent 44%, ${baseHex}55 100%), radial-gradient(64% 64% at 50% 50%, ${shadeHex(baseHex, -0.42)} 0%, ${baseHex} 78%, ${shadeHex(baseHex, 0.34)} 100%)`,
-      boxShadow: `inset 0 0 0 1.5px ${shadeHex(baseHex, 0.45)}, inset 0 0 7px ${baseHex}aa, 0 0 8px ${baseHex}44${depthShadow}`,
+      backgroundColor: 'transparent',
+      backgroundImage: `url("${tileUrl}")`,
+      backgroundSize: '98% 98%',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
     });
   } else if (norm === 'nordic') {
     // Scandinavian Carved Frosted Architectural Slate: sharp crisp edges + recessed gallery inner frame + matte mist veil!
@@ -148,11 +153,17 @@ const getGhostStyle = (
   const cached = ghostStyleCache.get(key);
   if (cached) return cached;
 
-  const style = isSanrioThemeId(norm)
+  const dieCutUrl = isSanrioThemeId(norm)
+    ? getSanrioTileImageUrl(norm, rawHex)
+    : norm === 'nebula'
+    ? getNebulaTileImageUrl(rawHex)
+    : null;
+
+  const style = dieCutUrl
     ? Object.freeze({
         backgroundColor: `${baseHex}1c`,
         borderColor: `${baseHex}bb`,
-        backgroundImage: `url("${getSanrioTileImageUrl(norm, rawHex)}")`,
+        backgroundImage: `url("${dieCutUrl}")`,
         backgroundSize: '92% 92%',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
@@ -176,10 +187,16 @@ const getHintStyle = (
   const cached = hintStyleCache.get(key);
   if (cached) return cached;
 
-  const style = isSanrioThemeId(norm)
+  const dieCutUrl = isSanrioThemeId(norm)
+    ? getSanrioTileImageUrl(norm, rawHex)
+    : norm === 'nebula'
+    ? getNebulaTileImageUrl(rawHex)
+    : null;
+
+  const style = dieCutUrl
     ? Object.freeze({
         backgroundColor: 'rgba(254, 240, 138, 0.22)',
-        backgroundImage: `url("${getSanrioTileImageUrl(norm, rawHex)}")`,
+        backgroundImage: `url("${dieCutUrl}")`,
         backgroundSize: '96% 96%',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
@@ -254,6 +271,7 @@ const GridCell: React.FC<GridCellProps> = ({
   const mappedColor = mapThemeBlockColor(color, activeBlockTheme);
   const rawColor = color || mappedColor || '#3b82f6';
   const isSanrioBlock = isSanrioThemeId(activeBlockTheme);
+  const isDieCutIconBlock = isSanrioBlock || activeBlockTheme === 'nebula';
 
   let opacity = 'opacity-100';
   let animation = isClearing ? 'animate-clear z-10' : isPlacement ? 'animate-place' : '';
@@ -288,15 +306,15 @@ const GridCell: React.FC<GridCellProps> = ({
   const isPresetGold =
     isFilledBlock && activeBlockTheme === 'toybox' && color?.toLowerCase() === '#eab308' && !special;
   const raised25DClass =
-    is25D && !isSanrioBlock && (isFilledBlock || special === 'stone') && !isClearing
+    is25D && !isDieCutIconBlock && (isFilledBlock || special === 'stone') && !isClearing
       ? 'cell-25d-raised'
       : '';
 
   if (isGhost) {
     if (isValid && mappedColor) {
       cellStyle = getGhostStyle(activeBlockTheme, mappedColor, rawColor);
-      opacity = isSanrioBlock ? 'opacity-65' : 'opacity-100';
-      tailwindBgClass = isSanrioBlock ? 'border-2 border-dashed z-10' : 'border z-10';
+      opacity = isDieCutIconBlock ? 'opacity-65' : 'opacity-100';
+      tailwindBgClass = isDieCutIconBlock ? 'border-2 border-dashed z-10' : 'border z-10';
     } else {
       tailwindBgClass = 'bg-rose-500/20 border-2 border-dashed border-rose-500';
       opacity = 'opacity-100';
@@ -305,7 +323,7 @@ const GridCell: React.FC<GridCellProps> = ({
     cellStyle = getHintStyle(activeBlockTheme, mappedColor, rawColor);
     if (!isClearing) animation = 'animate-pulse';
     opacity = 'opacity-90';
-    tailwindBgClass = isSanrioBlock
+    tailwindBgClass = isDieCutIconBlock
       ? 'border-2 border-dashed border-amber-400/90'
       : 'ring-2 ring-amber-400 border-amber-200/80';
   } else if (special === 'stone') {
@@ -327,10 +345,8 @@ const GridCell: React.FC<GridCellProps> = ({
       blinkDelaySec,
       lookDelaySec
     );
-    tailwindBgClass = isSanrioBlock
+    tailwindBgClass = isDieCutIconBlock
       ? 'border-transparent'
-      : activeBlockTheme === 'nebula'
-      ? 'border-white/30'
       : 'border-black/15 dark:border-white/15';
   }
 
@@ -349,8 +365,8 @@ const GridCell: React.FC<GridCellProps> = ({
 
   const anticipatedGlow =
     willClear && !isGhost && !isHint
-      ? isSanrioBlock
-        ? 'brightness-110 scale-[1.06] z-10 drop-shadow-[0_0_7px_rgba(251,191,36,0.95)]'
+      ? isDieCutIconBlock
+        ? 'brightness-110 scale-[1.06] z-10 drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]'
         : 'ring-2 ring-amber-300 brightness-110 z-10 shadow-[0_0_14px_rgba(251,191,36,0.55)]'
       : '';
 
@@ -377,7 +393,7 @@ const GridCell: React.FC<GridCellProps> = ({
   };
 
   const radiusClass = isFilledBlock ? blockThemeCls.cellRadius : boardThemeCls.cellRadius;
-  const overflowCls = isSanrioBlock && isFilledBlock && !special ? 'overflow-visible' : 'overflow-hidden';
+  const overflowCls = isDieCutIconBlock && isFilledBlock && !special ? 'overflow-visible' : 'overflow-hidden';
 
   return (
     <div
