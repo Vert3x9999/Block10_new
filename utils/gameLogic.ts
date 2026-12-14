@@ -917,3 +917,25 @@ export const generateSmartShapes = (
     color: pickBalancedColor(),
   }));
 };
+
+/**
+ * Determines whether an active touch drag has genuinely moved below the playable 10x10 board
+ * into the cancel zone. Uses the lifted floating piece's bottom edge (`visualBottom`) relative
+ * to `gridRect.bottom` so placing any shape height (1x1..5x1) onto Row 9 (the last row) NEVER
+ * false-cancels even when the player's thumb rests over the tray below the board.
+ */
+export function isTouchDragInCancelZone(
+  clientY: number,
+  visualY: number,
+  shapeRows: number,
+  gridRect: { top: number; bottom: number } | null,
+  trayRect: { top: number; bottom: number } | null,
+  gridCellSizeY: number
+): boolean {
+  if (!trayRect) return false;
+  if (clientY < trayRect.top + 8) return false;
+  if (!gridRect) return true;
+  const cellY = Math.max(12, gridCellSizeY);
+  const visualBottom = visualY + shapeRows * cellY;
+  return visualBottom > gridRect.bottom + cellY * 0.85;
+}

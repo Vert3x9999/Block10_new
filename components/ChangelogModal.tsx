@@ -67,8 +67,8 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
           : '15 Dedicated Native 9:16 Portrait Mobile Backdrops · Zero Seams',
       desc:
         lang === 'zh'
-          ? '針對手機直螢幕重新構圖全 15 款主題與典藏全明星背景（上中下視覺均衡、典藏角色上下環繞無任何斷層線），搭配 `<picture>` 原生載入與下拉防誤觸。'
-          : 'Rebuilt all 15 mobile wallpapers natively at 1080×1920 portrait via `<picture>`, eliminating the All-Stars horizontal cut seam and bottom crowding.',
+          ? '針對手機直螢幕重新構圖全 15 款主題與典藏全明星背景（上中下視覺均衡、典藏角色上下環繞無任何斷層線），並修復手機版最後一行拖曳誤判取消及將暫存獨立移至底部道具列以防誤觸。'
+          : 'Rebuilt all 15 mobile wallpapers natively at 1080×1920 portrait via `<picture>`, fixed mobile bottom-row drag cancellation, and isolated the Hold button below the piece tray.',
     },
     {
       icon: Compass,

@@ -63,6 +63,7 @@ import {
   findBestMove,
   rotateShapeMatrix,
   generateSmartShapes,
+  isTouchDragInCancelZone,
 } from './utils/gameLogic';
 import {
   INFINITE_ELEMENT_LABELS,
@@ -255,6 +256,7 @@ import {
   ShieldCheck,
   Mail,
   MailOpen,
+  ArrowLeftRight,
 } from 'lucide-react';
 
 interface DragInfo {
@@ -4104,6 +4106,9 @@ const App: React.FC = () => {
 
   // --- Tactical Hold Vault Swap (Stash awkward block or swap back into tray once per turn) ---
   const handleHoldSwap = useCallback(() => {
+    if (isDragging || Date.now() - lastDragEndTimeRef.current < 220) {
+      return;
+    }
     if (
       holdUsedThisTurn ||
       isGameOver ||
@@ -4214,6 +4219,7 @@ const App: React.FC = () => {
     dailyDateKey,
     currentLevel,
     cosmeticLoadout.blocks,
+    isDragging,
     vibrateIfEnabled,
   ]);
 
@@ -4474,13 +4480,22 @@ const App: React.FC = () => {
       const scaleRatio = dragInfo.gridCellSize / dragInfo.trayCellSize;
       const visualX = e.clientX - dragInfo.grabOffsetX * scaleRatio;
       const visualY = e.clientY - dragInfo.grabOffsetY * scaleRatio - dragInfo.touchOffset;
+      const shape = availableShapes[dragInfo.shapeIdx];
+      const shapeRows = shape ? shape.matrix.length : 1;
 
-      // True 2D tray rectangle check on Desktop (fixes bottom-of-board false cancel when tray is in right sidebar!)
+      // Mobile uses lifted piece bottom edge vs board bottom so Row 9 never false-cancels when thumb rests over tray!
       const tr = dragInfo.trayRect;
       const inCancelZone =
         tr !== null &&
         (dragInfo.isTouch
-          ? e.clientY >= tr.top - 10
+          ? isTouchDragInCancelZone(
+              e.clientY,
+              visualY,
+              shapeRows,
+              dragInfo.gridRect,
+              tr,
+              dragInfo.gridCellSizeY
+            )
           : e.clientX >= tr.left - 12 &&
             e.clientX <= tr.right + 12 &&
             e.clientY >= tr.top - 12 &&
@@ -4496,8 +4511,6 @@ const App: React.FC = () => {
       if (rect && !inCancelZone) {
         const rawC = (visualX - rect.left) / dragInfo.gridCellSizeX;
         const rawR = (visualY - rect.top) / dragInfo.gridCellSizeY;
-
-        const shape = availableShapes[dragInfo.shapeIdx];
 
         if (shape) {
           let targetR = Math.round(rawR);
@@ -4592,13 +4605,24 @@ const App: React.FC = () => {
       let cancelled = false;
       if (trayRef.current) {
         const tr = trayRef.current.getBoundingClientRect();
-        if (
-          dragInfo.isTouch
-            ? e.clientY >= tr.top - 10
-            : e.clientX >= tr.left - 12 &&
-              e.clientX <= tr.right + 12 &&
-              e.clientY >= tr.top - 12 &&
-              e.clientY <= tr.bottom + 24
+        if (dragInfo.isTouch) {
+          const scaleRatio = dragInfo.gridCellSize / dragInfo.trayCellSize;
+          const visualY = e.clientY - dragInfo.grabOffsetY * scaleRatio - dragInfo.touchOffset;
+          const activeGridRect =
+            dragInfo.gridRect || (gridRef.current ? gridRef.current.getBoundingClientRect() : null);
+          cancelled = isTouchDragInCancelZone(
+            e.clientY,
+            visualY,
+            shape ? shape.matrix.length : 1,
+            activeGridRect,
+            tr,
+            dragInfo.gridCellSizeY
+          );
+        } else if (
+          e.clientX >= tr.left - 12 &&
+          e.clientX <= tr.right + 12 &&
+          e.clientY >= tr.top - 12 &&
+          e.clientY <= tr.bottom + 24
         ) {
           cancelled = true;
         }
@@ -7857,7 +7881,7 @@ const App: React.FC = () => {
 
           {/* RIGHT COMMAND COLUMN (Desktop) / BOTTOM THUMB-ZONE (Mobile & Tablet) */}
           <aside
-            className="lg:col-span-3 w-full max-w-md lg:max-w-none mx-auto flex flex-col gap-2 lg:gap-4 self-center"
+            className="lg:col-span-3 w-full max-w-md lg:max-w-none mx-auto mt-1.5 lg:mt-0 flex flex-col gap-2 lg:gap-4 self-center"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Shape Tray (Immediately beneath board on Mobile order-1 + Desktop top right order-1!) */}
@@ -7877,6 +7901,8 @@ const App: React.FC = () => {
                   isDragging && dragInfoRef.current?.hasDragged ? dragInfoRef.current.shapeIdx : null
                 }
                 isCancelHover={isCancelHover}
+                isAnyDragging={isDragging}
+                showHoldInTray={isDesktop}
                 styleTheme={effectiveLoadout.blocks}
                 uiMode={theme}
                 onSelectShape={handleSelectShape}
@@ -7898,7 +7924,7 @@ const App: React.FC = () => {
               />
             </div>
 
-            {/* 4 Tactical Power-Up Tools (Sleek footer strip below tray on Mobile order-2, 2x2 Card on Desktop) */}
+            {/* Tactical Hold (Mobile Only) + 4 Tactical Power-Up Tools */}
             <div className={`order-2 lg:p-4 lg:rounded-3xl ${isDesktop ? themeCls.card : ''}`}>
               {isDesktop && (
                 <div className="flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
@@ -7911,7 +7937,66 @@ const App: React.FC = () => {
                   </button>
                 </div>
               )}
-              <div className="grid grid-cols-4 lg:grid-cols-2 gap-1.5 sm:gap-2 lg:gap-2.5">
+              <div
+                className={`grid ${
+                  isDesktop ? 'lg:grid-cols-2' : 'grid-cols-5'
+                } gap-1.5 sm:gap-2 lg:gap-2.5 ${isDragging ? 'pointer-events-none' : ''}`}
+              >
+                {/* Dedicated Mobile Hold Slot Button (safely below ShapeTray to eliminate accidental Hold when dragging pieces!) */}
+                {!isDesktop && (
+                  <button
+                    type="button"
+                    onClick={handleHoldSwap}
+                    disabled={
+                      holdUsedThisTurn ||
+                      isDragging ||
+                      !!dailyResult ||
+                      !!levelResult ||
+                      isGameOver ||
+                      showRevivePrompt ||
+                      !!clearingLines ||
+                      showResetConfirm ||
+                      (selectedShapeIdx === null && !heldShape)
+                    }
+                    className={`relative h-9 sm:h-11 px-1.5 rounded-xl border-b-[3px] active:border-b-0 active:translate-y-[2px] disabled:opacity-40 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-extrabold transition-all shadow-sm ${
+                      heldShape
+                        ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 border-amber-700'
+                        : 'bg-slate-800/85 dark:bg-slate-800 text-amber-300 border-slate-950'
+                    }`}
+                    aria-label={t('holdAction', lang)}
+                    title={holdUsedThisTurn ? t('holdLocked', lang) : t('holdHint', lang)}
+                  >
+                    {heldShape ? (
+                      <>
+                        <ShapeRenderer
+                          matrix={heldShape.matrix}
+                          color={heldShape.color}
+                          cellSize={
+                            Math.max(heldShape.matrix.length, heldShape.matrix[0].length) >= 5
+                              ? 4.5
+                              : Math.max(heldShape.matrix.length, heldShape.matrix[0].length) === 4
+                              ? 5.5
+                              : Math.max(heldShape.matrix.length, heldShape.matrix[0].length) === 3
+                              ? 6.5
+                              : 8
+                          }
+                          styleTheme={effectiveLoadout.blocks}
+                          uiMode={theme}
+                        />
+                        {holdUsedThisTurn && <Lock size={9} className="shrink-0 opacity-80" />}
+                      </>
+                    ) : (
+                      <>
+                        {holdUsedThisTurn ? (
+                          <Lock size={12} className="shrink-0" />
+                        ) : (
+                          <ArrowLeftRight size={13} className="shrink-0" />
+                        )}
+                        <span className="truncate">{t('holdSlot', lang)}</span>
+                      </>
+                    )}
+                  </button>
+                )}
                 {/* Undo */}
                 <button
                   onClick={handleUndo}

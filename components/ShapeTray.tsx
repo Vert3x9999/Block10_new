@@ -10,6 +10,8 @@ interface ShapeTrayProps {
   selectedIndex: number | null;
   draggingIndex: number | null;
   isCancelHover?: boolean;
+  isAnyDragging?: boolean;
+  showHoldInTray?: boolean;
   styleTheme?: StyleThemeId;
   uiMode?: 'light' | 'dark';
   onSelectShape: (index: number) => void;
@@ -27,6 +29,8 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   selectedIndex,
   draggingIndex,
   isCancelHover,
+  isAnyDragging = false,
+  showHoldInTray = true,
   styleTheme = 'toybox',
   uiMode,
   onSelectShape,
@@ -48,7 +52,9 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   return (
     <div
       ref={trayRef}
-      className={`relative flex justify-center items-center gap-1.5 sm:gap-2.5 w-full px-1 sm:px-2 py-1 sm:py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
+      className={`relative flex justify-center items-center w-full px-1 sm:px-2 py-1 sm:py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
+        showHoldInTray ? 'gap-1.5 sm:gap-2.5' : 'gap-2.5 sm:gap-3.5'
+      } ${
         compactDesktop ? 'min-h-[102px]' : 'h-[86px] sm:h-[104px]'
       } ${isCancelHover ? 'bg-rose-500/15 ring-2 ring-rose-400/75' : ''}`}
     >
@@ -60,8 +66,8 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
         </div>
       )}
 
-      {/* Tactical Hold Vault Slot (Swap/Stash 1 block per turn — key differentiator vs original 1010!) */}
-      {onHoldSwap && (
+      {/* Tactical Hold Vault Slot (Rendered inside Tray on Desktop only; isolated to Power-Up row on Mobile to prevent accidental Hold!) */}
+      {onHoldSwap && showHoldInTray && (
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
@@ -69,10 +75,12 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
             e.stopPropagation();
             onHoldSwap();
           }}
-          disabled={holdUsed || (selectedIndex === null && !heldShape)}
+          disabled={holdUsed || isAnyDragging || (selectedIndex === null && !heldShape)}
           aria-label={holdLabel || t('holdAction')}
           title={holdUsed ? t('holdLocked') : t('holdHint')}
           className={`relative flex flex-col items-center justify-center w-[54px] sm:w-[68px] h-[74px] sm:h-[86px] shrink-0 rounded-xl border-2 transition-transform active:scale-95 ${
+            isAnyDragging ? 'pointer-events-none' : ''
+          } ${
             heldShape
               ? 'border-amber-400/75 dark:border-amber-400/55 bg-amber-500/10 dark:bg-amber-500/10'
               : 'border-dashed border-slate-300/90 dark:border-white/20 bg-slate-900/5 dark:bg-white/[0.04]'
@@ -132,7 +140,8 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
               onSelectShape(idx);
             }}
             className={`
-              relative flex items-center justify-center flex-1 max-w-[96px] aspect-square
+              relative flex items-center justify-center flex-1 aspect-square
+              ${showHoldInTray ? 'max-w-[96px]' : 'max-w-[104px]'}
               rounded-xl transition-transform duration-100 cursor-grab active:cursor-grabbing border
               ${isSelected ? themeCls.traySlotSelected : themeCls.traySlot}
               ${isDragging ? 'opacity-20 scale-95' : 'opacity-100'}
