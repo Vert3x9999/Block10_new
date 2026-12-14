@@ -171,7 +171,7 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
     (placement === 'desktop-stage'
       ? 'w-[136px] h-[136px] xl:w-[148px] xl:h-[148px]'
       : placement === 'mobile-perch'
-      ? 'w-[88px] h-[88px] sm:w-[100px] sm:h-[100px]'
+      ? 'w-[66px] h-[66px] sm:w-[82px] sm:h-[82px]'
       : placement === 'lobby-shelf'
       ? 'w-[76px] h-[76px] sm:w-[86px] sm:h-[86px]'
       : 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] lg:w-[120px] lg:h-[120px]');
@@ -180,7 +180,7 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
   // Non-clipping right-aligned bubbles for lobby-shelf & mobile-perch!
   const floatingBubblePos =
     placement === 'mobile-perch'
-      ? 'bottom-6 right-[92px] sm:right-[106px]'
+      ? 'bottom-4 right-[72px] sm:right-[90px]'
       : '-top-11 right-0';
 
   return (

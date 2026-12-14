@@ -66,10 +66,10 @@
     0 18px 46px rgba(245, 158, 11, 0.32) !important;
 }
 
-/* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC (generous chunky cells on phones!) */
+/* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC (generous airy balance on phones!) */
 .board-grid-size {
-  width: min(94vw, 49dvh, 396px);
-  height: min(94vw, 49dvh, 396px);
+  width: min(92vw, 46dvh, 376px);
+  height: min(92vw, 46dvh, 376px);
 }
 @media (min-width: 640px) {
   .board-grid-size {

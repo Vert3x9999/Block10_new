@@ -43,56 +43,56 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
-      icon: Sparkles,
-      accent: 'text-pink-500',
-      bg: 'bg-pink-500/15 border-pink-400/35',
-      title:
-        lang === 'zh'
-          ? '2026 典藏寵物自然動態校準 × 酷洛米雙版本睫毛／酷企鵝右看回正'
-          : '2026 Pet Expressions Fixed · Kuromi Eyelashes & Badtz-Maru Eye Glance',
-      desc:
-        lang === 'zh'
-          ? '大耳狗、布丁狗、帕恰狗、酷洛米、Hello Kitty 改為「雙圓眼待機 → 自然切入官網單邊笑眼 → 對稱閉眼眨眼」；酷洛米經典與 2026 閉眼／笑眼皆補齊精緻雙睫毛並徹底消除遮蓋黑點；酷企鵝改為自然往右偷看一眼後回正，造型館同步移除測試按鈕。'
-          : 'Single-wink 2026 pets now rest with open eyes before winking naturally; Classic & 2026 Kuromi feature crisp eyelashes cleanly without smudges; Badtz-Maru glances right smoothly; expression test controls removed.',
-    },
-    {
-      icon: Crown,
-      accent: 'text-amber-500',
-      bg: 'bg-amber-500/15 border-amber-400/35',
-      title:
-        lang === 'zh'
-          ? '豪華 6 顆實境大扭蛋球 × 單一旋鈕操控 × 稱號 SR 起跳分級'
-          : '6 Big Real Prize Capsules · Single Crank Control · SR-Up Rarity',
-      desc:
-        lang === 'zh'
-          ? '扭蛋艙改採純粹 6 顆大尺寸實體獎球（零填充廢球）、整合為單一鍍鉻轉蛋旋鈕消除重複按鈕，並自「應援典藏稱號」起依序分級為 SR → SSR → UR → 1% LR！'
-          : 'Capsule chamber now tumbles only the remaining large real prize spheres, unified into a single rotary crank console with clear N / R / SR (Title) / SSR / UR / 1% LR tiers.',
-    },
-    {
-      icon: Palette,
+      icon: Compass,
       accent: 'text-sky-500',
       bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '14 款全主題專屬動態背景特效實裝 × 電腦／手機雙端活現'
-          : 'Bespoke Live Backdrop Effects Upgraded Across All 14 Themes',
+          ? '無限模式 10 萬分+ 難度平緩重調 × 兩消寒冰不再暴衝'
+          : 'Rebalanced Infinite Mode 100k+ Curve · Fair Frost Pacing',
       desc:
         lang === 'zh'
-          ? '全面檢查並升級所有 14 款主題背景（飄雲、落櫻、小蝙蝠與紫光、海底泡泡與水波光束、北極雪花極光、京都茶霧落葉、霓虹閃電、流星星海等），電腦與手機遊玩皆流暢低耗電！'
-          : 'Every single theme now drives lightweight GPU ambient effects visible on both desktop and mobile.',
+          ? '將 10 萬分起算的雙消寒冰產生間隔拉寬為 15 → 13 → 11 → 10 → 9 步、同步下調盤面寒冰上限（10萬僅 1 顆），並保護中央 4×4 區域與擁擠時僅補充破岩彈或稜鏡，不再前期暴死！'
+          : 'Widened Frost spawn intervals across 100k-500k stages, lowered max Frost caps (max 1 at 100k), protected the 4×4 core, and switched crowded boards to Prism/Bomb relief.',
     },
     {
-      icon: Compass,
+      icon: Sparkles,
+      accent: 'text-amber-500',
+      bg: 'bg-amber-500/15 border-amber-400/35',
+      title:
+        lang === 'zh'
+          ? '3 塊連續可解演算發牌引擎 × 告別前期多大型方塊卡死'
+          : 'True 3-Piece Sequential Solvable Dealer · Zero Mega-Block Floods',
+      desc:
+        lang === 'zh'
+          ? '每次發放 3 顆方塊皆會實際模擬盤面消行後是否能依序全數放下，搭配每組格數總和上限與大型方塊數量控管，再也不會莫名塞滿無法消解的手牌！'
+          : 'Every 3-piece deal now verifies a full sequential placement solution (accounting for line clears) alongside strict cell-count budgets so runs never end from unfair RNG.',
+    },
+    {
+      icon: Palette,
       accent: 'text-emerald-500',
       bg: 'bg-emerald-500/15 border-emerald-400/35',
       title:
         lang === 'zh'
-          ? '永久清除重置前雲端舊分數 × 修正後台「最高 X 分」顯示順序'
-          : 'Clean Post-Reset Records Across Accounts & Natural Score Labels',
+          ? '手機版大廳與遊玩排版徹底重整 × 寬敞順手不擁擠'
+          : 'Airy Mobile Home & Game Layout Redesign',
       desc:
         lang === 'zh'
-          ? '開發者 Google 帳號監控、好友榜與編號查詢全面過濾重置前舊紀錄，新增「清除舊紀錄」按鈕並修正中文「最高 X 分」排版語序。'
-          : 'Pre-reset cloud scores are cleanly excluded and purgeable across Admin Accounts, Friends, and Search.',
+          ? '大廳頂欄改採清晰雙層結構並完整露出星願券，每日挑戰與轉蛋卡片於窄螢幕整齊折行；遊玩時方塊托盤緊貼棋盤下方更順手，寵物、棋盤與道具留白更舒適。'
+          : 'Two-row mobile home bar prevents icon crowding, responsive banner stacking cleans up cards, and the piece tray sits directly under the calibrated board.',
+    },
+    {
+      icon: Crown,
+      accent: 'text-pink-500',
+      bg: 'bg-pink-500/15 border-pink-400/35',
+      title:
+        lang === 'zh'
+          ? '承襲 v0.7.4：2026 寵物自然動態、酷洛米睫毛與 6 大獎球扭蛋機'
+          : 'Includes v0.7.4: Natural 2026 Pets, Kuromi Lashes & 6-Sphere Gachapon',
+      desc:
+        lang === 'zh'
+          ? '保留 2026 典藏雙圓眼待機切單邊笑眼、酷洛米精緻雙睫毛、酷企鵝自然右望回正、6 顆純獎品大扭蛋球單旋鈕與全部 14 款主題專屬動態背景特效！'
+          : 'Keeps open-eye-to-wink 2026 pets, crisp Kuromi lashes, Badtz-Maru eye glance, 6 large prize-only capsules, SR+ tiers, and all 14 live themed backdrops.',
     },
   ];
 

@@ -48,8 +48,8 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
   return (
     <div
       ref={trayRef}
-      className={`relative flex justify-center items-center gap-1.5 sm:gap-2.5 w-full px-1.5 sm:px-2 py-1.5 sm:py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
-        compactDesktop ? 'min-h-[102px]' : 'h-[94px] sm:h-[108px]'
+      className={`relative flex justify-center items-center gap-1.5 sm:gap-2.5 w-full px-1 sm:px-2 py-1 sm:py-2 touch-none select-none rounded-2xl transition-colors duration-150 ${
+        compactDesktop ? 'min-h-[102px]' : 'h-[86px] sm:h-[104px]'
       } ${isCancelHover ? 'bg-rose-500/15 ring-2 ring-rose-400/75' : ''}`}
     >
       {isCancelHover && (
@@ -72,7 +72,7 @@ const ShapeTray: React.FC<ShapeTrayProps> = ({
           disabled={holdUsed || (selectedIndex === null && !heldShape)}
           aria-label={holdLabel || t('holdAction')}
           title={holdUsed ? t('holdLocked') : t('holdHint')}
-          className={`relative flex flex-col items-center justify-center w-[62px] sm:w-[70px] h-[82px] sm:h-[88px] shrink-0 rounded-xl border-2 transition-transform active:scale-95 ${
+          className={`relative flex flex-col items-center justify-center w-[54px] sm:w-[68px] h-[74px] sm:h-[86px] shrink-0 rounded-xl border-2 transition-transform active:scale-95 ${
             heldShape
               ? 'border-amber-400/75 dark:border-amber-400/55 bg-amber-500/10 dark:bg-amber-500/10'
               : 'border-dashed border-slate-300/90 dark:border-white/20 bg-slate-900/5 dark:bg-white/[0.04]'

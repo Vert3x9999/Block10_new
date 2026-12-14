@@ -15,7 +15,7 @@ import { getLevelFormationName } from './utils/levelLayouts';
 export const BOARD_SIZE = 10;
 export const MAX_ONLINE_REWARD_SECONDS = 120 * 60; // 120 minutes cap
 export const MERIT_PER_COIN = 10; // Every 10 merit = 1 coin
-export const LATEST_CHANGELOG_VERSION = 'v0.7.4-alpha';
+export const LATEST_CHANGELOG_VERSION = 'v0.7.5-alpha';
 export const CHANGELOG_SKIP_KEY = `blockfit-changelog-skip-${LATEST_CHANGELOG_VERSION}`;
 export const CHANGELOG_SESSION_KEY = `blockfit-changelog-seen-${LATEST_CHANGELOG_VERSION}`;
 

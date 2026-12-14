@@ -500,7 +500,213 @@ export const findBestMove = (
   return bestMove;
 };
 
-// Smart Shape Generation with 100k-Milestone Infinite Escalation, Equal 1/8 Collector Odds & Solvable Calibration
+// Smart Shape Generation with 100k-Milestone Infinite Escalation, Equal 1/8 Collector Odds & Sequential Solvability Engine
+
+export const countShapeCells = (shape: ShapeDefinition): number => {
+  let count = 0;
+  for (let r = 0; r < shape.length; r++) {
+    for (let c = 0; c < shape[r].length; c++) {
+      if (shape[r][c] === 1) count++;
+    }
+  }
+  return count;
+};
+
+const SHAPES_TINY: ShapeDefinition[] = SHAPES_TIER_1.filter((s) => countShapeCells(s) <= 3);
+
+const simulatePlaceAndClear = (
+  grid: GridType,
+  shape: ShapeDefinition,
+  pos: Position,
+  infiniteMode: boolean
+): { grid: GridType; linesCleared: number } => {
+  const placed = placeShapeOnGrid(grid, shape, pos, '#3b82f6');
+  const { rowIndices, colIndices } = findClearedLines(placed);
+  const linesCleared = rowIndices.length + colIndices.length;
+  if (linesCleared === 0) {
+    return { grid: placed, linesCleared: 0 };
+  }
+  const resolved = resolveClearedLines(placed, rowIndices, colIndices, undefined, {
+    bombShattersStone: true,
+    infiniteMode,
+  });
+  return { grid: resolved.grid, linesCleared };
+};
+
+const countNeighborContacts = (grid: GridType, shape: ShapeDefinition, pos: Position): number => {
+  let contacts = 0;
+  const rows = shape.length;
+  const cols = shape[0].length;
+  for (let dr = 0; dr < rows; dr++) {
+    for (let dc = 0; dc < cols; dc++) {
+      if (shape[dr][dc] !== 1) continue;
+      const r = pos.r + dr;
+      const c = pos.c + dc;
+      if (r === 0 || isCellFilled(grid[r - 1][c])) contacts++;
+      if (r === BOARD_SIZE - 1 || isCellFilled(grid[r + 1][c])) contacts++;
+      if (c === 0 || isCellFilled(grid[r][c - 1])) contacts++;
+      if (c === BOARD_SIZE - 1 || isCellFilled(grid[r][c + 1])) contacts++;
+    }
+  }
+  return contacts;
+};
+
+const listScoredPlacements = (
+  grid: GridType,
+  shape: ShapeDefinition,
+  limitCount: number
+): (Position & { linesCleared: number; score: number })[] => {
+  const candidates: (Position & { linesCleared: number; score: number })[] = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (!canPlaceShape(grid, shape, { r, c })) continue;
+      const anticipated = findAnticipatedClearedLines(grid, shape, { r, c });
+      const linesCleared = anticipated.rowIndices.length + anticipated.colIndices.length;
+      const contacts = countNeighborContacts(grid, shape, { r, c });
+      candidates.push({
+        r,
+        c,
+        linesCleared,
+        score: linesCleared * 120 + contacts,
+      });
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates.slice(0, limitCount);
+};
+
+const shapeSignature = (shape: ShapeDefinition): string =>
+  shape.map((row) => row.join('')).join('/');
+
+/**
+ * Bounded recursive DFS solver verifying that ANY permutation of `matrices`
+ * (typically 3 pieces) can be sequentially placed onto `grid`, accounting for line clears.
+ */
+export const canSolveTraySequence = (
+  grid: GridType,
+  matrices: ShapeDefinition[],
+  options?: { infiniteMode?: boolean; maxNodes?: number }
+): boolean => {
+  if (matrices.length === 0) return true;
+  if (matrices.length === 1) return canShapeFitAnywhere(grid, matrices[0]);
+
+  const infiniteMode = Boolean(options?.infiniteMode);
+  const budget = { left: options?.maxNodes ?? 260 };
+
+  const dfs = (curGrid: GridType, remIndices: number[]): boolean => {
+    if (remIndices.length === 0) return true;
+    if (remIndices.length === 1) {
+      return canShapeFitAnywhere(curGrid, matrices[remIndices[0]]);
+    }
+    if (budget.left <= 0) return false;
+
+    const kLimit = remIndices.length >= 3 ? 14 : 12;
+    const seenSigs = new Set<string>();
+
+    for (let i = 0; i < remIndices.length; i++) {
+      const idx = remIndices[i];
+      const mat = matrices[idx];
+      const sig = shapeSignature(mat);
+      if (seenSigs.has(sig)) continue;
+      seenSigs.add(sig);
+
+      const placements = listScoredPlacements(curGrid, mat, kLimit);
+      if (placements.length === 0) continue;
+
+      const nextRem = remIndices.filter((_, pos) => pos !== i);
+      for (let p = 0; p < placements.length; p++) {
+        budget.left -= 1;
+        if (budget.left < 0) return false;
+        const sim = simulatePlaceAndClear(curGrid, mat, placements[p], infiniteMode);
+        if (dfs(sim.grid, nextRem)) return true;
+      }
+    }
+    return false;
+  };
+
+  return dfs(
+    grid,
+    matrices.map((_, i) => i)
+  );
+};
+
+const buildConstructiveSolvableMatrices = (
+  initialGrid: GridType,
+  fillRatio: number,
+  preferGentle: boolean,
+  infiniteMode: boolean,
+  maxTrayCells: number
+): ShapeDefinition[] => {
+  let simGrid = cloneGrid(initialGrid);
+  const chosen: ShapeDefinition[] = [];
+  let usedCells = 0;
+
+  for (let slot = 0; slot < 3; slot++) {
+    const reserveRemaining = 2 - slot;
+    const cellCap = Math.max(1, maxTrayCells - usedCells - reserveRemaining);
+    const orderedPools: ShapeDefinition[][] =
+      !preferGentle && fillRatio < 0.56
+        ? [
+            SHAPES_TIER_2.filter((s) => countShapeCells(s) <= cellCap),
+            SHAPES_TIER_1.filter((s) => countShapeCells(s) <= cellCap),
+            SHAPES_TINY,
+            [[[1]]],
+          ]
+        : [
+            SHAPES_TIER_1.filter((s) => countShapeCells(s) <= cellCap),
+            SHAPES_TINY,
+            [[[1]]],
+          ];
+
+    let placedSlot = false;
+    for (const pool of orderedPools) {
+      if (pool.length === 0) continue;
+      const fittingOptions: {
+        shape: ShapeDefinition;
+        placement: Position & { linesCleared: number; score: number };
+      }[] = [];
+
+      for (const shape of pool) {
+        const bestPlacements = listScoredPlacements(simGrid, shape, 3);
+        if (bestPlacements.length > 0) {
+          fittingOptions.push({ shape, placement: bestPlacements[0] });
+        }
+      }
+      if (fittingOptions.length === 0) continue;
+
+      const clearers = fittingOptions.filter((opt) => opt.placement.linesCleared > 0);
+      const sourceList =
+        clearers.length > 0 && fillRatio >= 0.5 ? clearers : fittingOptions;
+      const picked = sourceList[Math.floor(Math.random() * sourceList.length)];
+      chosen.push(picked.shape);
+      usedCells += countShapeCells(picked.shape);
+      simGrid = simulatePlaceAndClear(
+        simGrid,
+        picked.shape,
+        picked.placement,
+        infiniteMode
+      ).grid;
+      placedSlot = true;
+      break;
+    }
+
+    if (!placedSlot) {
+      break;
+    }
+  }
+
+  while (chosen.length < 3) {
+    chosen.push([[1]]);
+  }
+
+  // Shuffle order so players still solve sequence organically
+  for (let i = chosen.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+  }
+  return chosen;
+};
+
 export const generateSmartShapes = (
   currentScore: number,
   grid: GridType,
@@ -508,8 +714,6 @@ export const generateSmartShapes = (
   infiniteStage?: number,
   equalAll8Colors = false
 ): ShapeObj[] => {
-  const newShapes: ShapeObj[] = [];
-
   // Measure board fill ratio
   let filledCount = 0;
   for (let r = 0; r < BOARD_SIZE; r++) {
@@ -525,8 +729,6 @@ export const generateSmartShapes = (
   let w3 = 0.06;
   const isInfiniteStaged = typeof infiniteStage === 'number' && typeof chapterIndex !== 'number';
   const clampedStage = isInfiniteStaged ? Math.max(0, Math.min(5, Math.floor(infiniteStage!))) : 0;
-  const allowImpossibleBailout =
-    !isInfiniteStaged || (clampedStage === 0 && currentScore < 15000);
 
   if (typeof chapterIndex === 'number') {
     if (chapterIndex <= 2) {
@@ -543,7 +745,6 @@ export const generateSmartShapes = (
       w3 = 0.12;
     }
 
-    // Dynamic danger relief for Campaign stages
     if (fillRatio >= 0.62) {
       w3 = 0;
       w1 = Math.min(0.84, w1 + 0.22);
@@ -555,29 +756,23 @@ export const generateSmartShapes = (
     }
   } else if (isInfiniteStaged) {
     const STAGE_WEIGHTS: Record<number, [number, number, number]> = {
-      0: [0.56, 0.36, 0.08], // 0 - 99,999: generous classic pacing to push scores
-      1: [0.46, 0.40, 0.14], // 100k+
-      2: [0.38, 0.44, 0.18], // 200k+
-      3: [0.33, 0.46, 0.21], // 300k+
-      4: [0.29, 0.46, 0.25], // 400k+
-      5: [0.26, 0.46, 0.28], // 500k+ fair skill ceiling
+      0: [0.60, 0.34, 0.06], // 0 - 99,999
+      1: [0.54, 0.36, 0.10], // 100k+
+      2: [0.48, 0.40, 0.12], // 200k+
+      3: [0.44, 0.42, 0.14], // 300k+
+      4: [0.40, 0.44, 0.16], // 400k+
+      5: [0.36, 0.46, 0.18], // 500k+
     };
     [w1, w2, w3] = STAGE_WEIGHTS[clampedStage];
 
-    if (clampedStage === 0) {
-      if (fillRatio >= 0.62) {
-        w3 = 0;
-        w1 = Math.min(0.82, w1 + 0.2);
-        w2 = 1 - w1;
-      } else if (fillRatio >= 0.48) {
-        w3 *= 0.4;
-        w1 = Math.min(0.72, w1 + 0.1);
-        w2 = Math.max(0.15, 1 - w1 - w3);
-      }
-    } else if (fillRatio >= 0.68) {
-      // Mild fairness relief only near critical crowding so 100k+ creates genuine skill tension
-      const reducedW3 = w3 * 0.5;
-      w1 += w3 - reducedW3;
+    if (fillRatio >= 0.56) {
+      w3 = 0;
+      w1 = Math.min(0.84, w1 + 0.24);
+      w2 = Math.max(0.16, 1 - w1);
+    } else if (fillRatio >= 0.45) {
+      const reducedW3 = w3 * 0.4;
+      w1 = Math.min(0.76, w1 + (w3 - reducedW3));
+      w2 = Math.max(0.18, 1 - w1 - reducedW3);
       w3 = reducedW3;
     }
   } else {
@@ -605,11 +800,99 @@ export const generateSmartShapes = (
     }
   }
 
-  const pickRandom = (pool: ShapeDefinition[]): ShapeDefinition =>
+  const pickRandom = <T,>(pool: T[]): T =>
     pool[Math.floor(Math.random() * pool.length)];
 
-  // Guarantee exact 1:1:1 balanced variant distribution for regular Sanrio sets,
-  // or exact 1/8 uniform character draw via Fisher-Yates bag for All-Stars Collector Blocks!
+  // Enforce fair per-tray cell budget & prevent early/crowded large-block floods
+  const isEarlyGentle =
+    (isInfiniteStaged && clampedStage === 0 && currentScore < 20000) ||
+    (typeof chapterIndex === 'number' && chapterIndex <= 3);
+  const allowTier3 = fillRatio < 0.56 && !isEarlyGentle;
+  const maxTrayCells =
+    fillRatio >= 0.56
+      ? 10
+      : (isInfiniteStaged && clampedStage === 0 && currentScore < 30000) || isEarlyGentle
+      ? 11
+      : 13;
+
+  const buildCandidateMatrices = (): ShapeDefinition[] => {
+    const mats: ShapeDefinition[] = [];
+    let usedCells = 0;
+
+    // Guarantee at least 1 crisp small anchor (2 tiny pieces if dangerously full)
+    const smallCount = fillRatio >= 0.68 ? 2 : 1;
+    for (let i = 0; i < smallCount; i++) {
+      const pool =
+        fillRatio >= 0.56 || isEarlyGentle ? SHAPES_TINY : SHAPES_TIER_1;
+      const m = pickRandom(pool);
+      mats.push(m);
+      usedCells += countShapeCells(m);
+    }
+
+    let hasLargePiece = false;
+    while (mats.length < 3) {
+      const remSlotsAfter = 2 - mats.length;
+      const budgetLeft = Math.max(1, maxTrayCells - usedCells - remSlotsAfter);
+      const t1Pool = SHAPES_TIER_1.filter((s) => countShapeCells(s) <= budgetLeft);
+      const t2Pool = SHAPES_TIER_2.filter((s) => countShapeCells(s) <= budgetLeft);
+      const t3Pool = SHAPES_TIER_3.filter((s) => countShapeCells(s) <= budgetLeft);
+
+      const roll = Math.random();
+      let picked: ShapeDefinition;
+      if (roll < w1 || (t2Pool.length === 0 && (hasLargePiece || !allowTier3 || t3Pool.length === 0))) {
+        picked = pickRandom(t1Pool.length > 0 ? t1Pool : SHAPES_TINY);
+      } else if (
+        roll < w1 + w2 ||
+        hasLargePiece ||
+        !allowTier3 ||
+        t3Pool.length === 0
+      ) {
+        picked = pickRandom(
+          t2Pool.length > 0 ? t2Pool : t1Pool.length > 0 ? t1Pool : SHAPES_TINY
+        );
+      } else {
+        picked = pickRandom(t3Pool);
+        hasLargePiece = true;
+      }
+
+      mats.push(picked);
+      usedCells += countShapeCells(picked);
+    }
+
+    for (let i = mats.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [mats[i], mats[j]] = [mats[j], mats[i]];
+    }
+    return mats;
+  };
+
+  // Sample up to 14 budget-respecting hands & validate full 3-piece sequential solvability!
+  let finalMatrices: ShapeDefinition[] | null = null;
+  const solverOptions = { infiniteMode: isInfiniteStaged, maxNodes: 260 };
+  const hasAnyEmpty = filledCount < BOARD_SIZE * BOARD_SIZE;
+
+  if (hasAnyEmpty) {
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const cand = buildCandidateMatrices();
+      if (canSolveTraySequence(grid, cand, solverOptions)) {
+        finalMatrices = cand;
+        break;
+      }
+    }
+    if (!finalMatrices) {
+      finalMatrices = buildConstructiveSolvableMatrices(
+        grid,
+        fillRatio,
+        !allowTier3,
+        isInfiniteStaged,
+        maxTrayCells
+      );
+    }
+  } else {
+    finalMatrices = buildCandidateMatrices();
+  }
+
+  // Draw colors ONLY ONCE per finalized shape so uniform 1/8 All-Stars bag odds stay exact!
   const bucketOrder = [0, 1, 2];
   for (let i = bucketOrder.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -628,62 +911,9 @@ export const generateSmartShapes = (
     return bucket[Math.floor(Math.random() * bucket.length)] || SHAPE_COLORS[0];
   };
 
-  const createShape = (matrix: ShapeDefinition, fixedColor?: string): ShapeObj => ({
+  return finalMatrices.map((matrix) => ({
     id: Math.random().toString(36).slice(2, 11),
     matrix,
-    color: fixedColor ?? pickBalancedColor(),
-  });
-
-  // Always include 1 small anchor in stage 0 / campaign, or only when dangerously crowded at 100k+
-  const guaranteedSmallCount =
-    isInfiniteStaged && clampedStage >= 1
-      ? fillRatio >= 0.72
-        ? 1
-        : 0
-      : fillRatio >= 0.62
-      ? 2
-      : 1;
-  for (let i = 0; i < guaranteedSmallCount; i++) {
-    newShapes.push(createShape(pickRandom(SHAPES_TIER_1)));
-  }
-
-  // Cap at most ONE large (Tier 3) block per 3-piece deal
-  let hasLargePiece = false;
-  while (newShapes.length < 3) {
-    const r = Math.random();
-    if (r < w1) {
-      newShapes.push(createShape(pickRandom(SHAPES_TIER_1)));
-    } else if (r < w1 + w2 || hasLargePiece) {
-      newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
-    } else {
-      const candidate = pickRandom(SHAPES_TIER_3);
-      if (!isInfiniteStaged && !canShapeFitAnywhere(grid, candidate)) {
-        newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
-      } else {
-        newShapes.push(createShape(candidate));
-        hasLargePiece = true;
-      }
-    }
-  }
-
-  // Shuffle tray order
-  for (let i = newShapes.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [newShapes[i], newShapes[j]] = [newShapes[j], newShapes[i]];
-  }
-
-  // Impossible Hand Prevention (disabled past 15k / 100k+ so crowded boards genuinely end runs)
-  const hasEmptyCell = filledCount < BOARD_SIZE * BOARD_SIZE;
-  if (hasEmptyCell && allowImpossibleBailout) {
-    const fittingCount = newShapes.filter((s) => canShapeFitAnywhere(grid, s.matrix)).length;
-    if (fittingCount === 0) {
-      const fittingSmall = SHAPES_TIER_1.filter((m) => canShapeFitAnywhere(grid, m));
-      newShapes[0] = createShape(
-        fittingSmall.length > 0 ? pickRandom(fittingSmall) : [[1]],
-        newShapes[0].color
-      );
-    }
-  }
-
-  return newShapes;
+    color: pickBalancedColor(),
+  }));
 };

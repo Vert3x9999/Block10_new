@@ -61,14 +61,14 @@ export const INFINITE_STAGES: readonly InfiniteStageConfig[] = [
   {
     stage: 1,
     minScore: 100_000,
-    spawnEveryMoves: 7,
+    spawnEveryMoves: 15,
     gravityEveryMoves: null,
-    maxFrost: 3,
+    maxFrost: 1,
     maxVoid: 0,
     maxStone: 0,
     maxBomb: 0,
     maxPrism: 2,
-    maxTotalHazards: 3,
+    maxTotalHazards: 1,
     elements: ['frost', 'prism'],
     milestoneToast: {
       zh: '❄️ 突破 10 萬分！寒冰與稜鏡加入盤面',
@@ -78,14 +78,14 @@ export const INFINITE_STAGES: readonly InfiniteStageConfig[] = [
   {
     stage: 2,
     minScore: 200_000,
-    spawnEveryMoves: 6,
+    spawnEveryMoves: 13,
     gravityEveryMoves: null,
-    maxFrost: 4,
-    maxVoid: 2,
+    maxFrost: 2,
+    maxVoid: 1,
     maxStone: 0,
     maxBomb: 0,
     maxPrism: 2,
-    maxTotalHazards: 6,
+    maxTotalHazards: 3,
     elements: ['frost', 'prism', 'void'],
     milestoneToast: {
       zh: '✦ 突破 20 萬分！虛空結晶開始浮現',
@@ -95,14 +95,14 @@ export const INFINITE_STAGES: readonly InfiniteStageConfig[] = [
   {
     stage: 3,
     minScore: 300_000,
-    spawnEveryMoves: 5,
+    spawnEveryMoves: 11,
     gravityEveryMoves: null,
-    maxFrost: 4,
-    maxVoid: 3,
-    maxStone: 2,
+    maxFrost: 2,
+    maxVoid: 2,
+    maxStone: 1,
     maxBomb: 2,
     maxPrism: 2,
-    maxTotalHazards: 8,
+    maxTotalHazards: 4,
     elements: ['frost', 'prism', 'void', 'stone', 'bomb'],
     milestoneToast: {
       zh: '💥 突破 30 萬分！岩柱與破岩炸彈降臨',
@@ -112,14 +112,14 @@ export const INFINITE_STAGES: readonly InfiniteStageConfig[] = [
   {
     stage: 4,
     minScore: 400_000,
-    spawnEveryMoves: 5,
-    gravityEveryMoves: 10,
-    maxFrost: 4,
-    maxVoid: 3,
-    maxStone: 3,
+    spawnEveryMoves: 10,
+    gravityEveryMoves: 16,
+    maxFrost: 2,
+    maxVoid: 2,
+    maxStone: 2,
     maxBomb: 2,
     maxPrism: 2,
-    maxTotalHazards: 9,
+    maxTotalHazards: 5,
     elements: ['frost', 'prism', 'void', 'stone', 'bomb', 'gravity'],
     milestoneToast: {
       zh: '🌀 突破 40 萬分！重力墜落波啟動',
@@ -129,14 +129,14 @@ export const INFINITE_STAGES: readonly InfiniteStageConfig[] = [
   {
     stage: 5,
     minScore: 500_000,
-    spawnEveryMoves: 4,
-    gravityEveryMoves: 9,
-    maxFrost: 5,
-    maxVoid: 3,
-    maxStone: 3,
+    spawnEveryMoves: 9,
+    gravityEveryMoves: 14,
+    maxFrost: 3,
+    maxVoid: 2,
+    maxStone: 2,
     maxBomb: 2,
     maxPrism: 2,
-    maxTotalHazards: 10,
+    maxTotalHazards: 6,
     elements: ['frost', 'prism', 'void', 'stone', 'bomb', 'gravity'],
     milestoneToast: {
       zh: '👑 突破 50 萬分！盤面進入巔峰極限挑戰',
@@ -179,6 +179,25 @@ function countOpen2x2Pockets(grid: GridType): number {
       ) {
         count++;
       }
+    }
+  }
+  return count;
+}
+
+function countOpen3x3Pockets(grid: GridType): number {
+  let count = 0;
+  for (let r = 0; r <= BOARD_SIZE - 3; r++) {
+    for (let c = 0; c <= BOARD_SIZE - 3; c++) {
+      let open = true;
+      for (let dr = 0; dr < 3 && open; dr++) {
+        for (let dc = 0; dc < 3; dc++) {
+          if (isCellFilled(grid[r + dr][c + dc])) {
+            open = false;
+            break;
+          }
+        }
+      }
+      if (open) count++;
     }
   }
   return count;
@@ -242,17 +261,42 @@ function findStoneCandidates(grid: GridType): Position[] {
 }
 
 function findHazardCandidates(grid: GridType): Position[] {
+  const existingHazards: Position[] = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const sp = grid[r][c].special;
+      if (sp === 'frost' || sp === 'void' || sp === 'stone') {
+        existingHazards.push({ r, c });
+      }
+    }
+  }
+
   const pockets = countOpen2x2Pockets(grid);
-  const candidates: Position[] = [];
+  const outerSpaced: Position[] = [];
+  const nonAdjacent: Position[] = [];
+
   for (let r = 0; r < BOARD_SIZE; r++) {
     for (let c = 0; c < BOARD_SIZE; c++) {
       const cell = grid[r][c];
       if (isCellFilled(cell) || cell.special) continue;
-      if (pockets < 3 && isPartOfOpen2x2Pocket(grid, r, c)) continue;
-      candidates.push({ r, c });
+      if (pockets < 4 && isPartOfOpen2x2Pocket(grid, r, c)) continue;
+
+      const minDist = existingHazards.reduce(
+        (m, h) => Math.min(m, Math.abs(h.r - r) + Math.abs(h.c - c)),
+        99
+      );
+      if (minDist < 2) continue;
+
+      const isCenterCore = r >= 3 && r <= 6 && c >= 3 && c <= 6;
+      if (!isCenterCore && minDist >= 3) {
+        outerSpaced.push({ r, c });
+      } else {
+        nonAdjacent.push({ r, c });
+      }
     }
   }
-  return candidates;
+
+  return outerSpaced.length > 0 ? outerSpaced : nonAdjacent;
 }
 
 function findHelperCandidates(grid: GridType): Position[] {
@@ -362,11 +406,12 @@ export function applyInfiniteTurnStep(
     }
 
     const fillRatio = filledCount / (BOARD_SIZE * BOARD_SIZE);
+    const open3x3 = countOpen3x3Pockets(nextGrid);
     const totalHazards = counts.stone + counts.frost + counts.void;
     const helperPositions = findHelperCandidates(nextGrid);
 
-    if (fillRatio >= 0.68) {
-      // Fairness Relief: when board is crowded, NEVER spawn blocking hazards — deal Bomb or Prism instead!
+    if (fillRatio >= 0.56 || open3x3 < 2) {
+      // Fairness Relief: when board is crowded or open 3x3 pockets dwindle, NEVER spawn blocking hazards — deal Bomb or Prism instead!
       const reliefPool = [
         {
           type: 'bomb' as const,
@@ -394,6 +439,7 @@ export function applyInfiniteTurnStep(
       const hazardPositions = findHazardCandidates(nextGrid);
       const stonePositions = findStoneCandidates(nextGrid);
       const canSpawnHazard = totalHazards < stageConfig.maxTotalHazards;
+      const isStage1 = stageConfig.stage === 1;
 
       const candidatePool = [
         {
@@ -402,7 +448,7 @@ export function applyInfiniteTurnStep(
             canSpawnHazard &&
             stageConfig.elements.includes('frost') &&
             counts.frost < stageConfig.maxFrost
-              ? 30
+              ? 22
               : 0,
           positions: hazardPositions,
         },
@@ -412,7 +458,7 @@ export function applyInfiniteTurnStep(
             canSpawnHazard &&
             stageConfig.elements.includes('void') &&
             counts.void < stageConfig.maxVoid
-              ? 24
+              ? 20
               : 0,
           positions: hazardPositions,
         },
@@ -422,20 +468,24 @@ export function applyInfiniteTurnStep(
             canSpawnHazard &&
             stageConfig.elements.includes('stone') &&
             counts.stone < stageConfig.maxStone
-              ? 16
+              ? 14
               : 0,
           positions: stonePositions,
         },
         {
           type: 'bomb' as const,
           weight:
-            stageConfig.elements.includes('bomb') && counts.bomb < stageConfig.maxBomb ? 18 : 0,
+            stageConfig.elements.includes('bomb') && counts.bomb < stageConfig.maxBomb ? 22 : 0,
           positions: helperPositions,
         },
         {
           type: 'prism' as const,
           weight:
-            stageConfig.elements.includes('prism') && counts.prism < stageConfig.maxPrism ? 20 : 0,
+            stageConfig.elements.includes('prism') && counts.prism < stageConfig.maxPrism
+              ? isStage1
+                ? 28
+                : 22
+              : 0,
           positions: helperPositions,
         },
       ];

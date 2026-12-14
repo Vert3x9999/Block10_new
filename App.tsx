@@ -5065,25 +5065,23 @@ const App: React.FC = () => {
     );
 
     return (
-      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-24 md:pb-6 flex flex-col">
-        {/* Flagship Floating Top Bar */}
+      <div className="min-h-[100dvh] w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-2.5 sm:pt-4 pb-24 md:pb-6 flex flex-col">
+        {/* Airy 2-Row Responsive Top Bar on Mobile / Single Bar on Desktop */}
         <header
-          className={`flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl mb-3.5 sm:mb-5 ${themeCls.card}`}
+          className={`flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 rounded-2xl mb-3 sm:mb-5 ${themeCls.card}`}
         >
-          {/* Left: Compact WOW Logo on Desktop/Tablet, Avatar on Mobile */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="hidden md:block">
-              <Block10Logo
-                paletteIndex={logoPaletteIndex}
-                onCyclePalette={handleCycleLogoPalette}
-                variant="compact"
-                styleTheme={effectiveStyleTheme}
-                hintText={t('logoRandomHint', lang)}
-              />
-            </div>
+          {/* Row 1 on Mobile: Compact Logo Left + Account Pill Right */}
+          <div className="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
+            <Block10Logo
+              paletteIndex={logoPaletteIndex}
+              onCyclePalette={handleCycleLogoPalette}
+              variant="compact"
+              styleTheme={effectiveStyleTheme}
+              hintText={t('logoRandomHint', lang)}
+            />
             <button
               onClick={() => setShowAccountModal(true)}
-              className="md:hidden h-11 px-3 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-sm font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[195px]"
+              className="md:hidden h-10 px-2.5 rounded-xl bg-slate-900/5 dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-xs font-bold flex items-center gap-2 active:scale-95 transition-all max-w-[185px]"
             >
               {playerProfile ? (
                 <>
@@ -5092,12 +5090,12 @@ const App: React.FC = () => {
                     nickname={playerProfile.nickname}
                     avatarColor={playerProfile.avatarColor}
                     srcOverride={myAvatarUrl}
-                    sizeClass="w-7 h-7"
-                    textClass="text-xs"
+                    sizeClass="w-6 h-6"
+                    textClass="text-[11px]"
                     roundedClass="rounded-lg"
                   />
                   <div className="min-w-0 flex flex-col items-start leading-tight">
-                    <span className="truncate max-w-[110px] text-xs font-extrabold">{playerProfile.nickname}</span>
+                    <span className="truncate max-w-[105px] text-xs font-extrabold">{playerProfile.nickname}</span>
                     {effectiveLoadout.title && (
                       <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" className="mt-0.5" />
                     )}
@@ -5105,7 +5103,7 @@ const App: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <UserCircle2 size={19} className="text-sky-500 shrink-0" />
+                  <UserCircle2 size={18} className="text-sky-500 shrink-0" />
                   <div className="min-w-0 flex flex-col items-start leading-tight">
                     <span className="truncate text-xs font-extrabold">{t('guestPlayer', lang)}</span>
                     {effectiveLoadout.title && (
@@ -5117,153 +5115,149 @@ const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Right Utility Cluster: Gold Coin Shop + Star Tickets + Mailbox + Theme + Settings + Account */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              onClick={() => openCoinShop('items')}
-              className="gold-pill h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
-              title={lang === 'zh' ? '金幣商店' : 'Coin Shop'}
-            >
-              <GoldCoinIcon size={18} />
-              <span>{formatItemDisplay(inventory.coins)}</span>
-            </button>
+          {/* Row 2 on Mobile / Right Utility Cluster on Desktop: Coins, Star Tickets, Mailbox, Theme, Bug, Settings, Account */}
+          <div className="flex items-center justify-between md:justify-end gap-1.5 sm:gap-2 w-full md:w-auto pt-2 md:pt-0 border-t border-slate-200/60 dark:border-white/10 md:border-t-0 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                onClick={() => openCoinShop('items')}
+                className="gold-pill h-9 sm:h-11 px-2.5 sm:px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
+                title={lang === 'zh' ? '金幣商店' : 'Coin Shop'}
+              >
+                <GoldCoinIcon size={17} />
+                <span>{formatItemDisplay(inventory.coins)}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleOpenSanrioGacha(undefined, 'machine')}
-              className="hidden sm:inline-flex relative h-10 sm:h-11 px-3 rounded-xl border border-pink-400/45 bg-gradient-to-r from-pink-500/15 via-rose-500/10 to-amber-500/15 items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums text-pink-700 dark:text-pink-200 hover:brightness-105 active:scale-95 transition-all"
-              title={lang === 'zh' ? '三麗鷗星願轉蛋機' : 'Sanrio Gacha Machine'}
-            >
-              <Ticket size={16} className="text-pink-500" />
-              <span>{isDeveloper ? '∞' : gachaStore.tickets}</span>
-              {countClaimableMissions(gachaStore.missions) > 0 && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => handleOpenSanrioGacha(undefined, 'machine')}
+                className="inline-flex relative h-9 sm:h-11 px-2.5 sm:px-3 rounded-xl border border-pink-400/45 bg-gradient-to-r from-pink-500/15 via-rose-500/10 to-amber-500/15 items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums text-pink-700 dark:text-pink-200 hover:brightness-105 active:scale-95 transition-all"
+                title={lang === 'zh' ? '三麗鷗星願轉蛋機' : 'Sanrio Gacha Machine'}
+              >
+                <Ticket size={15} className="text-pink-500" />
+                <span>{isDeveloper ? '∞' : gachaStore.tickets}</span>
+                {countClaimableMissions(gachaStore.missions) > 0 && (
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                )}
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setShowMailbox(true)}
-              className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center border transition-all active:scale-95 ${
-                unclaimedMails.length > 0
-                  ? 'border-rose-400/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 shadow-sm'
-                  : `${themeCls.subSurface} text-slate-600 dark:text-slate-300 hover:brightness-95`
-              }`}
-              title={lang === 'zh' ? '官方獎勵信箱' : 'Official Mailbox'}
-            >
-              {unclaimedMails.length > 0 ? <Mail size={18} /> : <MailOpen size={18} />}
-              {unclaimedMails.length > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-black flex items-center justify-center shadow-[0_0_8px_rgba(244,63,94,0.85)]">
-                  {unclaimedMails.length}
-                </span>
-              )}
-            </button>
-
-            <div className="hidden sm:block">{renderThemeSwitcherPill(false)}</div>
-            <div className="sm:hidden">{renderThemeSwitcherPill(true)}</div>
-
-            <button
-              onClick={() => openBugReportModal(isDeveloper ? 'admin' : 'submit')}
-              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all relative ${themeCls.iconBtn}`}
-              title={
-                isDeveloper
-                  ? lang === 'zh'
-                    ? '開發者 Bug 後台'
-                    : 'Developer Bug Inbox'
-                  : lang === 'zh'
-                  ? 'Bug 回報 / 建議'
-                  : 'Bug Report'
-              }
-              aria-label={lang === 'zh' ? '問題回報' : 'Bug Report'}
-            >
-              {isDeveloper ? (
-                <ShieldCheck size={20} className="text-amber-500" />
-              ) : (
-                <Bug size={19} className="text-rose-500" />
-              )}
-            </button>
-
-            <button
-              onClick={() => setShowSettingsModal(true)}
-              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
-              title={t('settingsTitle', lang)}
-              aria-label={t('settingsTitle', lang)}
-            >
-              <Settings size={20} />
-            </button>
-
-            <button
-              onClick={() => setShowAccountModal(true)}
-              className={`hidden md:flex h-11 px-3.5 rounded-xl text-sm font-bold items-center gap-2 transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
-            >
-              {playerProfile ? (
-                <>
-                  <PlayerAvatar
-                    uid={playerProfile.uid}
-                    nickname={playerProfile.nickname}
-                    avatarColor={playerProfile.avatarColor}
-                    srcOverride={myAvatarUrl}
-                    sizeClass="w-7 h-7"
-                    textClass="text-xs"
-                    roundedClass="rounded-lg"
-                  />
-                  <span className="max-w-[96px] truncate">{playerProfile.nickname}</span>
-                  {effectiveLoadout.title && (
-                    <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" />
-                  )}
-                  <span className="hidden xl:inline font-mono text-xs text-sky-600 dark:text-sky-400">
-                    {playerProfile.playerCode}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMailbox(true)}
+                className={`relative w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center border transition-all active:scale-95 ${
+                  unclaimedMails.length > 0
+                    ? 'border-rose-400/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 shadow-sm'
+                    : `${themeCls.subSurface} text-slate-600 dark:text-slate-300 hover:brightness-95`
+                }`}
+                title={lang === 'zh' ? '官方獎勵信箱' : 'Official Mailbox'}
+              >
+                {unclaimedMails.length > 0 ? <Mail size={17} /> : <MailOpen size={17} />}
+                {unclaimedMails.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-black flex items-center justify-center shadow-[0_0_8px_rgba(244,63,94,0.85)]">
+                    {unclaimedMails.length}
                   </span>
-                </>
-              ) : (
-                <>
-                  <UserCircle2 size={18} className="text-sky-500" />
-                  <span>{t('signIn', lang)}</span>
-                  {effectiveLoadout.title && (
-                    <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" />
-                  )}
-                </>
-              )}
-            </button>
+                )}
+              </button>
+
+              <div className="hidden sm:block">{renderThemeSwitcherPill(false)}</div>
+              <div className="sm:hidden">{renderThemeSwitcherPill(true)}</div>
+
+              <button
+                onClick={() => openBugReportModal(isDeveloper ? 'admin' : 'submit')}
+                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center transition-all relative ${themeCls.iconBtn}`}
+                title={
+                  isDeveloper
+                    ? lang === 'zh'
+                      ? '開發者 Bug 後台'
+                      : 'Developer Bug Inbox'
+                    : lang === 'zh'
+                    ? 'Bug 回報 / 建議'
+                    : 'Bug Report'
+                }
+                aria-label={lang === 'zh' ? '問題回報' : 'Bug Report'}
+              >
+                {isDeveloper ? (
+                  <ShieldCheck size={19} className="text-amber-500" />
+                ) : (
+                  <Bug size={18} className="text-rose-500" />
+                )}
+              </button>
+
+              <button
+                onClick={() => setShowSettingsModal(true)}
+                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center transition-all ${themeCls.iconBtn}`}
+                title={t('settingsTitle', lang)}
+                aria-label={t('settingsTitle', lang)}
+              >
+                <Settings size={19} />
+              </button>
+
+              <button
+                onClick={() => setShowAccountModal(true)}
+                className={`hidden md:flex h-11 px-3.5 rounded-xl text-sm font-bold items-center gap-2 transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
+              >
+                {playerProfile ? (
+                  <>
+                    <PlayerAvatar
+                      uid={playerProfile.uid}
+                      nickname={playerProfile.nickname}
+                      avatarColor={playerProfile.avatarColor}
+                      srcOverride={myAvatarUrl}
+                      sizeClass="w-7 h-7"
+                      textClass="text-xs"
+                      roundedClass="rounded-lg"
+                    />
+                    <span className="max-w-[96px] truncate">{playerProfile.nickname}</span>
+                    {effectiveLoadout.title && (
+                      <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" />
+                    )}
+                    <span className="hidden xl:inline font-mono text-xs text-sky-600 dark:text-sky-400">
+                      {playerProfile.playerCode}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <UserCircle2 size={18} className="text-sky-500" />
+                    <span>{t('signIn', lang)}</span>
+                    {effectiveLoadout.title && (
+                      <PlayerTitleBadge titleId={effectiveLoadout.title} lang={lang} size="xs" />
+                    )}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </header>
 
         {/* Flagship Responsive 2-Column Bento Game Hub */}
-        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-7 items-start">
-          {/* Left Showcase Stage (7 cols): Airy Mobile Bar / Full Desktop Hero + Play Cards + Online Track */}
-          <section className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4">
-            {/* Mobile Clean Compact Brand & Telemetry Bar (Mounted ONLY on Mobile!) */}
+        <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-7 items-start">
+          {/* Left Showcase Stage (7 cols): Even 3-Col Mobile Strip / Full Desktop Hero + Play Cards + Online Track */}
+          <section className="lg:col-span-7 flex flex-col gap-3 sm:gap-4">
+            {/* Mobile Clean 3-Column Quick Action Strip (Logo & Account live cleanly in Header above!) */}
             {!isMdUp ? (
-              <div className="flex items-center justify-between gap-2 px-1">
-                <Block10Logo
-                  paletteIndex={logoPaletteIndex}
-                  onCyclePalette={handleCycleLogoPalette}
-                  variant="compact"
-                  styleTheme={effectiveStyleTheme}
-                />
-                <div className="flex items-center gap-2 font-mono tabular-nums text-xs">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-700 dark:text-amber-300 font-extrabold">
-                    <Crown size={14} className="text-amber-500 fill-amber-500" />
-                    {totalCrowns}/300
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => openCompanionStudio(effectiveLoadout.pet ?? undefined)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-pink-500/15 via-amber-400/15 to-sky-400/15 border border-pink-400/45 text-pink-700 dark:text-pink-200 font-extrabold active:scale-95 transition-transform"
-                    aria-label={lang === 'zh' ? '陪伴角色造型館' : 'Companion Studio'}
-                  >
-                    <Sparkles size={13} className="text-pink-500" />
-                    <span>{lang === 'zh' ? '造型館' : 'Pets'}</span>
-                  </button>
-                  <button
-                    onClick={() => setShowInventory(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-700 dark:text-sky-300 font-extrabold active:scale-95 transition-transform"
-                    aria-label={t('myInventory', lang)}
-                  >
-                    <Backpack size={14} />
-                    {isDeveloper ? '∞' : totalToolsCount}
-                  </button>
+              <div className="grid grid-cols-3 gap-2 font-mono tabular-nums text-xs">
+                <div className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-700 dark:text-amber-300 font-extrabold">
+                  <Crown size={14} className="text-amber-500 fill-amber-500 shrink-0" />
+                  <span>{totalCrowns}/300</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => openCompanionStudio(effectiveLoadout.pet ?? undefined)}
+                  className="flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-gradient-to-r from-pink-500/15 via-amber-400/15 to-sky-400/15 border border-pink-400/45 text-pink-700 dark:text-pink-200 font-extrabold active:scale-95 transition-transform"
+                  aria-label={lang === 'zh' ? '陪伴角色造型館' : 'Companion Studio'}
+                >
+                  <Sparkles size={13} className="text-pink-500 shrink-0" />
+                  <span className="truncate">{lang === 'zh' ? '陪伴造型' : 'Studio'}</span>
+                </button>
+                <button
+                  onClick={() => setShowInventory(true)}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-700 dark:text-sky-300 font-extrabold active:scale-95 transition-transform"
+                  aria-label={t('myInventory', lang)}
+                >
+                  <Backpack size={14} className="shrink-0" />
+                  <span>{isDeveloper ? '∞' : totalToolsCount}</span>
+                </button>
               </div>
             ) : (
               /* Desktop & Tablet Full WOW Hero Brand Stage (Not mounted on phones!) */
@@ -5365,25 +5359,25 @@ const App: React.FC = () => {
             )}
 
             {/* Grand Sculpted 3D Primary Play Mode Banners */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
               <button
                 onClick={() => setView('world-select')}
-                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[116px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.adventureCard}`}
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-4 sm:p-5 min-h-[104px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.adventureCard}`}
               >
                 {/* Decorative translucent polyomino accent */}
                 <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
                   <MapIcon size={104} />
                 </div>
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
-                    <MapIcon size={23} />
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <MapIcon size={21} />
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-amber-200">
                     <Crown size={13} className="fill-amber-300 text-amber-300" />
                     {totalCrowns} / 300
                   </span>
                 </div>
-                <div className="relative z-10 mt-3.5 sm:mt-4">
+                <div className="relative z-10 mt-3 sm:mt-4">
                   <div className={`text-xl sm:text-2xl font-black leading-tight ${themeCls.displayFont}`}>
                     {t('adventureMode', lang)}
                   </div>
@@ -5395,14 +5389,14 @@ const App: React.FC = () => {
 
               <button
                 onClick={() => startNewGame('infinite')}
-                className={`group relative overflow-hidden flex flex-col justify-between text-left p-5 min-h-[116px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
+                className={`group relative overflow-hidden flex flex-col justify-between text-left p-4 sm:p-5 min-h-[104px] sm:min-h-[136px] rounded-3xl transition-all ${themeCls.infiniteCard}`}
               >
                 <div className="pointer-events-none absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-105 transition-all">
                   <InfinityIcon size={108} />
                 </div>
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
-                    <Play size={23} fill="currentColor" />
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <Play size={21} fill="currentColor" />
                   </div>
                   <span className="px-3 py-1 rounded-full bg-black/25 border border-white/15 text-xs font-mono font-bold tabular-nums text-white/95">
                     {isDeveloper
@@ -5410,7 +5404,7 @@ const App: React.FC = () => {
                       : `${t('best', lang)} ${bestScoreDisplay.toLocaleString()}`}
                   </span>
                 </div>
-                <div className="relative z-10 mt-3.5 sm:mt-4">
+                <div className="relative z-10 mt-3 sm:mt-4">
                   <div className={`text-xl sm:text-2xl font-black leading-tight ${themeCls.displayFont}`}>
                     {t('infiniteMode', lang)}
                   </div>
@@ -5427,15 +5421,15 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={() => startNewGame('daily')}
-              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-3 active:scale-[0.99] transition-all ${themeCls.card}`}
+              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 active:scale-[0.99] transition-all ${themeCls.card}`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500/20 to-amber-500/20 border border-violet-400/35 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0">
-                  <Calendar size={21} />
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-violet-500/20 to-amber-500/20 border border-violet-400/35 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0">
+                  <Calendar size={20} />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-sm sm:text-base font-black text-slate-900 dark:text-white truncate ${themeCls.displayFont}`}>
+                    <span className={`text-sm sm:text-base font-black text-slate-900 dark:text-white ${themeCls.displayFont}`}>
                       {t('dailyChallengeTitle', lang)}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/35 text-[11px] font-mono font-bold text-violet-700 dark:text-violet-300">
@@ -5448,7 +5442,7 @@ const App: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium line-clamp-1 mt-0.5">
                     {todayDailyRec?.bestScore
                       ? `${t('best', lang)} ${todayDailyRec.bestScore.toLocaleString()} · ${t('dailyChallengeDesc', lang)}`
                       : t('dailyChallengeDesc', lang)}
@@ -5456,8 +5450,8 @@ const App: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <div className="hidden sm:flex items-center gap-1">
+              <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto pl-13 sm:pl-0 shrink-0">
+                <div className="flex items-center gap-1">
                   {[1, 2, 3].map((mIdx) => (
                     <Award
                       key={mIdx}
@@ -5474,7 +5468,7 @@ const App: React.FC = () => {
                     />
                   ))}
                 </div>
-                <span className={`h-9 px-3 sm:px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 ${themeCls.primaryBtn}`}>
+                <span className={`h-9 px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 ${themeCls.primaryBtn}`}>
                   <span>{todayDailyRec?.bestScore ? t('dailyReplayBtn', lang) : t('dailyChallengeBtn', lang)}</span>
                   <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                 </span>
@@ -5485,7 +5479,7 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={() => handleOpenSanrioGacha(undefined, 'machine')}
-              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-pink-400/50 bg-gradient-to-r from-pink-500/10 via-rose-500/5 to-amber-500/10 flex items-center justify-between gap-3 active:scale-[0.99] transition-all shadow-sm hover:shadow-md ${themeCls.card}`}
+              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-pink-400/50 bg-gradient-to-r from-pink-500/10 via-rose-500/5 to-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 active:scale-[0.99] transition-all shadow-sm hover:shadow-md ${themeCls.card}`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex -space-x-2 shrink-0">
@@ -5508,9 +5502,9 @@ const App: React.FC = () => {
                     className="hidden sm:block w-10 h-10"
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-sm sm:text-base font-black truncate ${themeCls.displayFont}`}>
+                    <span className={`text-sm sm:text-base font-black ${themeCls.displayFont}`}>
                       {lang === 'zh' ? '三麗鷗星願轉蛋機館' : 'Sanrio Capsule Pavilion'}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/40 text-[10px] font-black text-pink-600 dark:text-pink-300 tabular-nums">
@@ -5522,20 +5516,20 @@ const App: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs opacity-75 font-medium truncate mt-0.5">
+                  <div className="text-xs opacity-75 font-medium line-clamp-1 mt-0.5">
                     {lang === 'zh'
-                      ? '專屬扭蛋動畫 · 抽滿送 3D/Live2D 寵物與框稱號，全 8 隻解鎖聯名星耀全明星典藏！'
+                      ? '專屬扭蛋動畫 · 抽滿送 Live2D 寵物與框稱號，全 8 隻解鎖星耀全明星！'
                       : 'Animated Capsule Machine · Pets, Framed Titles & All-8 Collector Theme!'}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
                 <span className={`px-2.5 py-1.5 rounded-xl text-xs font-mono font-black inline-flex items-center gap-1 ${themeCls.subSurface}`}>
                   <Ticket size={13} className="text-pink-500" />
                   <span>{isDeveloper ? '∞' : gachaStore.tickets}</span>
                 </span>
-                <span className="h-9 px-3 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm">
+                <span className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm">
                   <span>{lang === 'zh' ? '進入轉蛋館' : 'Pavilion'}</span>
                   <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                 </span>
@@ -6913,7 +6907,7 @@ const App: React.FC = () => {
           {/* Mobile/Tablet Center Score Display */}
           {!isDesktop && (
             <div className="flex flex-col items-center min-w-0 flex-1 px-1 overflow-hidden">
-              <span className="max-w-full truncate text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">
+              <span className="max-w-full truncate text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">
                 {isLevelMode
                   ? `${t(currentLevel.chapterId, lang).split(/[：:]/)[0]} · ${t('level', lang)} ${currentLevel.label}`
                   : isDailyMode
@@ -6921,11 +6915,11 @@ const App: React.FC = () => {
                   : t('score', lang)}
               </span>
               <div className="flex items-center gap-1">
-                <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
+                <span className="text-xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white leading-none">
                   {score.toLocaleString()}
                 </span>
                 {comboCount > 1 && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-xs font-mono font-black">
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-amber-950 text-[11px] font-mono font-black">
                     ×{comboCount}
                   </span>
                 )}
@@ -6951,15 +6945,15 @@ const App: React.FC = () => {
                 {renderThemeSwitcherPill(true)}
                 {/* Mobile/Tablet Moves or Best Pill */}
                 <div
-                  className={`flex flex-col items-end px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl min-w-[54px] sm:min-w-[74px] ${themeCls.subSurface}`}
+                  className={`flex flex-col items-end px-2 sm:px-3 py-1 rounded-xl min-w-[54px] sm:min-w-[70px] ${themeCls.subSurface}`}
                 >
                   {isMoveLimited ? (
                     <>
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 leading-none">
                         {t('moves', lang)}
                       </span>
                       <span
-                        className={`text-lg font-mono font-black tabular-nums leading-tight ${
+                        className={`text-base sm:text-lg font-mono font-black tabular-nums leading-tight ${
                           movesLeft <= 4 ? 'text-rose-500 animate-pulse' : 'text-sky-600 dark:text-sky-400'
                         }`}
                       >
@@ -6968,10 +6962,10 @@ const App: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
-                        <Crown size={11} className="fill-amber-500" /> {t('best', lang)}
+                      <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-0.5 leading-none">
+                        <Crown size={10} className="fill-amber-500" /> {t('best', lang)}
                       </span>
-                      <span className="text-base font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
+                      <span className="text-sm sm:text-base font-mono font-extrabold tabular-nums leading-tight text-slate-900 dark:text-white">
                         {currentBestScore.toLocaleString()}
                       </span>
                     </>
@@ -7348,12 +7342,12 @@ const App: React.FC = () => {
 
           {/* CENTER PRIMARY STAGE: 100% CRISP SQUARE 10×10 BOARD */}
           <main className="lg:col-span-6 flex flex-col items-center justify-center w-full">
-            {/* Mobile Dedicated Status + Bigger Non-Blocking Companion Perch ABOVE Board (Zero board/tray overlap!) */}
+            {/* Mobile Dedicated Status + Sleek Non-Blocking Companion Perch ABOVE Board (Zero board/tray squeeze!) */}
             <div
-              className={`w-full max-w-[404px] sm:max-w-[464px] lg:max-w-none flex items-end ${
+              className={`w-full max-w-[384px] sm:max-w-[464px] lg:max-w-none flex items-end ${
                 !isDesktop && effectiveLoadout.pet
-                  ? 'justify-between min-h-[82px] sm:min-h-[94px] px-1.5 mb-0.5'
-                  : 'justify-center h-7 mb-1'
+                  ? 'justify-between min-h-[64px] sm:min-h-[80px] px-1 mb-0.5'
+                  : 'justify-center h-6 sm:h-7 mb-0.5'
               }`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -7858,11 +7852,11 @@ const App: React.FC = () => {
 
           {/* RIGHT COMMAND COLUMN (Desktop) / BOTTOM THUMB-ZONE (Mobile & Tablet) */}
           <aside
-            className="lg:col-span-3 w-full max-w-md lg:max-w-none mx-auto flex flex-col gap-2.5 lg:gap-4 self-center"
+            className="lg:col-span-3 w-full max-w-md lg:max-w-none mx-auto flex flex-col gap-2 lg:gap-4 self-center"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Shape Tray (Order-2 on Mobile below tools, Order-1 on Desktop at top of right sidebar) */}
-            <div className={`order-2 lg:order-1 rounded-2xl lg:rounded-3xl p-0.5 lg:p-3 ${isDesktop ? themeCls.card : ''}`}>
+            {/* Shape Tray (Immediately beneath board on Mobile order-1 + Desktop top right order-1!) */}
+            <div className={`order-1 rounded-2xl lg:rounded-3xl p-0.5 lg:p-3 ${isDesktop ? themeCls.card : ''}`}>
               {isDesktop && (
                 <div className="flex items-center justify-between px-2 pb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
                   <span>{lang === 'zh' ? '方塊托盤' : 'Piece Tray'}</span>
@@ -7899,8 +7893,8 @@ const App: React.FC = () => {
               />
             </div>
 
-            {/* 4 Tactical Power-Up Tools (Clean borderless strip on Mobile, Chunky 2x2 Card on Desktop) */}
-            <div className={`order-1 lg:order-2 lg:p-4 lg:rounded-3xl ${isDesktop ? themeCls.card : ''}`}>
+            {/* 4 Tactical Power-Up Tools (Sleek footer strip below tray on Mobile order-2, 2x2 Card on Desktop) */}
+            <div className={`order-2 lg:p-4 lg:rounded-3xl ${isDesktop ? themeCls.card : ''}`}>
               {isDesktop && (
                 <div className="flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
                   <span>{lang === 'zh' ? '戰術道具' : 'Power-Ups'}</span>
@@ -7925,12 +7919,12 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('undo', lang)}
                 >
-                  <RotateCcw size={16} />
+                  <RotateCcw size={15} />
                   <span className="hidden lg:inline">{t('undo', lang)}</span>
-                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-[11px] sm:text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('undos'))}
                   </span>
                 </button>
@@ -7948,12 +7942,12 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('rotate', lang)}
                 >
-                  <RotateCw size={16} />
+                  <RotateCw size={15} />
                   <span className="hidden lg:inline">{t('rotate', lang)}</span>
-                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-[11px] sm:text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('rotators'))}
                   </span>
                 </button>
@@ -7970,12 +7964,12 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('shuffle', lang)}
                 >
-                  <Shuffle size={16} />
+                  <Shuffle size={15} />
                   <span className="hidden lg:inline">{t('shuffle', lang)}</span>
-                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-black/25 font-mono text-[11px] sm:text-xs font-extrabold tabular-nums">
                     {formatItemDisplay(getCurrentInventory('refreshes'))}
                   </span>
                 </button>
@@ -7993,7 +7987,7 @@ const App: React.FC = () => {
                     showRevivePrompt ||
                     (!hasCurrentItem('hints') && !hasKittyFreeHint)
                   }
-                  className="gold-btn relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
+                  className="gold-btn relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
                   title={
                     hasKittyFreeHint
                       ? lang === 'zh'
@@ -8002,9 +7996,9 @@ const App: React.FC = () => {
                       : t('hint', lang)
                   }
                 >
-                  <Lightbulb size={16} />
+                  <Lightbulb size={15} />
                   <span className="hidden lg:inline">{t('hint', lang)}</span>
-                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-950/20 font-mono text-xs font-extrabold tabular-nums">
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-950/20 font-mono text-[11px] sm:text-xs font-extrabold tabular-nums">
                     {hasKittyFreeHint
                       ? lang === 'zh'
                         ? '免費'
