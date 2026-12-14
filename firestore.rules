@@ -413,9 +413,10 @@ service cloud.firestore {
         && incoming().playerCode == 'B10-000000'
         && incoming().diff(existing()).affectedKeys().hasOnly(['playerCode']);
 
-      allow delete: if isVerified()
+      allow delete: if (isVerified()
         && isValidId(scoreId)
-        && existing().uid == request.auth.uid;
+        && existing().uid == request.auth.uid)
+        || (isDeveloper() && isValidId(scoreId));
     }
 
     // Private owner-only cloud save

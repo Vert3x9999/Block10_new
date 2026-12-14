@@ -48,25 +48,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '全新獨立「三麗鷗星願轉蛋機館」× 官方全明星合體典藏賞'
-          : 'Dedicated Sanrio Capsule Pavilion · All-8 Stars Collector Set',
+          ? '日系精品實境扭蛋機全面重製 × 14 顆實體物理滾動特效'
+          : 'Luxury Japanese Gachapon Cabinet · 60fps 14-Capsule Tumbling Physics',
       desc:
         lang === 'zh'
-          ? '轉蛋升格為獨立頁面與官方 8 角色大合照背景，新增轉動搖桿與扭蛋開殼特效！8 位角色專屬稱號全數鑲框升級；集齊全 8 套即送「三麗鷗星耀全明星」七彩稜鏡稱號、典藏背景、珠光金盤與 8 角 Blink 方塊！'
-          : 'Full-page capsule pavilion with official 8-hero backdrop, animated crank & capsule pop! Framed Sanrio titles, plus unlock the All-8 Stars Prism Collector Title, backdrop, board & tiles!',
-    },
-    {
-      icon: Crown,
-      accent: 'text-amber-500',
-      bg: 'bg-amber-500/15 border-amber-400/35',
-      title:
-        lang === 'zh'
-          ? '官方獎勵信箱登場：前 10 先驅補發 + 世界一／二／三通關豪禮！'
-          : 'Official Reward Mailbox · Top-10 Pioneer & World 1–3 Clear Rewards',
-      desc:
-        lang === 'zh'
-          ? '頂部新增信箱紅點與自動領獎提醒！B10-000001～000010 先驅帳號直接補發金色鑲框稱號「星海開拓先驅」+ 10 張星願券；通關世界一／二／三加贈 3/4/5 張星願券、3000/4000/5000 金幣與全道具各 3/4/5 個；每日簽到每月平均贈送 5 張星願券！'
-          : 'Top bar mailbox with unread alerts! Top-10 pioneers receive the Gold-Framed Pioneer Title + 10 tickets; World 1/2/3 clears grant 3/4/5 tickets, 3k/4k/5k coins & all power-ups! Daily check-in awards 5 tickets/month!',
+          ? '全新四層式實境扭蛋機造型：跑馬燈光點頂冠、鋁合金展示窗與攪拌輪葉、自動滑入投券槽、金屬雙翼旋鈕、Push 彈開落球口與開殼聚光特效；抽獎時 14 顆雙色晶透轉蛋會在機身內真實撞擊滾動！'
+          : '4-tier Tokyo-boutique Gachapon cabinet with chase LED marquee, sliding ticket slot, 3D rotary crank, swinging PUSH flap & 14 physics-simulated tumbling capsules inside!',
     },
     {
       icon: Compass,
@@ -74,12 +61,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '主線 100 關專屬獨立棋盤幾何 × 無道具 2–3 星硬派高挑戰平衡'
-          : '100 Unique Hand-Crafted Level Layouts · Tool-Free 2★–3★ Rebalance',
+          ? '無限模式「6 階主線元素動態演進」× 越玩越刺激但始終可解'
+          : 'Infinite Mode 6-Tier Dynamic Escalation (Challenging & Fair)',
       desc:
         lang === 'zh'
-          ? '全面消除障礙物擺放雷同！第 1～100 關各自擁有專屬命名陣型與獨特盤面節奏；2 星與 3 星分數門檻依世界階梯倍增，不靠道具多嘗試 5～10 局同樣能熱血達標！'
-          : 'Every stage 1–100 now features a distinct named geometric layout! Steeped 2★–3★ thresholds double the challenge cleanly while staying achievable without tools!',
+          ? '無盡模式隨步數與分數從 Tier 1 循序演進至 Tier 6：依序加入寒冰、稜鏡、虛空、岩柱、破岩炸彈（3×3 爆破可擊碎岩柱！）與週期性重力墜落波；達到最難上限後依然保持可持續突破的公平平衡！'
+          : 'Infinite Mode escalates across 6 tiers adding Frost, Prism, Void, Stone Pillars, Stone-Shattering Bombs & periodic Gravity Waves while preserving a solvable human skill ceiling!',
+    },
+    {
+      icon: Crown,
+      accent: 'text-amber-500',
+      bg: 'bg-amber-500/15 border-amber-400/35',
+      title:
+        lang === 'zh'
+          ? '全服排行榜公平刷新「S2 星界演進季」（S1 舊版保留封存查閱）'
+          : 'Season 2 Fair Leaderboard Refresh · S1 Archive Preserved',
+      desc:
+        lang === 'zh'
+          ? '配合全新高鑑別度無限模式玩法，全服榜單與個人最佳正式刷新進入「S2 星界演進季」，讓所有玩家在同一公平起跑線衝榜競技！右上角仍可切換回看 S1 封存榜單。'
+          : 'Global top scores & personal bests cleanly reset into Season 2 for fair competition under the new Infinite rules, with S1 preserved in a read-only archive toggle.',
     },
     {
       icon: Palette,
@@ -87,12 +87,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-indigo-500/15 border-indigo-400/35',
       title:
         lang === 'zh'
-          ? '衣櫃／金幣商店／個人稱號徹底分家 × 人魚漢頓細節修復'
-          : 'Clean Wardrobe · Coin Shop · Profile Titles & Hangyodon Polish',
+          ? '完整承襲 v0.7.0：全明星 8 角典藏賞 × 官方信箱 × 100 關獨立陣型'
+          : 'Includes v0.7.0: All-8 Collector Set · Official Mailbox · 100 Unique Stages',
       desc:
         lang === 'zh'
-          ? '衣櫃純粹專注造型搭配、金幣商店獨立管理金幣道具與基礎主題、稱號移入個人檔案裝備（一鍵換裝不再覆蓋稱號）；並修正人魚漢頓微笑露白孔瑕疵與全面校準冒險／無限卡片色系！'
-          : 'Wardrobe handles pure cosmetics, Coin Shop handles gold-coin purchases, Titles move to Profile (never overwritten by 1-click sets), Hangyodon smile white holes fixed & mode card palettes harmonized!',
+          ? '包含三麗鷗 8 套集齊送虹彩全明星稱號與 8 角 Blink 方塊、Top-10 先驅＆世界 1–3 通關獎勵信箱、每日簽到月領 5 張星願券，以及主線 100 關各自獨立的幾何盤面！'
+          : 'Includes the All-8 Stars prismatic reward set, Top-10 Pioneer & World 1–3 Mailbox jackpots, 5 monthly Check-In tickets, and 100 unique stage layouts.',
     },
   ];
 

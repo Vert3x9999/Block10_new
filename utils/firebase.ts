@@ -41,8 +41,11 @@ import {
   BugReportStatus,
   AdminAccountRecord,
 } from '../types';
+import { LEADERBOARD_SEASON_START_MS } from '../constants';
 import { isValidAvatarDataUrl } from './avatarUtils';
 import { isValidStyleTheme } from './themes';
+
+export type LeaderboardSeasonScope = 'current' | 'legacy';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -600,14 +603,16 @@ export async function submitGlobalScore(
 export function subscribeGlobalTopScores(
   onData: (entries: GlobalScoreEntry[]) => void,
   onError?: (err: Error) => void,
-  maxCount = 50
+  maxCount = 50,
+  scope: LeaderboardSeasonScope = 'current'
 ): Unsubscribe {
   const path = 'scores';
+  const fetchLimit = Math.max(maxCount, 250);
   const q = query(
     collection(db, path),
     where('score', '>=', 0),
     orderBy('score', 'desc'),
-    limit(maxCount)
+    limit(fetchLimit)
   );
   return onSnapshot(
     q,
@@ -617,7 +622,14 @@ export function subscribeGlobalTopScores(
           id: d.id,
           ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
         }))
-        .filter((entry) => entry.playerCode !== DEVELOPER_PLAYER_CODE);
+        .filter((entry) => {
+          if (entry.playerCode === DEVELOPER_PLAYER_CODE) return false;
+          const ts = entry.timestampMs || 0;
+          return scope === 'current'
+            ? ts >= LEADERBOARD_SEASON_START_MS
+            : ts < LEADERBOARD_SEASON_START_MS;
+        })
+        .slice(0, maxCount);
       onData(list);
     },
     (error) => {
@@ -630,28 +642,49 @@ export function subscribeGlobalTopScores(
   );
 }
 
-export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScoreEntry[]> {
+export async function fetchRecentGlobalScores(
+  maxCount = 50,
+  scope: LeaderboardSeasonScope = 'current'
+): Promise<GlobalScoreEntry[]> {
   const path = 'scores';
   try {
-    const q = query(
-      collection(db, path),
-      where('timestampMs', '>=', 0),
-      orderBy('timestampMs', 'desc'),
-      limit(maxCount)
-    );
+    const q =
+      scope === 'current'
+        ? query(
+            collection(db, path),
+            where('timestampMs', '>=', LEADERBOARD_SEASON_START_MS),
+            orderBy('timestampMs', 'desc'),
+            limit(maxCount)
+          )
+        : query(
+            collection(db, path),
+            where('timestampMs', '>=', 0),
+            orderBy('timestampMs', 'desc'),
+            limit(Math.max(maxCount, 150))
+          );
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => ({
         id: d.id,
         ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
       }))
-      .filter((entry) => entry.playerCode !== DEVELOPER_PLAYER_CODE);
+      .filter((entry) => {
+        if (entry.playerCode === DEVELOPER_PLAYER_CODE) return false;
+        const ts = entry.timestampMs || 0;
+        return scope === 'current'
+          ? ts >= LEADERBOARD_SEASON_START_MS
+          : ts < LEADERBOARD_SEASON_START_MS;
+      })
+      .slice(0, maxCount);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
 
-export async function fetchMyCloudScores(uid: string): Promise<GlobalScoreEntry[]> {
+export async function fetchMyCloudScores(
+  uid: string,
+  scope: LeaderboardSeasonScope = 'current'
+): Promise<GlobalScoreEntry[]> {
   if (isDeveloperUser(auth.currentUser) && auth.currentUser?.uid === uid) {
     return [];
   }
@@ -664,7 +697,13 @@ export async function fetchMyCloudScores(uid: string): Promise<GlobalScoreEntry[
         id: d.id,
         ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
       }))
-      .filter((entry) => entry.playerCode !== DEVELOPER_PLAYER_CODE);
+      .filter((entry) => {
+        if (entry.playerCode === DEVELOPER_PLAYER_CODE) return false;
+        const ts = entry.timestampMs || 0;
+        return scope === 'current'
+          ? ts >= LEADERBOARD_SEASON_START_MS
+          : ts < LEADERBOARD_SEASON_START_MS;
+      });
     return list.sort((a, b) => b.timestampMs - a.timestampMs);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -675,6 +714,32 @@ export async function deleteMyCloudScore(scoreId: string): Promise<void> {
   const path = `scores/${scoreId}`;
   try {
     await deleteDoc(doc(db, 'scores', scoreId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function purgeLegacySeasonScores(): Promise<number> {
+  if (!isDeveloperUser(auth.currentUser)) {
+    return 0;
+  }
+  const path = 'scores';
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, path),
+        where('timestampMs', '>=', 0),
+        orderBy('timestampMs', 'asc'),
+        limit(200)
+      )
+    );
+    const targets = snap.docs.filter((d) => {
+      const ts = (d.data() as { timestampMs?: number }).timestampMs ?? 0;
+      return ts < LEADERBOARD_SEASON_START_MS;
+    });
+    if (targets.length === 0) return 0;
+    await Promise.all(targets.map((d) => deleteDoc(doc(db, path, d.id))));
+    return targets.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -698,13 +763,18 @@ export async function lookupPlayerByCode(
       return { profile: { ...profile, bestScore: 0 }, scores: [] };
     }
 
-    // Fetch top recent global scores and filter for this player (works even for unauthenticated viewers without composite index)
+    // Fetch top recent global scores in Season 2 and filter for this player
     const topSnap = await getDocs(
-      query(collection(db, 'scores'), where('score', '>=', 0), orderBy('score', 'desc'), limit(100))
+      query(collection(db, 'scores'), where('score', '>=', 0), orderBy('score', 'desc'), limit(200))
     );
     const scores = topSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<GlobalScoreEntry, 'id'>) }))
-      .filter((s) => s.uid === uid && s.playerCode !== DEVELOPER_PLAYER_CODE);
+      .filter(
+        (s) =>
+          s.uid === uid &&
+          s.playerCode !== DEVELOPER_PLAYER_CODE &&
+          (s.timestampMs || 0) >= LEADERBOARD_SEASON_START_MS
+      );
 
     return { profile, scores };
   } catch (error) {

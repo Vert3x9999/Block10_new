@@ -46,6 +46,9 @@ import {
   DAILY_CHALLENGE_MAX_MOVES,
   DAILY_MEDAL_TARGETS,
   GACHA_COIN_TICKET_PRICE,
+  LEADERBOARD_SEASON_NAME,
+  LEADERBOARD_SEASON_START_MS,
+  LOCAL_LEADERBOARD_STORAGE_KEY,
 } from './constants';
 import {
   createEmptyGrid,
@@ -61,6 +64,13 @@ import {
   rotateShapeMatrix,
   generateSmartShapes,
 } from './utils/gameLogic';
+import {
+  INFINITE_ELEMENT_LABELS,
+  applyInfiniteTurnStep,
+  getInfiniteCountdowns,
+  getInfiniteTierConfig,
+  getNextInfiniteTierConfig,
+} from './utils/infiniteEscalation';
 import {
   getTodayDateKey,
   formatShortDateLabel,
@@ -106,6 +116,7 @@ import {
   updatePlayerDisplay,
   syncPlayerStats,
   submitGlobalScore,
+  fetchMyCloudScores,
   loadUserCloudSave,
   saveUserCloudSave,
   subscribeUserCloudSave,
@@ -431,6 +442,7 @@ const ACCOUNT_SCOPED_STORAGE_KEYS = [
   'blockfit-checkin-history',
   'blockfit-last-checkin',
   'blockfit-leaderboard',
+  LOCAL_LEADERBOARD_STORAGE_KEY,
   'blockfit-active-session-v1',
   'blockfit-daily-challenge-v1',
   'blockfit-sanrio-gacha-v1',
@@ -1230,16 +1242,27 @@ const App: React.FC = () => {
   const [showInventory, setShowInventory] = useState(false);
   const [showRevivePrompt, setShowRevivePrompt] = useState(false);
 
+  const [seasonCloudBestScore, setSeasonCloudBestScore] = useState<number>(0);
+
   const [localLeaderboard, setLocalLeaderboard] = useState<LocalScoreRecord[]>(() => {
     if (!bootSignedIn) return [];
     try {
-      const saved = localStorage.getItem('blockfit-leaderboard');
+      const saved = localStorage.getItem(LOCAL_LEADERBOARD_STORAGE_KEY);
       if (!saved) return [];
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'number') {
-        return parsed.map((s: number) => ({ score: s, timestamp: Date.now() }));
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (r): r is LocalScoreRecord =>
+            Boolean(
+              r &&
+                typeof r === 'object' &&
+                typeof (r as LocalScoreRecord).score === 'number' &&
+                typeof (r as LocalScoreRecord).timestamp === 'number' &&
+                (r as LocalScoreRecord).timestamp >= LEADERBOARD_SEASON_START_MS
+            )
+        );
       }
-      return parsed;
+      return [];
     } catch {
       return [];
     }
@@ -1361,6 +1384,7 @@ const App: React.FC = () => {
     setOnlineActiveSeconds(0);
     setOnlineClaimedMilestones([]);
     setLocalLeaderboard([]);
+    setSeasonCloudBestScore(0);
     setGachaStore(cleanGacha);
     setUnlockedCosmetics(cleanUnlocked);
     setCosmeticLoadout(cleanLoadout);
@@ -1440,6 +1464,16 @@ const App: React.FC = () => {
           fetchPlayerAvatar(user.uid, true)
             .then((url) => setMyAvatarUrl(url))
             .catch(() => {});
+          if (!isDevAccount) {
+            fetchMyCloudScores(user.uid, 'current')
+              .then((s2Scores) => {
+                const bestS2 = s2Scores.reduce((m, s) => Math.max(m, s.score), 0);
+                setSeasonCloudBestScore(bestS2);
+              })
+              .catch(() => {});
+          } else {
+            setSeasonCloudBestScore(0);
+          }
         }
 
         // Record Google sign-in heartbeat for Developer Accounts Monitor (strictly private owner-write, dev-read!)
@@ -2894,11 +2928,13 @@ const App: React.FC = () => {
       setAvailableShapes(nextDeal);
     } else {
       const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
-      const newShapes = generateSmartShapes(score, grid, chapterIdx);
+      const infTier =
+        gameMode === 'infinite' ? getInfiniteTierConfig(movesPlayed, score).tier : undefined;
+      const newShapes = generateSmartShapes(score, grid, chapterIdx, infTier);
       setAvailableShapes(newShapes);
     }
     setHint(null);
-  }, [gameMode, dailyDateKey, score, grid, currentLevel]);
+  }, [gameMode, dailyDateKey, score, grid, currentLevel, movesPlayed]);
 
   // --- Score Persistence (Signed-In Regular Accounts ONLY; Guest Mode & Developer Strictly Zero-Record!) ---
   const saveScoreToLeaderboard = useCallback(
@@ -2908,8 +2944,7 @@ const App: React.FC = () => {
       if (isDeveloper || isDeveloperUser(firebaseUser)) return;
 
       const currentBest = localLeaderboard.length > 0 ? localLeaderboard[0].score : 0;
-      const profileBest = playerProfile?.bestScore || 0;
-      if (finalScore > Math.max(currentBest, profileBest)) {
+      if (finalScore > Math.max(currentBest, seasonCloudBestScore)) {
         setIsNewHighScore(true);
       }
 
@@ -2928,7 +2963,8 @@ const App: React.FC = () => {
         .sort((a, b) => (b.score !== a.score ? b.score - a.score : b.timestamp - a.timestamp))
         .slice(0, 100);
       setLocalLeaderboard(updatedLocal);
-      localStorage.setItem('blockfit-leaderboard', JSON.stringify(updatedLocal));
+      localStorage.setItem(LOCAL_LEADERBOARD_STORAGE_KEY, JSON.stringify(updatedLocal));
+      setSeasonCloudBestScore((prev) => Math.max(prev, finalScore));
 
       if (playerProfile && firebaseUser) {
         submitGlobalScore(playerProfile, finalScore, 'infinite', telemetry).catch(() => {});
@@ -2943,7 +2979,7 @@ const App: React.FC = () => {
         }
       }
     },
-    [localLeaderboard, playerProfile, firebaseUser, isDeveloper, merit, totalCrowns]
+    [localLeaderboard, seasonCloudBestScore, playerProfile, firebaseUser, isDeveloper, merit, totalCrowns]
   );
 
   const saveLevelProgress = (levelId: string, crowns: number) => {
@@ -2968,6 +3004,7 @@ const App: React.FC = () => {
 
   const clearLocalLeaderboard = () => {
     setLocalLeaderboard([]);
+    localStorage.removeItem(LOCAL_LEADERBOARD_STORAGE_KEY);
     localStorage.removeItem('blockfit-leaderboard');
   };
 
@@ -3523,13 +3560,19 @@ const App: React.FC = () => {
       const nextShapes = availableShapes.filter((_, idx) => idx !== shapeIdx);
       const activeChapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
 
-      const dealNextBatch = (targetScore: number, targetGrid: GridType): ShapeObj[] => {
+      const dealNextBatch = (
+        targetScore: number,
+        targetGrid: GridType,
+        targetMoves = nextMovesPlayed
+      ): ShapeObj[] => {
         if (gameMode === 'daily') {
           const deal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, targetGrid);
           dailyDealIndexRef.current += 1;
           return deal;
         }
-        return generateSmartShapes(targetScore, targetGrid, activeChapterIdx);
+        const infTier =
+          gameMode === 'infinite' ? getInfiniteTierConfig(targetMoves, targetScore).tier : undefined;
+        return generateSmartShapes(targetScore, targetGrid, activeChapterIdx, infTier);
       };
 
       if (rowIndices.length > 0 || colIndices.length > 0) {
@@ -3541,7 +3584,11 @@ const App: React.FC = () => {
           newGrid,
           rowIndices,
           colIndices,
-          gameMode === 'level' ? currentLevel?.gimmick : undefined
+          gameMode === 'level' ? currentLevel?.gimmick : undefined,
+          {
+            bombShattersStone: gameMode === 'infinite',
+            infiniteMode: gameMode === 'infinite',
+          }
         );
         const totalClearedThisTurn = totalLines + resolution.gravityCascades;
         const nextLinesTotal = linesClearedTotal + totalClearedThisTurn;
@@ -3604,6 +3651,18 @@ const App: React.FC = () => {
         }
 
         const finalNewScore = scoreAfterPlacement + earned;
+        const infOutcome =
+          gameMode === 'infinite'
+            ? applyInfiniteTurnStep(
+                resolution.grid,
+                movesPlayed,
+                score,
+                nextMovesPlayed,
+                finalNewScore
+              )
+            : null;
+        const finalPostGrid = infOutcome ? infOutcome.grid : resolution.grid;
+        const finalPostScore = infOutcome ? finalNewScore + infOutcome.bonusScore : finalNewScore;
 
         let nextFeverCharge = feverCharge;
         let nextFeverTurnsLeft = feverTurnsLeft;
@@ -3680,11 +3739,11 @@ const App: React.FC = () => {
         const willHitThreeCrowns =
           gameMode === 'level' &&
           currentLevel &&
-          calculateCrowns(finalNewScore, currentLevel) === 3;
+          calculateCrowns(finalPostScore, currentLevel) === 3;
         const willEndDaily = gameMode === 'daily' && finalRemainingMoves <= 0;
         const postClearShapes =
           nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily
-            ? dealNextBatch(finalNewScore, resolution.grid)
+            ? dealNextBatch(finalPostScore, finalPostGrid, nextMovesPlayed)
             : nextShapes;
         if (!willHitThreeCrowns && !willEndDaily) {
           activeSessionRef.current = {
@@ -3694,8 +3753,8 @@ const App: React.FC = () => {
             dailyDateKey: gameMode === 'daily' ? dailyDateKey : null,
             dailyDealIndex: gameMode === 'daily' ? dailyDealIndexRef.current : 0,
             levelId: gameMode === 'level' ? currentLevel?.id ?? null : null,
-            grid: resolution.grid,
-            score: finalNewScore,
+            grid: finalPostGrid,
+            score: finalPostScore,
             availableShapes: postClearShapes,
             heldShape,
             holdUsedThisTurn: false,
@@ -3721,7 +3780,7 @@ const App: React.FC = () => {
         }
         clearAnimTimerRef.current = window.setTimeout(() => {
           clearAnimTimerRef.current = null;
-          setGrid(resolution.grid);
+          setGrid(finalPostGrid);
           if (nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily) {
             setAvailableShapes(postClearShapes);
           }
@@ -3754,11 +3813,36 @@ const App: React.FC = () => {
               `+${earned.toLocaleString()}${isFeverActive ? ' · ×1.5' : ''}`,
               isFeverActive ? 'violet' : totalClearedThisTurn >= 3 ? 'gold' : 'sky'
             );
+          } else if (infOutcome?.tierUpgraded) {
+            playLevelWinSound();
+            triggerCallout(
+              `TIER ${infOutcome.tierConfig.tier} · ${infOutcome.tierConfig.name[lang]}`,
+              infOutcome.tierConfig.subtitle[lang],
+              'gold'
+            );
           }
 
-          if (resolution.bombsTriggered > 0) {
+          if (resolution.stonesShattered > 0) {
+            playBombSound();
+            triggerSpecialToast(
+              lang === 'zh'
+                ? `💥 爆破擊碎岩柱 ×${resolution.stonesShattered}！+${resolution.stonesShattered * 1000}`
+                : `💥 Stone Shattered ×${resolution.stonesShattered}! +${resolution.stonesShattered * 1000}`
+            );
+          } else if (resolution.bombsTriggered > 0) {
             playBombSound();
             triggerSpecialToast(lang === 'zh' ? '3×3 能量爆破！+1,500' : '3×3 Blast! +1,500');
+          } else if (infOutcome?.gravityTriggered) {
+            playClearSound(Math.max(1, infOutcome.gravityCascadeLines + 1), newCombo);
+            triggerSpecialToast(
+              infOutcome.gravityCascadeLines > 0
+                ? lang === 'zh'
+                  ? `重力波連鎖消除 ×${infOutcome.gravityCascadeLines}！`
+                  : `Gravity Wave Cascade ×${infOutcome.gravityCascadeLines}!`
+                : lang === 'zh'
+                ? '🌀 重力波下墜！'
+                : '🌀 Gravity Wave Shift!'
+            );
           } else if (resolution.gravityCascades > 0) {
             playClearSound(resolution.gravityCascades + 1, newCombo);
             triggerSpecialToast(
@@ -3775,6 +3859,14 @@ const App: React.FC = () => {
             );
           } else if (resolution.prismMultiplier > 1) {
             triggerSpecialToast(`◆ ×${resolution.prismMultiplier.toFixed(1)}`);
+          } else if (infOutcome?.spawnedSpecial) {
+            const sLabel =
+              INFINITE_ELEMENT_LABELS[infOutcome.spawnedSpecial as keyof typeof INFINITE_ELEMENT_LABELS]?.[
+                lang
+              ] || infOutcome.spawnedSpecial;
+            triggerSpecialToast(
+              lang === 'zh' ? `盤面生變：${sLabel}出現！` : `Board Shift: ${sLabel} Spawned!`
+            );
           } else if (gameMode === 'level' && currentLevel?.gimmick === 'gravity') {
             triggerSpecialToast(lang === 'zh' ? '重力下墜' : 'Gravity Shift');
           }
@@ -3783,13 +3875,13 @@ const App: React.FC = () => {
             setMovesLeft(finalRemainingMoves);
           }
 
-          setScore(finalNewScore);
+          setScore(finalPostScore);
           setClearingLines(null);
 
           if (gameMode === 'level' && currentLevel) {
-            const crowns = calculateCrowns(finalNewScore, currentLevel);
+            const crowns = calculateCrowns(finalPostScore, currentLevel);
             if (crowns === 3) {
-              processLevelWin(3, finalNewScore, finalRemainingMoves);
+              processLevelWin(3, finalPostScore, finalRemainingMoves);
             }
           }
         }, 250);
@@ -3815,21 +3907,65 @@ const App: React.FC = () => {
           });
         }
         playPlaceSound();
+        const infOutcome =
+          gameMode === 'infinite'
+            ? applyInfiniteTurnStep(
+                newGrid,
+                movesPlayed,
+                score,
+                nextMovesPlayed,
+                scoreAfterPlacement
+              )
+            : null;
+        const finalNonClearGrid = infOutcome ? infOutcome.grid : newGrid;
+        const finalNonClearScore = infOutcome
+          ? scoreAfterPlacement + infOutcome.bonusScore
+          : scoreAfterPlacement;
+
+        if (infOutcome?.tierUpgraded) {
+          playLevelWinSound();
+          triggerCallout(
+            `TIER ${infOutcome.tierConfig.tier} · ${infOutcome.tierConfig.name[lang]}`,
+            infOutcome.tierConfig.subtitle[lang],
+            'gold'
+          );
+        }
+        if (infOutcome?.gravityTriggered) {
+          playClearSound(Math.max(1, infOutcome.gravityCascadeLines + 1), 1);
+          triggerSpecialToast(
+            infOutcome.gravityCascadeLines > 0
+              ? lang === 'zh'
+                ? `重力波連鎖消除 ×${infOutcome.gravityCascadeLines}！`
+                : `Gravity Wave Cascade ×${infOutcome.gravityCascadeLines}!`
+              : lang === 'zh'
+              ? '🌀 重力波下墜！'
+              : '🌀 Gravity Wave Shift!'
+          );
+        } else if (infOutcome?.spawnedSpecial) {
+          const sLabel =
+            INFINITE_ELEMENT_LABELS[infOutcome.spawnedSpecial as keyof typeof INFINITE_ELEMENT_LABELS]?.[
+              lang
+            ] || infOutcome.spawnedSpecial;
+          triggerSpecialToast(
+            lang === 'zh' ? `盤面生變：${sLabel}出現！` : `Board Shift: ${sLabel} Spawned!`
+          );
+        }
+
         const willHitThreeCrowns =
           gameMode === 'level' &&
           currentLevel &&
-          calculateCrowns(scoreAfterPlacement, currentLevel) === 3;
+          calculateCrowns(finalNonClearScore, currentLevel) === 3;
         const willEndDaily = gameMode === 'daily' && nextMovesAfterPlace <= 0;
         const finalNextShapes =
           nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily
-            ? dealNextBatch(scoreAfterPlacement, newGrid)
+            ? dealNextBatch(finalNonClearScore, finalNonClearGrid, nextMovesPlayed)
             : nextShapes;
-        setScore(scoreAfterPlacement);
-        setGrid(newGrid);
+        setScore(finalNonClearScore);
+        setGrid(finalNonClearGrid);
         setAvailableShapes(finalNextShapes);
 
         if (willHitThreeCrowns) {
-          processLevelWin(3, scoreAfterPlacement, nextMovesAfterPlace);
+          processLevelWin(3, finalNonClearScore, nextMovesAfterPlace);
         }
       }
     },
@@ -4751,7 +4887,7 @@ const App: React.FC = () => {
     const bestScoreDisplay = isDeveloper
       ? 0
       : Math.max(
-          playerProfile?.bestScore || 0,
+          seasonCloudBestScore,
           localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
         );
     const totalToolsCount =
@@ -6455,14 +6591,19 @@ const App: React.FC = () => {
     const historicalBest = isDeveloper
       ? 0
       : Math.max(
-          playerProfile?.bestScore || 0,
+          seasonCloudBestScore,
           localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
         );
     const currentBestScore = Math.max(score, historicalBest);
 
     const isLevelMode = gameMode === 'level' && currentLevel;
     const isDailyMode = gameMode === 'daily';
+    const isInfiniteMode = !isLevelMode && !isDailyMode;
     const isMoveLimited = Boolean(isLevelMode || isDailyMode);
+    const infiniteHud = isInfiniteMode ? getInfiniteCountdowns(movesPlayed, score) : null;
+    const nextInfiniteTier = infiniteHud
+      ? getNextInfiniteTierConfig(infiniteHud.tierConfig.tier)
+      : null;
     const is25D = false;
     const isFeverActive = feverTurnsLeft > 0;
     const feverBarPercent = isFeverActive
@@ -6615,7 +6756,9 @@ const App: React.FC = () => {
                     }`
                   : isDailyMode
                   ? `${t('dailyChallengeTitle', lang)} · ${formatShortDateLabel(dailyDateKey)}`
-                  : t('infiniteMode', lang)}
+                  : `${t('infiniteMode', lang)} · Tier ${infiniteHud?.tierConfig.tier ?? 1} ${
+                      infiniteHud?.tierConfig.name[lang] ?? ''
+                    }`}
               </div>
             )}
           </div>
@@ -6756,6 +6899,41 @@ const App: React.FC = () => {
                 className="h-full bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 rounded-full"
                 style={{ width: `${dailyProgressPercent}%` }}
               />
+            </div>
+          </div>
+        )}
+
+        {/* Mobile/Tablet Compact Infinite Escalation Strip */}
+        {!isDesktop && isInfiniteMode && infiniteHud && (
+          <div className="w-full max-w-md mx-auto px-1">
+            <div className={`px-3 py-1.5 rounded-2xl flex items-center justify-between gap-2 text-[11px] ${themeCls.subSurface}`}>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className="px-1.5 py-0.5 rounded-md text-[10px] font-black text-white shrink-0"
+                  style={{ backgroundColor: infiniteHud.tierConfig.badgeColor }}
+                >
+                  T{infiniteHud.tierConfig.tier}/6
+                </span>
+                <span className="font-extrabold truncate text-slate-800 dark:text-slate-100">
+                  {infiniteHud.tierConfig.name[lang]}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 font-mono font-bold tabular-nums">
+                {infiniteHud.nextSpawnIn !== null ? (
+                  <span className="px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px]">
+                    {lang === 'zh' ? `生變 ${infiniteHud.nextSpawnIn}步` : `Mod ${infiniteHud.nextSpawnIn}`}
+                  </span>
+                ) : (
+                  <span className="text-[10px] opacity-65">
+                    {lang === 'zh' ? `T2: ${Math.max(0, 12 - movesPlayed)}步` : `T2 in ${Math.max(0, 12 - movesPlayed)}`}
+                  </span>
+                )}
+                {infiniteHud.nextGravityIn !== null && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px]">
+                    {lang === 'zh' ? `重力 ${infiniteHud.nextGravityIn}步` : `Grav ${infiniteHud.nextGravityIn}`}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -6922,6 +7100,95 @@ const App: React.FC = () => {
                     className="h-full bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 rounded-full transition-all duration-300"
                     style={{ width: `${dailyProgressPercent}%` }}
                   />
+                </div>
+              </div>
+            )}
+
+            {/* 6-Tier Infinite Mode Escalation Telemetry Card (Desktop) */}
+            {isInfiniteMode && infiniteHud && (
+              <div className={`p-4 rounded-3xl flex flex-col gap-2.5 ${themeCls.card}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-indigo-600 dark:text-indigo-300">
+                    {LEADERBOARD_SEASON_NAME[lang]}
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-black text-white"
+                    style={{ backgroundColor: infiniteHud.tierConfig.badgeColor }}
+                  >
+                    Tier {infiniteHud.tierConfig.tier} / 6
+                  </span>
+                </div>
+
+                <div>
+                  <div className="text-sm font-black text-slate-900 dark:text-white">
+                    {infiniteHud.tierConfig.name[lang]}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                    {infiniteHud.tierConfig.subtitle[lang]}
+                  </div>
+                </div>
+
+                {/* 6-Step Tier Bar */}
+                <div className="grid grid-cols-6 gap-1">
+                  {[1, 2, 3, 4, 5, 6].map((tierIdx) => (
+                    <div
+                      key={`inf-bar-${tierIdx}`}
+                      className={`h-1.5 rounded-full transition-all ${
+                        tierIdx <= infiniteHud.tierConfig.tier
+                          ? ''
+                          : 'bg-slate-200 dark:bg-white/10'
+                      }`}
+                      style={
+                        tierIdx <= infiniteHud.tierConfig.tier
+                          ? { backgroundColor: infiniteHud.tierConfig.badgeColor }
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+
+                {/* Active Element Chips */}
+                {infiniteHud.tierConfig.elements.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {infiniteHud.tierConfig.elements.map((el) => {
+                      const info = INFINITE_ELEMENT_LABELS[el];
+                      return (
+                        <span
+                          key={el}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-extrabold border"
+                          style={{
+                            backgroundColor: `${info.color}18`,
+                            borderColor: `${info.color}45`,
+                            color: info.color,
+                          }}
+                        >
+                          {info[lang]}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Countdowns */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                  <span>
+                    {infiniteHud.nextSpawnIn !== null
+                      ? lang === 'zh'
+                        ? `元素生變：${infiniteHud.nextSpawnIn} 步後`
+                        : `Element in ${infiniteHud.nextSpawnIn}`
+                      : nextInfiniteTier
+                      ? lang === 'zh'
+                        ? `距寒冰稜鏡：${Math.max(0, nextInfiniteTier.minMoves - movesPlayed)} 步`
+                        : `Next tier: ${Math.max(0, nextInfiniteTier.minMoves - movesPlayed)}m`
+                      : ''}
+                  </span>
+                  {infiniteHud.nextGravityIn !== null && (
+                    <span className="text-amber-600 dark:text-amber-300">
+                      {lang === 'zh'
+                        ? `重力波：${infiniteHud.nextGravityIn} 步`
+                        : `Gravity: ${infiniteHud.nextGravityIn}`}
+                    </span>
+                  )}
                 </div>
               </div>
             )}

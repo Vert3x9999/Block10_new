@@ -162,6 +162,7 @@ export interface ClearResolution {
   prismMultiplier: number;
   bonusMoves: number;
   bombsTriggered: number;
+  stonesShattered: number;
   frostCracked: number;
   voidBroken: number;
   hourglassClaimed: number;
@@ -245,7 +246,8 @@ export const resolveClearedLines = (
   grid: GridType,
   rowIndices: number[],
   colIndices: number[],
-  gimmick?: LevelConfig['gimmick']
+  gimmick?: LevelConfig['gimmick'],
+  options?: { bombShattersStone?: boolean; infiniteMode?: boolean }
 ): ClearResolution => {
   let nextGrid = cloneGrid(grid);
   const affectedKeys = new Set<string>();
@@ -261,6 +263,7 @@ export const resolveClearedLines = (
   let prismCount = 0;
   let bonusMoves = 0;
   let bombsTriggered = 0;
+  let stonesShattered = 0;
   let frostCracked = 0;
   let voidBroken = 0;
   let hourglassClaimed = 0;
@@ -294,8 +297,12 @@ export const resolveClearedLines = (
 
     if (cell.special === 'void') {
       voidBroken++;
-      bonusMoves += 1;
-      bonusScore += 400;
+      if (options?.infiniteMode) {
+        bonusScore += 600;
+      } else {
+        bonusMoves += 1;
+        bonusScore += 400;
+      }
     }
 
     if (cell.special === 'hourglass') {
@@ -313,7 +320,7 @@ export const resolveClearedLines = (
     nextGrid[r][c] = createEmptyCell();
   });
 
-  // Detonate 3x3 bomb blasts
+  // Detonate 3x3 bomb blasts (in Infinite Mode, bombs can shatter surrounding Stone Pillars!)
   bombCenters.forEach(({ r: br, c: bc }) => {
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
@@ -321,7 +328,14 @@ export const resolveClearedLines = (
         const nc = bc + dc;
         if (!isValidPos(nr, nc)) continue;
         const target = nextGrid[nr][nc];
-        if (target.special === 'stone') continue;
+        if (target.special === 'stone') {
+          if (options?.bombShattersStone) {
+            bonusScore += 1000;
+            stonesShattered++;
+            nextGrid[nr][nc] = createEmptyCell();
+          }
+          continue;
+        }
         if (isCellFilled(target)) {
           bonusScore += 200;
           nextGrid[nr][nc] = createEmptyCell();
@@ -379,6 +393,7 @@ export const resolveClearedLines = (
     prismMultiplier,
     bonusMoves,
     bombsTriggered,
+    stonesShattered,
     frostCracked,
     voidBroken,
     hourglassClaimed,
@@ -485,15 +500,16 @@ export const findBestMove = (
   return bestMove;
 };
 
-// Smart Shape Generation with Low Large-Block Rate & Crowded-Board Relief
+// Smart Shape Generation with Infinite-Tier Escalation & Solvable Board Calibration
 export const generateSmartShapes = (
   currentScore: number,
   grid: GridType,
-  chapterIndex?: number
+  chapterIndex?: number,
+  infiniteTier?: number
 ): ShapeObj[] => {
   const newShapes: ShapeObj[] = [];
 
-  // Measure board fill ratio to prevent unfair large-piece deaths on crowded boards
+  // Measure board fill ratio
   let filledCount = 0;
   for (let r = 0; r < BOARD_SIZE; r++) {
     for (let c = 0; c < BOARD_SIZE; c++) {
@@ -502,10 +518,12 @@ export const generateSmartShapes = (
   }
   const fillRatio = filledCount / (BOARD_SIZE * BOARD_SIZE);
 
-  // Much fairer weights: small & medium blocks dominate, large Tier-3 blocks stay genuinely rare
+  // Calibrate Tier 1 / Tier 2 / Tier 3 weights cleanly per mode
   let w1 = 0.64;
   let w2 = 0.30;
   let w3 = 0.06;
+  const isInfiniteTiered = typeof infiniteTier === 'number' && typeof chapterIndex !== 'number';
+  const allowImpossibleBailout = !isInfiniteTiered || (infiniteTier ?? 1) <= 1;
 
   if (typeof chapterIndex === 'number') {
     if (chapterIndex <= 2) {
@@ -521,6 +539,45 @@ export const generateSmartShapes = (
       w2 = 0.38;
       w3 = 0.12;
     }
+
+    // Dynamic danger relief for Campaign stages
+    if (fillRatio >= 0.62) {
+      w3 = 0;
+      w1 = Math.min(0.84, w1 + 0.22);
+      w2 = 1 - w1;
+    } else if (fillRatio >= 0.48) {
+      w3 *= 0.35;
+      w1 = Math.min(0.75, w1 + 0.12);
+      w2 = Math.max(0.15, 1 - w1 - w3);
+    }
+  } else if (isInfiniteTiered) {
+    const clampedTier = Math.max(1, Math.min(6, Math.floor(infiniteTier!)));
+    const INF_WEIGHTS: Record<number, [number, number, number]> = {
+      1: [0.58, 0.35, 0.07],
+      2: [0.46, 0.40, 0.14],
+      3: [0.38, 0.44, 0.18],
+      4: [0.32, 0.46, 0.22],
+      5: [0.28, 0.46, 0.26],
+      6: [0.26, 0.46, 0.28],
+    };
+    [w1, w2, w3] = INF_WEIGHTS[clampedTier];
+
+    if (clampedTier <= 1) {
+      if (fillRatio >= 0.62) {
+        w3 = 0;
+        w1 = Math.min(0.82, w1 + 0.2);
+        w2 = 1 - w1;
+      } else if (fillRatio >= 0.48) {
+        w3 *= 0.4;
+        w1 = Math.min(0.72, w1 + 0.1);
+        w2 = Math.max(0.15, 1 - w1 - w3);
+      }
+    } else if (fillRatio >= 0.68) {
+      // Mild fairness relief only near critical crowding so Tier 2+ creates genuine skill tension
+      const reducedW3 = w3 * 0.5;
+      w1 += w3 - reducedW3;
+      w3 = reducedW3;
+    }
   } else {
     if (currentScore < 3000) {
       w1 = 0.74;
@@ -535,17 +592,15 @@ export const generateSmartShapes = (
       w2 = 0.40;
       w3 = 0.12;
     }
-  }
-
-  // Dynamic danger relief: drastically cut large blocks when the board is >= 48% full
-  if (fillRatio >= 0.62) {
-    w3 = 0;
-    w1 = Math.min(0.84, w1 + 0.22);
-    w2 = 1 - w1;
-  } else if (fillRatio >= 0.48) {
-    w3 *= 0.35;
-    w1 = Math.min(0.75, w1 + 0.12);
-    w2 = Math.max(0.15, 1 - w1 - w3);
+    if (fillRatio >= 0.62) {
+      w3 = 0;
+      w1 = Math.min(0.84, w1 + 0.22);
+      w2 = 1 - w1;
+    } else if (fillRatio >= 0.48) {
+      w3 *= 0.35;
+      w1 = Math.min(0.75, w1 + 0.12);
+      w2 = Math.max(0.15, 1 - w1 - w3);
+    }
   }
 
   const pickRandom = (pool: ShapeDefinition[]): ShapeDefinition =>
@@ -570,13 +625,20 @@ export const generateSmartShapes = (
     color: fixedColor ?? pickBalancedColor(),
   });
 
-  // Always include at least one Tier 1 piece (and two when the board is very tight)
-  const guaranteedSmallCount = fillRatio >= 0.62 ? 2 : 1;
+  // Always include 1 small anchor in normal/Tier1, or only when dangerously full in Tier 2+
+  const guaranteedSmallCount =
+    isInfiniteTiered && (infiniteTier ?? 1) >= 2
+      ? fillRatio >= 0.72
+        ? 1
+        : 0
+      : fillRatio >= 0.62
+      ? 2
+      : 1;
   for (let i = 0; i < guaranteedSmallCount; i++) {
     newShapes.push(createShape(pickRandom(SHAPES_TIER_1)));
   }
 
-  // Cap at most ONE large (Tier 3) block per 3-piece deal, and never deal a Tier 3 that doesn't fit
+  // Cap at most ONE large (Tier 3) block per 3-piece deal
   let hasLargePiece = false;
   while (newShapes.length < 3) {
     const r = Math.random();
@@ -586,12 +648,11 @@ export const generateSmartShapes = (
       newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
     } else {
       const candidate = pickRandom(SHAPES_TIER_3);
-      if (canShapeFitAnywhere(grid, candidate)) {
+      if (!isInfiniteTiered && !canShapeFitAnywhere(grid, candidate)) {
+        newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
+      } else {
         newShapes.push(createShape(candidate));
         hasLargePiece = true;
-      } else {
-        // Don't hand the player an unplaceable giant piece—swap for a tactical medium piece
-        newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
       }
     }
   }
@@ -602,9 +663,9 @@ export const generateSmartShapes = (
     [newShapes[i], newShapes[j]] = [newShapes[j], newShapes[i]];
   }
 
-  // Impossible Hand Prevention: if empty cells exist, guarantee at least 1 fitting piece
+  // Impossible Hand Prevention (disabled in Infinite Tier 2+ so crowded boards genuinely end the run!)
   const hasEmptyCell = filledCount < BOARD_SIZE * BOARD_SIZE;
-  if (hasEmptyCell) {
+  if (hasEmptyCell && allowImpossibleBailout) {
     const fittingCount = newShapes.filter((s) => canShapeFitAnywhere(grid, s.matrix)).length;
     if (fittingCount === 0) {
       const fittingSmall = SHAPES_TIER_1.filter((m) => canShapeFitAnywhere(grid, m));

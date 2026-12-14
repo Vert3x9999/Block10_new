@@ -15,9 +15,18 @@ import { getLevelFormationName } from './utils/levelLayouts';
 export const BOARD_SIZE = 10;
 export const MAX_ONLINE_REWARD_SECONDS = 120 * 60; // 120 minutes cap
 export const MERIT_PER_COIN = 10; // Every 10 merit = 1 coin
-export const LATEST_CHANGELOG_VERSION = 'v0.7.0-alpha';
+export const LATEST_CHANGELOG_VERSION = 'v0.7.1-alpha';
 export const CHANGELOG_SKIP_KEY = `blockfit-changelog-skip-${LATEST_CHANGELOG_VERSION}`;
 export const CHANGELOG_SESSION_KEY = `blockfit-changelog-seen-${LATEST_CHANGELOG_VERSION}`;
+
+// Season 2 Fair Leaderboard Reset (post-Infinite-Escalation cutoff)
+export const LEADERBOARD_SEASON_ID = 'S2';
+export const LEADERBOARD_SEASON_NAME = {
+  zh: 'S2 星界演進季',
+  en: 'Season 2 · Astral Evolution',
+} as const;
+export const LEADERBOARD_SEASON_START_MS = 1797239500000;
+export const LOCAL_LEADERBOARD_STORAGE_KEY = 'blockfit-leaderboard-s2';
 
 // Sanrio Boutique Escalating Roulette & Daily Star Ticket Settings
 export const SANRIO_CHARACTER_IDS: readonly SanrioCharacterId[] = [
