@@ -10,11 +10,12 @@ import {
 } from './types';
 
 import { SanrioCharacterId } from './types';
+import { getLevelFormationName } from './utils/levelLayouts';
 
 export const BOARD_SIZE = 10;
 export const MAX_ONLINE_REWARD_SECONDS = 120 * 60; // 120 minutes cap
 export const MERIT_PER_COIN = 10; // Every 10 merit = 1 coin
-export const LATEST_CHANGELOG_VERSION = 'v0.6.1-alpha';
+export const LATEST_CHANGELOG_VERSION = 'v0.7.0-alpha';
 export const CHANGELOG_SKIP_KEY = `blockfit-changelog-skip-${LATEST_CHANGELOG_VERSION}`;
 export const CHANGELOG_SESSION_KEY = `blockfit-changelog-seen-${LATEST_CHANGELOG_VERSION}`;
 
@@ -172,7 +173,7 @@ export const SHAPES_TIER_3: ShapeDefinition[] = [
 
 export const SHAPES = [...SHAPES_TIER_1, ...SHAPES_TIER_2, ...SHAPES_TIER_3];
 
-// --- 10-Chapter Campaign Builder (10 Chapters x 10 Levels = 100 Levels) ---
+// --- 10-Chapter Campaign Builder (10 Chapters x 10 Levels = 100 Unique Levels) ---
 
 const generateChapterLevels = (
   chapterId: string,
@@ -180,7 +181,8 @@ const generateChapterLevels = (
   gimmick: ChapterGimmick,
   movesRange: [number, number],
   targetRange: [number, number],
-  startCoinValue: number
+  startCoinValue: number,
+  crownMults: [number, number] = [1.85, 2.75]
 ): LevelConfig[] => {
   const levels: LevelConfig[] = [];
   const count = 10;
@@ -188,16 +190,25 @@ const generateChapterLevels = (
 
   for (let i = 0; i < count; i++) {
     const ratio = i / (count - 1);
-    const introBonusMoves = i === 0 ? 2 : 0; // Give players breathing room on each chapter's intro stage
-    const maxMoves =
-      Math.max(16, Math.round(movesRange[0] + (movesRange[1] - movesRange[0]) * ratio)) +
-      introBonusMoves;
+    const maxMoves = Math.max(
+      15,
+      Math.round(movesRange[0] + (movesRange[1] - movesRange[0]) * ratio)
+    );
     let targetScore =
       Math.round((targetRange[0] + (targetRange[1] - targetRange[0]) * ratio) / 100) * 100;
     if (i > 0 && targetScore <= prevTarget) {
       targetScore = prevTarget + 200;
     }
     prevTarget = targetScore;
+
+    const target2 = Math.max(
+      targetScore + 800,
+      Math.round((targetScore * crownMults[0]) / 100) * 100
+    );
+    const target3 = Math.max(
+      target2 + 1000,
+      Math.round((targetScore * crownMults[1]) / 100) * 100
+    );
 
     levels.push({
       id: `${chapterId}-${i + 1}`,
@@ -206,6 +217,8 @@ const generateChapterLevels = (
       levelIndex: i + 1,
       label: `${i + 1}`,
       targetScore,
+      crownThresholds: [targetScore, target2, target3],
+      formationName: getLevelFormationName(chapterIndex, i + 1),
       maxMoves,
       coinReward: startCoinValue + i * 3,
       gimmick,
@@ -224,7 +237,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'classic',
     accentColor: '#3b82f6',
     souvenirId: 's_genesis_cube',
-    levels: generateChapterLevels('ch1', 1, 'classic', [34, 30], [2200, 6200], 15),
+    levels: generateChapterLevels('ch1', 1, 'classic', [29, 25], [2400, 6600], 15, [1.75, 2.55]),
   },
   {
     id: 'ch2',
@@ -235,7 +248,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'preset',
     accentColor: '#eab308',
     souvenirId: 's_golden_compass',
-    levels: generateChapterLevels('ch2', 2, 'preset', [33, 29], [4200, 7400], 25),
+    levels: generateChapterLevels('ch2', 2, 'preset', [28, 24], [3800, 7400], 25, [1.75, 2.55]),
   },
   {
     id: 'ch3',
@@ -246,7 +259,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'prism',
     accentColor: '#a855f7',
     souvenirId: 's_crystal_prism',
-    levels: generateChapterLevels('ch3', 3, 'prism', [32, 28], [5400, 9400], 35),
+    levels: generateChapterLevels('ch3', 3, 'prism', [27, 23], [5200, 9600], 35, [1.75, 2.55]),
   },
   {
     id: 'ch4',
@@ -257,7 +270,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'stone',
     accentColor: '#64748b',
     souvenirId: 's_placeholder_4',
-    levels: generateChapterLevels('ch4', 4, 'stone', [32, 28], [5800, 8600], 45),
+    levels: generateChapterLevels('ch4', 4, 'stone', [27, 23], [5000, 8600], 45, [1.85, 2.75]),
   },
   {
     id: 'ch5',
@@ -268,7 +281,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'frost',
     accentColor: '#06b6d4',
     souvenirId: 's_placeholder_5',
-    levels: generateChapterLevels('ch5', 5, 'frost', [33, 29], [6800, 11400], 55),
+    levels: generateChapterLevels('ch5', 5, 'frost', [28, 24], [6200, 10800], 55, [1.85, 2.75]),
   },
   {
     id: 'ch6',
@@ -279,7 +292,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'void',
     accentColor: '#7c3aed',
     souvenirId: 's_placeholder_6',
-    levels: generateChapterLevels('ch6', 6, 'void', [28, 24], [6600, 9000], 65),
+    levels: generateChapterLevels('ch6', 6, 'void', [23, 19], [5800, 9000], 65, [1.85, 2.75]),
   },
   {
     id: 'ch7',
@@ -290,7 +303,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'hourglass',
     accentColor: '#f97316',
     souvenirId: 's_placeholder_7',
-    levels: generateChapterLevels('ch7', 7, 'hourglass', [25, 22], [6600, 8600], 75),
+    levels: generateChapterLevels('ch7', 7, 'hourglass', [21, 18], [5800, 8800], 75, [1.85, 2.75]),
   },
   {
     id: 'ch8',
@@ -301,7 +314,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'bomb',
     accentColor: '#ef4444',
     souvenirId: 's_placeholder_8',
-    levels: generateChapterLevels('ch8', 8, 'bomb', [29, 25], [8000, 11400], 90),
+    levels: generateChapterLevels('ch8', 8, 'bomb', [25, 21], [7400, 11400], 90, [1.95, 2.95]),
   },
   {
     id: 'ch9',
@@ -312,7 +325,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'gravity',
     accentColor: '#10b981',
     souvenirId: 's_placeholder_9',
-    levels: generateChapterLevels('ch9', 9, 'gravity', [30, 26], [7800, 10400], 105),
+    levels: generateChapterLevels('ch9', 9, 'gravity', [26, 22], [7000, 10600], 105, [1.95, 2.95]),
   },
   {
     id: 'ch10',
@@ -323,7 +336,7 @@ export const CHAPTERS: ChapterData[] = [
     gimmick: 'master',
     accentColor: '#f59e0b',
     souvenirId: 's_placeholder_10',
-    levels: generateChapterLevels('ch10', 10, 'master', [28, 25], [9400, 12400], 130),
+    levels: generateChapterLevels('ch10', 10, 'master', [24, 21], [8600, 12600], 130, [1.95, 2.95]),
   },
 ];
 

@@ -1,6 +1,9 @@
 import { BOARD_SIZE, SHAPES_TIER_1, SHAPES_TIER_2, SHAPES_TIER_3, SHAPE_COLORS } from '../constants';
 import { GridType, BoardCell, ShapeDefinition, Position, ShapeObj, LevelConfig } from '../types';
 import { SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
+import { buildLevelGridFromLayout, getLevelFormationName } from './levelLayouts';
+
+export { getLevelFormationName };
 
 export const createEmptyCell = (): BoardCell => ({ color: null });
 
@@ -383,170 +386,9 @@ export const resolveClearedLines = (
   };
 };
 
-// Deterministic board generator for all 10 creative campaign chapters!
+// Deterministic board generator for all 100 unique hand-crafted campaign stages!
 export const createLevelGrid = (level: LevelConfig): GridType => {
-  const grid = createEmptyGrid();
-  const idx = level.levelIndex; // 1..10
-
-  switch (level.gimmick) {
-    case 'classic':
-      // Pure clean board
-      break;
-
-    case 'preset': {
-      // Chapter 2: Symmetrical golden mosaic formations (progressively richer)
-      const gold = '#eab308';
-      const amber = '#f59e0b';
-      const patterns: Position[][] = [
-        [{ r: 4, c: 4 }, { r: 4, c: 5 }, { r: 5, c: 4 }, { r: 5, c: 5 }],
-        [{ r: 3, c: 4 }, { r: 3, c: 5 }, { r: 6, c: 4 }, { r: 6, c: 5 }, { r: 4, c: 3 }, { r: 5, c: 3 }, { r: 4, c: 6 }, { r: 5, c: 6 }],
-        [{ r: 2, c: 2 }, { r: 2, c: 7 }, { r: 7, c: 2 }, { r: 7, c: 7 }, { r: 4, c: 4 }, { r: 5, c: 5 }],
-        [{ r: 4, c: 1 }, { r: 4, c: 2 }, { r: 4, c: 7 }, { r: 4, c: 8 }, { r: 5, c: 1 }, { r: 5, c: 2 }, { r: 5, c: 7 }, { r: 5, c: 8 }],
-      ];
-      const chosen = patterns[(idx - 1) % patterns.length];
-      chosen.forEach(({ r, c }, i) => {
-        grid[r][c] = { color: i % 2 === 0 ? gold : amber };
-      });
-      if (idx >= 6) {
-        grid[1][4] = { color: gold };
-        grid[1][5] = { color: amber };
-        grid[8][4] = { color: amber };
-        grid[8][5] = { color: gold };
-      }
-      break;
-    }
-
-    case 'prism': {
-      // Chapter 3: 2x Prism multiplier tiles scattered strategically
-      const spots: Position[] = [
-        { r: 2, c: 2 },
-        { r: 2, c: 7 },
-        { r: 7, c: 2 },
-        { r: 7, c: 7 },
-        { r: 4, c: 5 },
-        { r: 5, c: 4 },
-      ];
-      const count = Math.min(spots.length, 3 + Math.floor(idx / 3));
-      for (let i = 0; i < count; i++) {
-        const p = spots[(i + idx) % spots.length];
-        grid[p.r][p.c] = { color: null, special: 'prism' };
-      }
-      break;
-    }
-
-    case 'stone': {
-      // Chapter 4: Indestructible ancient stone pillars (help complete lines, constrain layout)
-      const pillarSets: Position[][] = [
-        [{ r: 4, c: 4 }, { r: 5, c: 5 }],
-        [{ r: 2, c: 2 }, { r: 7, c: 7 }, { r: 2, c: 7 }, { r: 7, c: 2 }],
-        [{ r: 0, c: 4 }, { r: 9, c: 5 }, { r: 4, c: 0 }, { r: 5, c: 9 }],
-        [{ r: 3, c: 3 }, { r: 3, c: 6 }, { r: 6, c: 3 }, { r: 6, c: 6 }],
-        [{ r: 1, c: 1 }, { r: 1, c: 8 }, { r: 4, c: 4 }, { r: 5, c: 5 }, { r: 8, c: 1 }, { r: 8, c: 8 }],
-      ];
-      const pillars = pillarSets[(idx - 1) % pillarSets.length];
-      pillars.forEach(({ r, c }) => {
-        grid[r][c] = { color: '#475569', special: 'stone' };
-      });
-      break;
-    }
-
-    case 'frost': {
-      // Chapter 5: 2-layer frosted ice blocks
-      const frostCount = 4 + Math.min(6, Math.floor(idx * 0.7));
-      const candidates: Position[] = [
-        { r: 4, c: 4 }, { r: 4, c: 5 }, { r: 5, c: 4 }, { r: 5, c: 5 },
-        { r: 2, c: 4 }, { r: 2, c: 5 }, { r: 7, c: 4 }, { r: 7, c: 5 },
-        { r: 4, c: 2 }, { r: 5, c: 7 },
-      ];
-      for (let i = 0; i < frostCount; i++) {
-        const p = candidates[i % candidates.length];
-        grid[p.r][p.c] = { color: '#0ea5e9', special: 'frost', hp: 2 };
-      }
-      break;
-    }
-
-    case 'void': {
-      // Chapter 6: Void Seals (+1 move when shattered)
-      const voidSpots: Position[] = [
-        { r: 1, c: 4 }, { r: 8, c: 5 }, { r: 4, c: 1 }, { r: 5, c: 8 },
-        { r: 2, c: 2 }, { r: 7, c: 7 }, { r: 2, c: 7 }, { r: 7, c: 2 },
-      ];
-      const count = 4 + (idx % 4);
-      for (let i = 0; i < count; i++) {
-        const p = voidSpots[i % voidSpots.length];
-        grid[p.r][p.c] = { color: '#7c3aed', special: 'void' };
-      }
-      break;
-    }
-
-    case 'hourglass': {
-      // Chapter 7: Four symmetrical Hourglass time-extension tiles + light pre-placed blocks
-      const hgSpots: Position[] = [
-        { r: 3, c: 3 }, { r: 6, c: 6 }, { r: 3, c: 6 }, { r: 6, c: 3 },
-      ];
-      hgSpots.forEach(({ r, c }) => {
-        grid[r][c] = { color: null, special: 'hourglass' };
-      });
-      if (idx >= 5) {
-        grid[4][4] = { color: '#f97316' };
-        grid[5][5] = { color: '#f97316' };
-      }
-      break;
-    }
-
-    case 'bomb': {
-      // Chapter 8: Energy bomb cores surrounded by clusters ready to explode
-      const bombSpots: Position[] = [
-        { r: 3, c: 3 }, { r: 6, c: 6 }, { r: 3, c: 6 }, { r: 6, c: 3 },
-      ];
-      const numBombs = idx <= 4 ? 2 : 3;
-      for (let i = 0; i < numBombs; i++) {
-        const b = bombSpots[i];
-        grid[b.r][b.c] = { color: '#ef4444', special: 'bomb' };
-        // Place two neighboring blocks so the blast feels impactful
-        if (isValidPos(b.r, b.c + 1) && !isCellFilled(grid[b.r][b.c + 1])) {
-          grid[b.r][b.c + 1] = { color: '#f97316' };
-        }
-        if (isValidPos(b.r + 1, b.c) && !isCellFilled(grid[b.r + 1][b.c])) {
-          grid[b.r + 1][b.c] = { color: '#eab308' };
-        }
-      }
-      break;
-    }
-
-    case 'gravity': {
-      // Chapter 9: Floating starter blocks at upper rows to showcase cascading gravity
-      const seedCols = [1, 3, 5, 6, 8];
-      seedCols.forEach((c, i) => {
-        const r = 7 + ((i + idx) % 3);
-        grid[r][c] = { color: SHAPE_COLORS[(i + idx) % SHAPE_COLORS.length] };
-      });
-      if (idx >= 5) {
-        grid[5][4] = { color: '#10b981' };
-        grid[5][5] = { color: '#06b6d4' };
-      }
-      break;
-    }
-
-    case 'master': {
-      // Chapter 10: Master Crucible — Prisms + Frost + Hourglass + Bombs + Stones!
-      grid[2][2] = { color: null, special: 'prism' };
-      grid[7][7] = { color: null, special: 'prism' };
-      grid[2][7] = { color: null, special: 'hourglass' };
-      grid[7][2] = { color: null, special: 'hourglass' };
-      grid[4][4] = { color: '#0ea5e9', special: 'frost', hp: 2 };
-      grid[5][5] = { color: '#0ea5e9', special: 'frost', hp: 2 };
-      grid[4][5] = { color: '#ef4444', special: 'bomb' };
-      grid[5][4] = { color: '#7c3aed', special: 'void' };
-      if (idx >= 5) {
-        grid[0][4] = { color: '#475569', special: 'stone' };
-        grid[9][5] = { color: '#475569', special: 'stone' };
-      }
-      break;
-    }
-  }
-
-  return grid;
+  return buildLevelGridFromLayout(level);
 };
 
 // Check if game over

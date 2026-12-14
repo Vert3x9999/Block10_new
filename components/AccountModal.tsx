@@ -12,11 +12,16 @@ import {
   Award,
   RefreshCw,
   Cloud,
+  UserCircle2,
+  Crown,
+  Sparkles,
+  Ticket,
 } from 'lucide-react';
-import { PlayerProfile } from '../types';
+import { PlayerProfile, SanrioCharacterId, UnlockedCosmetics } from '../types';
 import { AVATAR_COLORS } from '../constants';
 import { sanitizeNickname } from '../utils/firebase';
 import { processAvatarUpload } from '../utils/avatarUtils';
+import { ALL_PLAYER_TITLES, isPlayerTitleUnlocked } from '../utils/titles';
 import { t } from '../utils/translations';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerTitleBadge from './PlayerTitleBadge';
@@ -29,13 +34,20 @@ interface AccountModalProps {
   profile: PlayerProfile | null;
   currentAvatarUrl: string | null;
   equippedTitle?: string | null;
+  unlockedCosmetics: UnlockedCosmetics;
+  totalCrowns: number;
+  merit: number;
+  souvenirCount: number;
+  allSanrioComplete: boolean;
+  initialTab?: 'profile' | 'titles';
   cloudSyncStatus?: 'idle' | 'syncing' | 'synced' | 'rules-pending';
   lastSyncedAt?: number | null;
   lang: 'zh' | 'en';
   authBusy: boolean;
   authError: string | null;
   onClose: () => void;
-  onOpenTitleSelector?: () => void;
+  onEquipTitle: (titleId: string | null) => void;
+  onOpenSanrioGacha?: (pool?: SanrioCharacterId) => void;
   onForceCloudSync?: () => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
   onCreateProfile: (
@@ -59,22 +71,29 @@ const AccountModal: React.FC<AccountModalProps> = ({
   profile,
   currentAvatarUrl,
   equippedTitle = null,
+  unlockedCosmetics,
+  totalCrowns,
+  merit,
+  souvenirCount,
+  allSanrioComplete,
+  initialTab = 'profile',
   cloudSyncStatus = 'idle',
   lastSyncedAt = null,
   lang,
   authBusy,
   authError,
   onClose,
-  onOpenTitleSelector,
+  onEquipTitle,
+  onOpenSanrioGacha,
   onForceCloudSync,
   onGoogleSignIn,
   onCreateProfile,
   onUpdateProfile,
   onSignOut,
 }) => {
+  const [activeTab, setActiveTab] = useState<'profile' | 'titles'>(initialTab);
   const [nickname, setNickname] = useState(profile?.nickname || '');
   const [avatarColor, setAvatarColor] = useState(profile?.avatarColor || AVATAR_COLORS[0]);
-  // undefined = unchanged, string = new dataUrl to save, null = explicitly removed
   const [avatarDraft, setAvatarDraft] = useState<string | null | undefined>(undefined);
   const [processingAvatar, setProcessingAvatar] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -92,11 +111,30 @@ const AccountModal: React.FC<AccountModalProps> = ({
     setAvatarDraft(undefined);
     setProcessingAvatar(false);
     setLocalError(null);
-  }, [profile, isOpen]);
+    if (isOpen) {
+      setActiveTab(isOnboarding ? 'profile' : initialTab);
+    }
+  }, [profile, isOpen, isOnboarding, initialTab]);
 
   if (!isOpen) return null;
 
   const displayedAvatarUrl = avatarDraft !== undefined ? avatarDraft : currentAvatarUrl;
+
+  const titleCheckCtx = {
+    isDeveloper,
+    unlockedCosmetics,
+    totalCrowns,
+    merit,
+    souvenirCount,
+    allSanrioComplete,
+  };
+  const unlockedTitleCount = ALL_PLAYER_TITLES.filter((item) =>
+    isPlayerTitleUnlocked(item.id, titleCheckCtx)
+  ).length;
+
+  const collectorTitles = ALL_PLAYER_TITLES.filter((x) => x.category === 'collector');
+  const sanrioTitles = ALL_PLAYER_TITLES.filter((x) => x.category === 'sanrio');
+  const milestoneTitles = ALL_PLAYER_TITLES.filter((x) => x.category === 'milestone');
 
   const handleCopyId = async () => {
     if (!profile?.playerCode) return;
@@ -111,7 +149,6 @@ const AccountModal: React.FC<AccountModalProps> = ({
 
   const handleSelectAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    // Reset input so choosing the same file again still triggers onChange
     e.target.value = '';
     if (!file) return;
 
@@ -154,6 +191,86 @@ const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
+  const renderTitleGroup = (
+    heading: string,
+    icon: React.ReactNode,
+    items: readonly (typeof ALL_PLAYER_TITLES)[number][]
+  ) => (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-600 dark:text-slate-300">
+        {icon}
+        <span>{heading}</span>
+      </div>
+      <div className="space-y-2">
+        {items.map((item) => {
+          const unlocked = isPlayerTitleUnlocked(item.id, titleCheckCtx);
+          const equipped = equippedTitle === item.id;
+          return (
+            <div
+              key={item.id}
+              className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 transition-all ${
+                equipped
+                  ? 'border-amber-500 bg-amber-500/[0.08] ring-1 ring-amber-400/40'
+                  : 'border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/60'
+              }`}
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <PlayerTitleBadge titleId={item.id} lang={lang} size="sm" />
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {lang === 'zh' ? item.unlockHintZh : item.unlockHintEn}
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                {unlocked ? (
+                  <button
+                    type="button"
+                    disabled={equipped}
+                    onClick={() => onEquipTitle(item.id)}
+                    className={`px-3 h-8 rounded-xl text-xs font-black inline-flex items-center gap-1 transition-all ${
+                      equipped
+                        ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                    }`}
+                  >
+                    {equipped ? <Check size={12} /> : <Award size={12} />}
+                    <span>
+                      {equipped
+                        ? lang === 'zh'
+                          ? '配戴中'
+                          : 'Equipped'
+                        : lang === 'zh'
+                        ? '裝備'
+                        : 'Equip'}
+                    </span>
+                  </button>
+                ) : item.sanrioPool && onOpenSanrioGacha ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenSanrioGacha(item.sanrioPool);
+                    }}
+                    className="px-2.5 h-8 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-black inline-flex items-center gap-1"
+                  >
+                    <Ticket size={12} />
+                    <span>{lang === 'zh' ? '轉蛋機' : 'Gacha'}</span>
+                  </button>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-xl bg-slate-200/70 dark:bg-white/10 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {lang === 'zh' ? '未解鎖' : 'Locked'}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
@@ -162,10 +279,10 @@ const AccountModal: React.FC<AccountModalProps> = ({
       }}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col gap-5"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto visible-scrollbar bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <span>{isOnboarding ? t('createProfileTitle', lang) : t('account', lang)}</span>
@@ -184,13 +301,47 @@ const AccountModal: React.FC<AccountModalProps> = ({
           {!isOnboarding && (
             <button
               onClick={onClose}
-              className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-2xl text-slate-500 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 transition-colors"
               aria-label={t('close', lang)}
             >
-              <X size={20} />
+              <X size={21} />
             </button>
           )}
         </div>
+
+        {/* Profile vs Titles Sub-Tabs (Strictly separated from Wardrobe!) */}
+        {isSignedIn && !isOnboarding && (
+          <div className="flex gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className={`flex-1 py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                activeTab === 'profile'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <UserCircle2 size={14} />
+              <span>{lang === 'zh' ? '個人檔案' : 'Profile'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('titles')}
+              className={`flex-1 py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                activeTab === 'titles'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Award size={14} className="text-amber-500" />
+              <span>
+                {lang === 'zh'
+                  ? `專屬稱號 (${unlockedTitleCount}/${ALL_PLAYER_TITLES.length})`
+                  : `Titles (${unlockedTitleCount}/${ALL_PLAYER_TITLES.length})`}
+              </span>
+            </button>
+          </div>
+        )}
 
         {isDeveloper && (
           <div className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-700/50 rounded-xl px-3.5 py-2.5 leading-relaxed">
@@ -204,7 +355,6 @@ const AccountModal: React.FC<AccountModalProps> = ({
           </div>
         )}
 
-        {/* Not Signed In State */}
         {!isSignedIn ? (
           <div className="flex flex-col gap-4">
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -219,8 +369,51 @@ const AccountModal: React.FC<AccountModalProps> = ({
               {authBusy ? t('saving', lang) : t('signInWithGoogle', lang)}
             </button>
           </div>
+        ) : activeTab === 'titles' && !isOnboarding ? (
+          /* Integrated Personal Profile Title Closet (Zero Interference from Outfit Switching!) */
+          <div className="flex flex-col gap-4">
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/75 border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {lang === 'zh' ? '目前展示稱號（獨立保存於個人檔案）' : 'Currently Equipped Title'}
+                </div>
+                <div className="mt-1">
+                  {equippedTitle ? (
+                    <PlayerTitleBadge titleId={equippedTitle} lang={lang} size="md" />
+                  ) : (
+                    <span className="text-xs font-bold text-slate-400">
+                      {lang === 'zh' ? '尚未配戴稱號' : 'No title equipped'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!equippedTitle}
+                onClick={() => onEquipTitle(null)}
+                className="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold disabled:opacity-40"
+              >
+                {lang === 'zh' ? '卸下稱號' : 'Clear'}
+              </button>
+            </div>
+
+            {renderTitleGroup(
+              lang === 'zh' ? '限定與典藏稱號（特色流光框）' : 'Limited & Collector Framed Titles',
+              <Crown size={14} className="text-amber-500" />,
+              collectorTitles
+            )}
+            {renderTitleGroup(
+              lang === 'zh' ? '三麗鷗專屬外框稱號（共 8 款）' : 'Sanrio Ornate Framed Titles',
+              <Sparkles size={14} className="text-pink-500" />,
+              sanrioTitles
+            )}
+            {renderTitleGroup(
+              lang === 'zh' ? '遊歷成就稱號' : 'Milestone Titles',
+              <Award size={14} className="text-sky-500" />,
+              milestoneTitles
+            )}
+          </div>
         ) : (
-          /* Signed In: Onboarding or Edit Profile */
           <form onSubmit={handleSubmitProfile} className="flex flex-col gap-4">
             {isOnboarding && (
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -228,7 +421,6 @@ const AccountModal: React.FC<AccountModalProps> = ({
               </p>
             )}
 
-            {/* Avatar preview + Upload controls + Unique ID display */}
             <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-white/5">
               <div className="relative shrink-0">
                 <PlayerAvatar
@@ -312,23 +504,14 @@ const AccountModal: React.FC<AccountModalProps> = ({
                       {t('removeAvatar', lang)}
                     </button>
                   )}
-                  {onOpenTitleSelector && !isOnboarding && (
+                  {!isOnboarding && (
                     <button
                       type="button"
-                      onClick={() => {
-                        onClose();
-                        onOpenTitleSelector();
-                      }}
+                      onClick={() => setActiveTab('titles')}
                       className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 flex items-center gap-1 transition-colors whitespace-nowrap"
                     >
                       <Award size={11} />
-                      {equippedTitle
-                        ? lang === 'zh'
-                          ? '更換稱號'
-                          : 'Change Title'
-                        : lang === 'zh'
-                        ? '裝備稱號'
-                        : 'Equip Title'}
+                      {lang === 'zh' ? '切換稱號 →' : 'Switch Title →'}
                     </button>
                   )}
                 </div>
@@ -339,7 +522,6 @@ const AccountModal: React.FC<AccountModalProps> = ({
               {t('avatarHint', lang)}
             </p>
 
-            {/* Nickname input */}
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {t('nickname', lang)}
@@ -355,7 +537,6 @@ const AccountModal: React.FC<AccountModalProps> = ({
               />
             </div>
 
-            {/* Badge color selector */}
             <div className="flex flex-col gap-2">
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {t('avatarColor', lang)}

@@ -84,6 +84,44 @@ export function getSanrioAllTileUrls(
   ];
 }
 
+// --- All-8 Grand Collector Blocks (Maps all 8 SHAPE_COLORS 1-to-1 to all 8 Official Sanrio Character Heads!) ---
+export const ALLSTARS_COLOR_TO_CHARACTER: Record<string, SanrioCharacterId> = {
+  '#ef4444': 'hellokitty',
+  '#f97316': 'badtzmaru',
+  '#eab308': 'pompompurin',
+  '#22c55e': 'pochacco',
+  '#06b6d4': 'hangyodon',
+  '#3b82f6': 'cinnamoroll',
+  '#8b5cf6': 'kuromi',
+  '#ec4899': 'mymelody',
+};
+
+const ALLSTARS_CYCLE: readonly SanrioCharacterId[] = [
+  'cinnamoroll',
+  'mymelody',
+  'kuromi',
+  'pompompurin',
+  'pochacco',
+  'hangyodon',
+  'hellokitty',
+  'badtzmaru',
+] as const;
+
+export const ALLSTARS_PREVIEW_HEAD_URLS: readonly string[] = ALLSTARS_CYCLE.map(
+  (cid) => `/tiles/${cid}/head.webp`
+);
+
+export function getAllStarsCharacterForColor(colorHex: string): SanrioCharacterId {
+  const clean = colorHex.trim().toLowerCase();
+  const direct = ALLSTARS_COLOR_TO_CHARACTER[clean];
+  if (direct) return direct;
+  let hash = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash = (hash * 31 + clean.charCodeAt(i)) | 0;
+  }
+  return ALLSTARS_CYCLE[Math.abs(hash) % ALLSTARS_CYCLE.length];
+}
+
 // --- Nebula Unified Cosmic Star Tiles + Light-Mode Sun / Dark-Mode Moon Easter Egg ---
 export type NebulaStarVariant = 'star_gold' | 'star_cyan' | 'star_violet' | 'star_rose' | 'celestial';
 

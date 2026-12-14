@@ -43,17 +43,17 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
-      icon: Compass,
-      accent: 'text-sky-500',
-      bg: 'bg-sky-500/15 border-sky-400/35',
+      icon: Sparkles,
+      accent: 'text-pink-500',
+      bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '訪客模式全面「純淨免存檔」× 每次新開頁面皆重新開始'
-          : 'Ephemeral Guest Mode · Fresh Start on Every New Page (Zero Records)',
+          ? '全新獨立「三麗鷗星願轉蛋機館」× 官方全明星合體典藏賞'
+          : 'Dedicated Sanrio Capsule Pavilion · All-8 Stars Collector Set',
       desc:
         lang === 'zh'
-          ? '未登入的訪客模式不再寫入任何本機進度、金幣、道具、抽獎、棋盤或排行紀錄，每次重新開啟網頁皆為全新體驗；登入 Google 帳號即可享有電腦／手機跨裝置雲端同步！'
-          : 'Guest sessions never write progress, scores, coins, or boards to storage—every fresh tab starts clean. Sign in with Google to unlock cross-device cloud saves!',
+          ? '轉蛋升格為獨立頁面與官方 8 角色大合照背景，新增轉動搖桿與扭蛋開殼特效！8 位角色專屬稱號全數鑲框升級；集齊全 8 套即送「三麗鷗星耀全明星」七彩稜鏡稱號、典藏背景、珠光金盤與 8 角 Blink 方塊！'
+          : 'Full-page capsule pavilion with official 8-hero backdrop, animated crank & capsule pop! Framed Sanrio titles, plus unlock the All-8 Stars Prism Collector Title, backdrop, board & tiles!',
     },
     {
       icon: Crown,
@@ -61,38 +61,38 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '所有新帳號嚴格「初始清零化」× 統一發放指定新手資源'
-          : 'Strict Clean Initialization for Every New Account',
+          ? '官方獎勵信箱登場：前 10 先驅補發 + 世界一／二／三通關豪禮！'
+          : 'Official Reward Mailbox · Top-10 Pioneer & World 1–3 Clear Rewards',
       desc:
         lang === 'zh'
-          ? '每個全新建立的 Google 帳號都會先執行完整初始化：發放指定新手金幣（500）與各類道具 ×3、星願券 ×3，並清零關卡、功德與排行紀錄，杜絕任何舊機台資料殘留。'
-          : 'Every newly created account strictly initializes cleanly with designated starter coins (500), 3 of each power-up, 3 starter tickets, and zero leftover local/guest data.',
+          ? '頂部新增信箱紅點與自動領獎提醒！B10-000001～000010 先驅帳號直接補發金色鑲框稱號「星海開拓先驅」+ 10 張星願券；通關世界一／二／三加贈 3/4/5 張星願券、3000/4000/5000 金幣與全道具各 3/4/5 個；每日簽到每月平均贈送 5 張星願券！'
+          : 'Top bar mailbox with unread alerts! Top-10 pioneers receive the Gold-Framed Pioneer Title + 10 tickets; World 1/2/3 clears grant 3/4/5 tickets, 3k/4k/5k coins & all power-ups! Daily check-in awards 5 tickets/month!',
     },
     {
-      icon: Sparkles,
+      icon: Compass,
+      accent: 'text-sky-500',
+      bg: 'bg-sky-500/15 border-sky-400/35',
+      title:
+        lang === 'zh'
+          ? '主線 100 關專屬獨立棋盤幾何 × 無道具 2–3 星硬派高挑戰平衡'
+          : '100 Unique Hand-Crafted Level Layouts · Tool-Free 2★–3★ Rebalance',
+      desc:
+        lang === 'zh'
+          ? '全面消除障礙物擺放雷同！第 1～100 關各自擁有專屬命名陣型與獨特盤面節奏；2 星與 3 星分數門檻依世界階梯倍增，不靠道具多嘗試 5～10 局同樣能熱血達標！'
+          : 'Every stage 1–100 now features a distinct named geometric layout! Steeped 2★–3★ thresholds double the challenge cleanly while staying achievable without tools!',
+    },
+    {
+      icon: Palette,
       accent: 'text-indigo-500',
       bg: 'bg-indigo-500/15 border-indigo-400/35',
       title:
         lang === 'zh'
-          ? '開發者專屬「Google 登入帳號總覽」監控後台'
-          : 'Developer-Only Google Login & All-Accounts Monitor',
+          ? '衣櫃／金幣商店／個人稱號徹底分家 × 人魚漢頓細節修復'
+          : 'Clean Wardrobe · Coin Shop · Profile Titles & Hangyodon Polish',
       desc:
         lang === 'zh'
-          ? '開發者後台新增「Google 帳號」分頁（僅限驗證開發者帳號可見），可即時查看所有 Google 登入帳號的信箱、B10 編號、註冊時間、最後登入時間、登入次數、裝置平台與分數進度！'
-          : 'Added a developer-only Google Accounts Monitor inside the Admin Dashboard displaying all accounts, emails, registration times, last login timestamps, devices & stats.',
-    },
-    {
-      icon: Palette,
-      accent: 'text-pink-500',
-      bg: 'bg-pink-500/15 border-pink-400/35',
-      title:
-        lang === 'zh'
-          ? '完整承襲 v0.6.0：跨裝置即時同步 × 稱號裝備 × 一鍵套裝 × 星雲日夜彩蛋'
-          : 'Includes v0.6.0: Live Sync × Titles × 1-Click Sanrio Sets × Nebula Sun/Moon',
-      desc:
-        lang === 'zh'
-          ? '含電腦／手機跨裝置雲端即時統一、12 款可裝備專屬稱號、大廳與衣櫃一鍵換裝三麗鷗套裝，以及星雲主題亮色太陽／暗色月亮隱藏彩蛋！'
-          : 'Includes PC/Mobile live cloud sync, 12 equipable titles, 1-click Sanrio full-set switching, and the Nebula Light-Mode Sun / Dark-Mode Moon Easter egg!',
+          ? '衣櫃純粹專注造型搭配、金幣商店獨立管理金幣道具與基礎主題、稱號移入個人檔案裝備（一鍵換裝不再覆蓋稱號）；並修正人魚漢頓微笑露白孔瑕疵與全面校準冒險／無限卡片色系！'
+          : 'Wardrobe handles pure cosmetics, Coin Shop handles gold-coin purchases, Titles move to Profile (never overwritten by 1-click sets), Hangyodon smile white holes fixed & mode card palettes harmonized!',
     },
   ];
 

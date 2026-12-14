@@ -87,6 +87,7 @@ import {
   playLevelWinSound,
   playLevelFailSound,
   playWoodenFishSound,
+  playGrandPrizeFanfare,
   getMasterVolume,
   getSoundMuted,
   setMasterVolume,
@@ -130,9 +131,11 @@ import {
 import {
   SANRIO_CHARACTER_META,
   countClaimableMissions,
+  countCompletedSanrioPools,
   createDefaultSanrioStore,
   createEmptyDailyMissions,
   getNextSpinCost,
+  isAllSanrioPoolsComplete,
   loadCosmeticLoadout,
   loadSanrioGachaStore,
   loadUnlockedCosmetics,
@@ -143,6 +146,10 @@ import {
   saveSanrioGachaStore,
   saveUnlockedCosmetics,
 } from './utils/sanrioGacha';
+import {
+  MONTHLY_TICKET_CHECKIN_DAYS,
+  computeAccountMailbox,
+} from './utils/mailbox';
 import { isValidPlayerTitleId } from './utils/titles';
 import {
   loadActiveGameSession,
@@ -174,8 +181,10 @@ const SettingsModal = lazy(() => import('./components/SettingsModal'));
 const SouvenirArt = lazy(() => import('./components/SouvenirArt'));
 const SouvenirsVaultView = lazy(() => import('./components/SouvenirsVaultView'));
 const ThemeWardrobeModal = lazy(() => import('./components/ThemeWardrobeModal'));
+const CoinShopModal = lazy(() => import('./components/CoinShopModal'));
+const MailboxModal = lazy(() => import('./components/MailboxModal'));
 const ChangelogModal = lazy(() => import('./components/ChangelogModal'));
-const SanrioGachaModal = lazy(() => import('./components/SanrioGachaModal'));
+const SanrioGachaView = lazy(() => import('./components/SanrioGachaView'));
 const BugReportModal = lazy(() => import('./components/BugReportModal'));
 import {
   Trophy,
@@ -224,6 +233,8 @@ import {
   Ticket,
   Bug,
   ShieldCheck,
+  Mail,
+  MailOpen,
 } from 'lucide-react';
 
 interface DragInfo {
@@ -256,6 +267,7 @@ interface PointerSample {
 type ViewState =
   | 'landing'
   | 'home'
+  | 'gacha'
   | 'game'
   | 'leaderboard'
   | 'friends'
@@ -443,6 +455,7 @@ const createCleanUnlockedCosmetics = (): UnlockedCosmetics => ({
   blocks: ['toybox'],
   pets: [],
   titles: [],
+  claimedMails: [],
 });
 
 const createCleanCosmeticLoadout = (): CosmeticLoadout => ({
@@ -523,8 +536,8 @@ const App: React.FC = () => {
     bootSignedIn ? loadCosmeticLoadout() : createCleanCosmeticLoadout()
   );
   const [previewLoadout, setPreviewLoadout] = useState<Partial<CosmeticLoadout> | null>(null);
-  const [showSanrioGacha, setShowSanrioGacha] = useState(false);
   const [gachaInitialPool, setGachaInitialPool] = useState<SanrioCharacterId | undefined>(undefined);
+  const [gachaInitialTab, setGachaInitialTab] = useState<'machine' | 'missions' | 'collector'>('machine');
   const [petReaction, setPetReaction] = useState<PetReactionSignal | null>(null);
   const petGazeRef = useRef<HTMLDivElement>(null);
 
@@ -555,9 +568,16 @@ const App: React.FC = () => {
   const [logoPaletteIndex, setLogoPaletteIndex] = useState<number>(() =>
     Math.floor(Math.random() * LOGO_PALETTES.length)
   );
-  const [shopModalTab, setShopModalTab] = useState<
-    'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' | 'titles' | 'items'
+  const [wardrobeTab, setWardrobeTab] = useState<
+    'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets'
   >('themes');
+  const [showWardrobe, setShowWardrobe] = useState(false);
+  const [coinShopTab, setCoinShopTab] = useState<'items' | 'themes'>('items');
+  const [showCoinShop, setShowCoinShop] = useState(false);
+  const [showMailbox, setShowMailbox] = useState(false);
+  const [showMailAlertPopup, setShowMailAlertPopup] = useState(false);
+  const lastAlertedMailSigRef = useRef<string | null>(null);
+  const [accountModalTab, setAccountModalTab] = useState<'profile' | 'titles'>('profile');
   const [lang, setLang] = useState<'zh' | 'en'>(() => {
     return (localStorage.getItem('blockfit-lang') as 'zh' | 'en') || 'zh';
   });
@@ -638,22 +658,25 @@ const App: React.FC = () => {
 
   // Pointer-following eye gaze removed per user preference (calm natural blinking + happy reactions only!)
 
-  const openShopOrWardrobe = useCallback(
-    (
-      initialTab:
-        | 'themes'
-        | 'backgrounds'
-        | 'boards'
-        | 'blocks'
-        | 'pets'
-        | 'titles'
-        | 'items' = 'themes'
-    ) => {
-      setShopModalTab(initialTab);
-      setShowShop(true);
+  const openWardrobe = useCallback(
+    (initialTab: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' = 'themes') => {
+      setWardrobeTab(initialTab);
+      setShowCoinShop(false);
+      setShowWardrobe(true);
     },
     []
   );
+
+  const openCoinShop = useCallback((initialTab: 'items' | 'themes' = 'items') => {
+    setCoinShopTab(initialTab);
+    setShowWardrobe(false);
+    setShowCoinShop(true);
+  }, []);
+
+  const openAccountModal = useCallback((initialTab: 'profile' | 'titles' = 'profile') => {
+    setAccountModalTab(initialTab);
+    setShowAccountModal(true);
+  }, []);
 
   // --- Audio & Placement Settings + Bug Report Modal ---
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1204,7 +1227,6 @@ const App: React.FC = () => {
   const [showCalendar, setShowCalendar] = useState(false);
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [dailyRewardItems, setDailyRewardItems] = useState<string[]>([]);
-  const [showShop, setShowShop] = useState(false);
   const [showInventory, setShowInventory] = useState(false);
   const [showRevivePrompt, setShowRevivePrompt] = useState(false);
 
@@ -1346,6 +1368,9 @@ const App: React.FC = () => {
     setDailyStore(cleanDaily);
     setSeenChapterBriefings([]);
     setKittyFreeHintUsed(false);
+    lastAlertedMailSigRef.current = null;
+    setShowMailbox(false);
+    setShowMailAlertPopup(false);
     activeSessionRef.current = null;
 
     if (wipeStorage) {
@@ -1550,7 +1575,7 @@ const App: React.FC = () => {
           setCloudSyncStatus('rules-pending');
         } else {
           if (crossRes.data) {
-            applyRemoteCrossDeviceSyncRef.current(crossRes.data);
+            applyRemoteCrossDeviceSyncRef.current(crossRes.data, true);
           } else if (!isDevAccount) {
             // Initialize clean cross-device sync record for brand-new accounts immediately
             const cleanGacha = createDefaultSanrioStore();
@@ -1631,29 +1656,35 @@ const App: React.FC = () => {
     setLastSyncedAt(Date.now());
   }, []);
 
-  const applyRemoteCrossDeviceSync = useCallback((remote: UserCrossDeviceSyncPayload) => {
-    if (!remote) return;
-    if (remote.deviceId === deviceIdRef.current) return;
-    if (remote.updatedAtMs && remote.updatedAtMs <= lastAppliedSyncMsRef.current) return;
+  const applyRemoteCrossDeviceSync = useCallback(
+    (remote: UserCrossDeviceSyncPayload, forceApply = false) => {
+      if (!remote) return;
+      if (!forceApply && remote.deviceId === deviceIdRef.current) return;
+      if (!forceApply && remote.updatedAtMs && remote.updatedAtMs <= lastAppliedSyncMsRef.current)
+        return;
 
-    lastAppliedSyncMsRef.current = remote.updatedAtMs || Date.now();
-    suppressCloudPushUntilRef.current = Date.now() + 2800;
+      lastAppliedSyncMsRef.current = Math.max(
+        lastAppliedSyncMsRef.current,
+        remote.updatedAtMs || Date.now()
+      );
+      suppressCloudPushUntilRef.current = Date.now() + 2800;
 
-    try {
-      const parsedUnlocked = JSON.parse(remote.unlockedCosmeticsJson || '{}') as Partial<UnlockedCosmetics>;
-      if (parsedUnlocked && typeof parsedUnlocked === 'object') {
-        const cleanRemoteUnlocked: UnlockedCosmetics = {
-          backgrounds: Array.isArray(parsedUnlocked.backgrounds) ? parsedUnlocked.backgrounds : [],
-          boards: Array.isArray(parsedUnlocked.boards) ? parsedUnlocked.boards : [],
-          blocks: Array.isArray(parsedUnlocked.blocks) ? parsedUnlocked.blocks : [],
-          pets: Array.isArray(parsedUnlocked.pets) ? parsedUnlocked.pets : [],
-          titles: Array.isArray(parsedUnlocked.titles) ? parsedUnlocked.titles : [],
-        };
-        setUnlockedCosmetics((prev) => mergeUnlockedCosmetics(prev, cleanRemoteUnlocked));
+      try {
+        const parsedUnlocked = JSON.parse(remote.unlockedCosmeticsJson || '{}') as Partial<UnlockedCosmetics>;
+        if (parsedUnlocked && typeof parsedUnlocked === 'object') {
+          const cleanRemoteUnlocked: UnlockedCosmetics = {
+            backgrounds: Array.isArray(parsedUnlocked.backgrounds) ? parsedUnlocked.backgrounds : [],
+            boards: Array.isArray(parsedUnlocked.boards) ? parsedUnlocked.boards : [],
+            blocks: Array.isArray(parsedUnlocked.blocks) ? parsedUnlocked.blocks : [],
+            pets: Array.isArray(parsedUnlocked.pets) ? parsedUnlocked.pets : [],
+            titles: Array.isArray(parsedUnlocked.titles) ? parsedUnlocked.titles : [],
+            claimedMails: Array.isArray(parsedUnlocked.claimedMails) ? parsedUnlocked.claimedMails : [],
+          };
+          setUnlockedCosmetics((prev) => mergeUnlockedCosmetics(prev, cleanRemoteUnlocked));
+        }
+      } catch {
+        // Ignore malformed remote JSON
       }
-    } catch {
-      // Ignore malformed remote JSON
-    }
 
     try {
       const parsedGacha = JSON.parse(remote.gachaStoreJson || '{}') as SanrioGachaStore;
@@ -2179,10 +2210,26 @@ const App: React.FC = () => {
   };
 
   // --- Helpers ---
-  const calculateCrowns = (currentScore: number, target: number) => {
-    if (currentScore >= target * 2) return 3;
-    if (currentScore >= target * 1.5) return 2;
-    if (currentScore >= target) return 1;
+  const getCrownThresholds = (level: LevelConfig): [number, number, number] => {
+    if (level.crownThresholds && level.crownThresholds.length === 3) {
+      return level.crownThresholds;
+    }
+    const t1 = level.targetScore;
+    return [t1, Math.round((t1 * 1.85) / 100) * 100, Math.round((t1 * 2.75) / 100) * 100];
+  };
+
+  const calculateCrowns = (currentScore: number, levelOrTarget: LevelConfig | number): number => {
+    const [t1, t2, t3] =
+      typeof levelOrTarget === 'number'
+        ? [
+            levelOrTarget,
+            Math.round((levelOrTarget * 1.85) / 100) * 100,
+            Math.round((levelOrTarget * 2.75) / 100) * 100,
+          ]
+        : getCrownThresholds(levelOrTarget);
+    if (currentScore >= t3) return 3;
+    if (currentScore >= t2) return 2;
+    if (currentScore >= t1) return 1;
     return 0;
   };
 
@@ -2328,6 +2375,20 @@ const App: React.FC = () => {
     }
   };
 
+  const currentMonthCheckInCount = useMemo(() => {
+    const now = new Date();
+    const m = now.getMonth();
+    const y = now.getFullYear();
+    const uniqueMonthDays = new Set<number>();
+    checkInHistory.forEach((ds) => {
+      const dt = new Date(ds);
+      if (!Number.isNaN(dt.getTime()) && dt.getMonth() === m && dt.getFullYear() === y) {
+        uniqueMonthDays.add(dt.getDate());
+      }
+    });
+    return uniqueMonthDays.size;
+  }, [checkInHistory]);
+
   const handleDailyCheckIn = () => {
     const today = new Date().toDateString();
     if (lastCheckIn !== today) {
@@ -2356,6 +2417,21 @@ const App: React.FC = () => {
         updateGlobalInventory('coins', 50);
         rewards.push(`+50 ${t('coins', lang)}`);
       }
+
+      // Monthly Check-In Star Tickets: evenly spaced at check-in days 6, 12, 18, 24, 30 (5 per month!)
+      const nextMonthCount = currentMonthCheckInCount + 1;
+      if ((MONTHLY_TICKET_CHECKIN_DAYS as readonly number[]).includes(nextMonthCount)) {
+        setGachaStore((prev) => ({
+          ...prev,
+          tickets: prev.tickets + 1,
+        }));
+        rewards.push(
+          lang === 'zh'
+            ? '+1 星願券 🎟️（本月簽到里程碑）'
+            : '+1 Star Ticket 🎟️ (Monthly Milestone)'
+        );
+      }
+
       setDailyRewardItems(rewards);
       setShowDailyReward(true);
       registerCheckIn();
@@ -2444,12 +2520,23 @@ const App: React.FC = () => {
     playPlaceSound();
   };
 
-  const handleOpenSanrioGacha = useCallback((pool?: SanrioCharacterId) => {
-    if (pool) setGachaInitialPool(pool);
-    setShowShop(false);
-    setPreviewLoadout(null);
-    setShowSanrioGacha(true);
-  }, []);
+  const handleOpenSanrioGacha = useCallback(
+    (
+      pool?: SanrioCharacterId,
+      tab: 'machine' | 'missions' | 'collector' = 'machine'
+    ) => {
+      if (pool) setGachaInitialPool(pool);
+      setGachaInitialTab(tab);
+      setShowWardrobe(false);
+      setShowCoinShop(false);
+      setShowAccountModal(false);
+      setShowMailbox(false);
+      setShowMailAlertPopup(false);
+      setPreviewLoadout(null);
+      setView('gacha');
+    },
+    []
+  );
 
   const handleSelectGachaPool = useCallback((pool: SanrioCharacterId) => {
     setGachaStore((prev) => ({ ...prev, selectedPool: pool }));
@@ -2468,11 +2555,23 @@ const App: React.FC = () => {
       const nextClaimed = [...currentPool.claimedSlices, sliceId];
       const unlockedFinalPet = nextClaimed.length >= 6 && !currentPool.finalPetClaimed;
 
+      const projectedStore: SanrioGachaStore = {
+        ...gachaStore,
+        pools: {
+          ...gachaStore.pools,
+          [pool]: {
+            claimedSlices: nextClaimed,
+            finalPetClaimed: currentPool.finalPetClaimed || unlockedFinalPet,
+          },
+        },
+      };
+      const completedAllEightNow = isAllSanrioPoolsComplete(projectedStore);
+
       setGachaStore((prev) => {
         const p = prev.pools[pool] || { claimedSlices: [], finalPetClaimed: false };
         return {
           ...prev,
-          tickets: (prev.tickets - cost) + (sliceId === 'ticket_refund' ? 1 : 0),
+          tickets: prev.tickets - cost + (sliceId === 'ticket_refund' ? 1 : 0),
           pools: {
             ...prev.pools,
             [pool]: {
@@ -2483,28 +2582,37 @@ const App: React.FC = () => {
         };
       });
 
-      setUnlockedCosmetics((prev) => ({
-        backgrounds:
+      setUnlockedCosmetics((prev) => {
+        let backgrounds =
           sliceId === 'background' && !prev.backgrounds.includes(pool)
             ? [...prev.backgrounds, pool]
-            : prev.backgrounds,
-        boards:
+            : prev.backgrounds;
+        let boards =
           sliceId === 'board' && !prev.boards.includes(pool)
             ? [...prev.boards, pool]
-            : prev.boards,
-        blocks:
+            : prev.boards;
+        let blocks =
           sliceId === 'blocks' && !prev.blocks.includes(pool)
             ? [...prev.blocks, pool]
-            : prev.blocks,
-        titles:
+            : prev.blocks;
+        let titles =
           sliceId === 'title' && !prev.titles.includes(pool)
             ? [...prev.titles, pool]
-            : prev.titles,
-        pets:
+            : prev.titles;
+        const pets =
           unlockedFinalPet && !prev.pets.includes(pool)
             ? [...prev.pets, pool]
-            : prev.pets,
-      }));
+            : prev.pets;
+
+        if (completedAllEightNow) {
+          if (!backgrounds.includes('sanrio_allstars')) backgrounds = [...backgrounds, 'sanrio_allstars'];
+          if (!boards.includes('sanrio_allstars')) boards = [...boards, 'sanrio_allstars'];
+          if (!blocks.includes('sanrio_allstars')) blocks = [...blocks, 'sanrio_allstars'];
+          if (!titles.includes('sanrio_allstars')) titles = [...titles, 'sanrio_allstars'];
+        }
+
+        return { ...prev, backgrounds, boards, blocks, titles, pets };
+      });
 
       if (sliceId === 'ticket_refund') {
         handleAddMerit(200);
@@ -2600,13 +2708,13 @@ const App: React.FC = () => {
       const hasBoard = isDeveloper || unlockedCosmetics.boards.includes(pool);
       const hasBlocks = isDeveloper || unlockedCosmetics.blocks.includes(pool);
       const hasPet = isDeveloper || unlockedCosmetics.pets.includes(pool);
-      const hasTitle = isDeveloper || unlockedCosmetics.titles.includes(pool);
       setCosmeticLoadout((prev) => ({
         background: hasBg ? pool : prev.background,
         board: hasBoard ? pool : prev.board,
         blocks: hasBlocks ? pool : prev.blocks,
         pet: hasPet ? pool : prev.pet,
-        title: hasTitle ? pool : (prev.title ?? null),
+        // Never overwrite player's equipped Profile title during 1-click outfit switch!
+        title: prev.title ?? null,
       }));
       if (hasBoard) {
         setTheme(getThemeConfigById(pool).isDark ? 'dark' : 'light');
@@ -2617,13 +2725,166 @@ const App: React.FC = () => {
     [isDeveloper, unlockedCosmetics]
   );
 
+  const applyAllStarsCollectorSet = useCallback(() => {
+    setCosmeticLoadout((prev) => ({
+      background: 'sanrio_allstars',
+      board: 'sanrio_allstars',
+      blocks: 'sanrio_allstars',
+      pet: prev.pet,
+      title: prev.title ?? null,
+    }));
+    setTheme('light');
+    setPreviewLoadout(null);
+    playGrandPrizeFanfare();
+  }, []);
+
   const handleEquipSanrioCharacterSet = useCallback(
     (pool: SanrioCharacterId) => {
       applySanrioCharacterSet(pool);
-      setShowSanrioGacha(false);
+      setView('home');
     },
     [applySanrioCharacterSet]
   );
+
+  const completedSanrioCount = useMemo(
+    () => (isDeveloper ? 8 : countCompletedSanrioPools(gachaStore)),
+    [gachaStore, isDeveloper]
+  );
+  const allSanrioComplete = isDeveloper || isAllSanrioPoolsComplete(gachaStore);
+
+  // Official Account Mailbox & Retroactive Milestones (Top-10 Pioneer, Worlds 1-3, All-8 Collector)
+  const mailboxItems = useMemo(
+    () =>
+      computeAccountMailbox({
+        isSignedIn: Boolean(firebaseUser),
+        isDeveloper,
+        playerCode: playerProfile?.playerCode,
+        levelProgress,
+        gachaStore,
+        claimedMails: unlockedCosmetics.claimedMails,
+      }),
+    [
+      firebaseUser,
+      isDeveloper,
+      playerProfile?.playerCode,
+      levelProgress,
+      gachaStore,
+      unlockedCosmetics.claimedMails,
+    ]
+  );
+
+  const unclaimedMails = useMemo(
+    () => mailboxItems.filter((m) => !m.claimed),
+    [mailboxItems]
+  );
+
+  const applyMailRewards = useCallback(
+    (targets: typeof mailboxItems) => {
+      if (targets.length === 0 || !isSignedInRef.current) return;
+      let totalTickets = 0;
+      let totalCoins = 0;
+      let totalHints = 0;
+      let totalUndos = 0;
+      let totalRefreshes = 0;
+      let totalRotators = 0;
+      let totalRevives = 0;
+      const newTitles: string[] = [];
+      let unlockAllStarsTheme = false;
+
+      targets.forEach((m) => {
+        totalTickets += m.rewards.tickets || 0;
+        totalCoins += m.rewards.coins || 0;
+        totalHints += m.rewards.hints || 0;
+        totalUndos += m.rewards.undos || 0;
+        totalRefreshes += m.rewards.refreshes || 0;
+        totalRotators += m.rewards.rotators || 0;
+        totalRevives += m.rewards.revives || 0;
+        if (m.rewards.titleId) newTitles.push(m.rewards.titleId);
+        if (m.rewards.collectorThemeId === 'sanrio_allstars') unlockAllStarsTheme = true;
+      });
+
+      if (totalTickets > 0 && !isDeveloper) {
+        setGachaStore((prev) => ({
+          ...prev,
+          tickets: prev.tickets + totalTickets,
+        }));
+      }
+
+      if (!isDeveloper) {
+        if (totalCoins > 0) updateGlobalInventory('coins', totalCoins);
+        if (totalHints > 0) updateGlobalInventory('hints', totalHints);
+        if (totalUndos > 0) updateGlobalInventory('undos', totalUndos);
+        if (totalRefreshes > 0) updateGlobalInventory('refreshes', totalRefreshes);
+        if (totalRotators > 0) updateGlobalInventory('rotators', totalRotators);
+        if (totalRevives > 0) updateGlobalInventory('revives', totalRevives);
+      }
+
+      setUnlockedCosmetics((prev) => {
+        const claimed = Array.from(
+          new Set([...(prev.claimedMails ?? []), ...targets.map((m) => m.id)])
+        );
+        const titles = Array.from(new Set([...prev.titles, ...newTitles]));
+        let backgrounds = prev.backgrounds;
+        let boards = prev.boards;
+        let blocks = prev.blocks;
+        if (unlockAllStarsTheme) {
+          if (!backgrounds.includes('sanrio_allstars')) backgrounds = [...backgrounds, 'sanrio_allstars'];
+          if (!boards.includes('sanrio_allstars')) boards = [...boards, 'sanrio_allstars'];
+          if (!blocks.includes('sanrio_allstars')) blocks = [...blocks, 'sanrio_allstars'];
+        }
+        return {
+          ...prev,
+          backgrounds,
+          boards,
+          blocks,
+          titles,
+          claimedMails: claimed,
+        };
+      });
+
+      playGrandPrizeFanfare();
+      triggerSpecialToast(
+        lang === 'zh'
+          ? `已領取 ${targets.length} 封官方獎勵信件！`
+          : `Claimed ${targets.length} official mail reward(s)!`
+      );
+    },
+    [isDeveloper, lang, triggerSpecialToast, updateGlobalInventory]
+  );
+
+  const handleClaimMail = useCallback(
+    (mailId: string) => {
+      const target = mailboxItems.find((m) => m.id === mailId && !m.claimed);
+      if (target) applyMailRewards([target]);
+    },
+    [mailboxItems, applyMailRewards]
+  );
+
+  const handleClaimAllMails = useCallback(() => {
+    if (unclaimedMails.length > 0) applyMailRewards(unclaimedMails);
+  }, [unclaimedMails, applyMailRewards]);
+
+  // Automatic Unread Mail Reminder Popup (Retroactive & Newly Earned!)
+  useEffect(() => {
+    if (
+      !firebaseUser ||
+      unclaimedMails.length === 0 ||
+      view !== 'home' ||
+      showChangelog ||
+      isOnboardingProfile ||
+      showMailbox
+    ) {
+      return;
+    }
+    const sig = unclaimedMails
+      .map((m) => m.id)
+      .sort()
+      .join(',');
+    if (sig && sig !== lastAlertedMailSigRef.current) {
+      lastAlertedMailSigRef.current = sig;
+      setShowMailAlertPopup(true);
+    }
+  }, [firebaseUser, unclaimedMails, view, showChangelog, isOnboardingProfile, showMailbox]);
 
   // --- Shape Generation (Unified for Infinite / Level / Daily Seeded Challenge) ---
   const generateNewShapes = useCallback(() => {
@@ -2794,7 +3055,10 @@ const App: React.FC = () => {
     setIsCancelHover(false);
     setShowResetConfirm(false);
     setShowDailyReward(false);
-    setShowShop(false);
+    setShowWardrobe(false);
+    setShowCoinShop(false);
+    setShowMailbox(false);
+    setShowMailAlertPopup(false);
     setShowInventory(false);
     setView('game');
 
@@ -3093,7 +3357,7 @@ const App: React.FC = () => {
       return;
 
     if (gameMode === 'level' && currentLevel && movesLeft <= 0 && !clearingLines) {
-      const crowns = calculateCrowns(score, currentLevel.targetScore);
+      const crowns = calculateCrowns(score, currentLevel);
       if (crowns >= 1) processLevelWin(crowns, score, 0);
       else setShowRevivePrompt(true);
       return;
@@ -3132,7 +3396,7 @@ const App: React.FC = () => {
         } else if (gameMode === 'daily') {
           finishDailyChallenge(score);
         } else if (gameMode === 'level' && currentLevel) {
-          const crowns = calculateCrowns(score, currentLevel.targetScore);
+          const crowns = calculateCrowns(score, currentLevel);
           if (crowns >= 1) processLevelWin(crowns, score, 0);
           else setShowRevivePrompt(true);
         }
@@ -3416,7 +3680,7 @@ const App: React.FC = () => {
         const willHitThreeCrowns =
           gameMode === 'level' &&
           currentLevel &&
-          calculateCrowns(finalNewScore, currentLevel.targetScore) === 3;
+          calculateCrowns(finalNewScore, currentLevel) === 3;
         const willEndDaily = gameMode === 'daily' && finalRemainingMoves <= 0;
         const postClearShapes =
           nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily
@@ -3523,7 +3787,7 @@ const App: React.FC = () => {
           setClearingLines(null);
 
           if (gameMode === 'level' && currentLevel) {
-            const crowns = calculateCrowns(finalNewScore, currentLevel.targetScore);
+            const crowns = calculateCrowns(finalNewScore, currentLevel);
             if (crowns === 3) {
               processLevelWin(3, finalNewScore, finalRemainingMoves);
             }
@@ -3554,7 +3818,7 @@ const App: React.FC = () => {
         const willHitThreeCrowns =
           gameMode === 'level' &&
           currentLevel &&
-          calculateCrowns(scoreAfterPlacement, currentLevel.targetScore) === 3;
+          calculateCrowns(scoreAfterPlacement, currentLevel) === 3;
         const willEndDaily = gameMode === 'daily' && nextMovesAfterPlace <= 0;
         const finalNextShapes =
           nextShapes.length === 0 && !willHitThreeCrowns && !willEndDaily
@@ -4396,7 +4660,10 @@ const App: React.FC = () => {
       showBriefingModal ||
       showSettingsModal ||
       showBugReportModal ||
-      showShop ||
+      showWardrobe ||
+      showCoinShop ||
+      showMailbox ||
+      showMailAlertPopup ||
       showAccountModal
     ) {
       return;
@@ -4430,7 +4697,10 @@ const App: React.FC = () => {
     showBriefingModal,
     showSettingsModal,
     showBugReportModal,
-    showShop,
+    showWardrobe,
+    showCoinShop,
+    showMailbox,
+    showMailAlertPopup,
     showAccountModal,
     availableShapes.length,
     handleSelectShape,
@@ -4445,7 +4715,7 @@ const App: React.FC = () => {
     <button
       onClick={(e) => {
         e.stopPropagation();
-        openShopOrWardrobe('themes');
+        openWardrobe('themes');
       }}
       className={`${
         compact ? 'h-9 w-9 sm:h-11 sm:w-11 px-0 justify-center' : 'h-11 px-3.5 gap-2'
@@ -4619,15 +4889,46 @@ const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Right Utility Cluster: 24K Gold Coins + Dedicated Theme Switcher + Settings + Account */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Utility Cluster: Gold Coin Shop + Star Tickets + Mailbox + Theme + Settings + Account */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
-              onClick={() => openShopOrWardrobe('items')}
-              className="gold-pill h-11 px-3 sm:px-4 rounded-xl flex items-center gap-1.5 font-mono text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
-              title={t('shop', lang)}
+              onClick={() => openCoinShop('items')}
+              className="gold-pill h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums hover:brightness-105 active:scale-95 transition-all"
+              title={lang === 'zh' ? '金幣商店' : 'Coin Shop'}
             >
-              <GoldCoinIcon size={19} />
+              <GoldCoinIcon size={18} />
               <span>{formatItemDisplay(inventory.coins)}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleOpenSanrioGacha(undefined, 'machine')}
+              className="hidden sm:inline-flex relative h-10 sm:h-11 px-3 rounded-xl border border-pink-400/45 bg-gradient-to-r from-pink-500/15 via-rose-500/10 to-amber-500/15 items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums text-pink-700 dark:text-pink-200 hover:brightness-105 active:scale-95 transition-all"
+              title={lang === 'zh' ? '三麗鷗星願轉蛋機' : 'Sanrio Gacha Machine'}
+            >
+              <Ticket size={16} className="text-pink-500" />
+              <span>{isDeveloper ? '∞' : gachaStore.tickets}</span>
+              {countClaimableMissions(gachaStore.missions) > 0 && (
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMailbox(true)}
+              className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center border transition-all active:scale-95 ${
+                unclaimedMails.length > 0
+                  ? 'border-rose-400/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 shadow-sm'
+                  : `${themeCls.subSurface} text-slate-600 dark:text-slate-300 hover:brightness-95`
+              }`}
+              title={lang === 'zh' ? '官方獎勵信箱' : 'Official Mailbox'}
+            >
+              {unclaimedMails.length > 0 ? <Mail size={18} /> : <MailOpen size={18} />}
+              {unclaimedMails.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-black flex items-center justify-center shadow-[0_0_8px_rgba(244,63,94,0.85)]">
+                  {unclaimedMails.length}
+                </span>
+              )}
             </button>
 
             <div className="hidden sm:block">{renderThemeSwitcherPill(false)}</div>
@@ -4917,11 +5218,11 @@ const App: React.FC = () => {
               </div>
             </button>
 
-            {/* Sanrio Star Wheel Boutique Banner (Mobile + Desktop) */}
+            {/* Sanrio Star Capsule Machine Pavilion Banner (Mobile + Desktop) */}
             <button
               type="button"
-              onClick={() => handleOpenSanrioGacha()}
-              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-pink-400/45 flex items-center justify-between gap-3 active:scale-[0.99] transition-all ${themeCls.card}`}
+              onClick={() => handleOpenSanrioGacha(undefined, 'machine')}
+              className={`group w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-pink-400/50 bg-gradient-to-r from-pink-500/10 via-rose-500/5 to-amber-500/10 flex items-center justify-between gap-3 active:scale-[0.99] transition-all shadow-sm hover:shadow-md ${themeCls.card}`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex -space-x-2 shrink-0">
@@ -4932,21 +5233,21 @@ const App: React.FC = () => {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={`text-sm sm:text-base font-black truncate ${themeCls.displayFont}`}>
-                      {lang === 'zh' ? '三麗鷗星願盲盒轉盤' : 'Sanrio Star Wheel'}
+                      {lang === 'zh' ? '三麗鷗星願轉蛋機館' : 'Sanrio Capsule Pavilion'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/35 text-[10px] font-black text-pink-600 dark:text-pink-300">
-                      {lang === 'zh' ? '8 位原版動態寵物' : '8 Live2D Pets'}
+                    <span className="px-2 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/40 text-[10px] font-black text-pink-600 dark:text-pink-300 tabular-nums">
+                      {completedSanrioCount}/8 {allSanrioComplete ? (lang === 'zh' ? '全明星已收集' : 'All Stars!') : (lang === 'zh' ? '集齊送典藏賞' : 'Set Reward')}
                     </span>
                     {countClaimableMissions(gachaStore.missions) > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black animate-pulse">
                         +{countClaimableMissions(gachaStore.missions)} {lang === 'zh' ? '可領券' : 'Ready'}
                       </span>
                     )}
                   </div>
                   <div className="text-xs opacity-75 font-medium truncate mt-0.5">
                     {lang === 'zh'
-                      ? '1% 動態馬卡龍背景 · 棋盤 · 角色造型方塊，全抽必送 Live2D 伴玩！'
-                      : '1% Macaron BG, Boards, Character Tiles + Guaranteed Live2D Pet!'}
+                      ? '專屬扭蛋動畫 · 抽滿送 3D/Live2D 寵物與框稱號，全 8 隻解鎖聯名星耀全明星典藏！'
+                      : 'Animated Capsule Machine · Pets, Framed Titles & All-8 Collector Theme!'}
                   </div>
                 </div>
               </div>
@@ -4956,8 +5257,8 @@ const App: React.FC = () => {
                   <Ticket size={13} className="text-pink-500" />
                   <span>{isDeveloper ? '∞' : gachaStore.tickets}</span>
                 </span>
-                <span className="h-9 px-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm">
-                  <span>{lang === 'zh' ? '抽獎' : 'Spin'}</span>
+                <span className="h-9 px-3 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 text-white text-xs font-black inline-flex items-center gap-1 shadow-sm">
+                  <span>{lang === 'zh' ? '進入轉蛋館' : 'Pavilion'}</span>
                   <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                 </span>
               </div>
@@ -4978,7 +5279,7 @@ const App: React.FC = () => {
               const ownedBasicSets = BASIC_THEMES.filter(
                 (cfg) => isDeveloper || unlockedCosmetics.boards.includes(cfg.id)
               );
-              if (ownedSanrioSets.length === 0 && ownedBasicSets.length <= 1) return null;
+              if (!allSanrioComplete && ownedSanrioSets.length === 0 && ownedBasicSets.length <= 1) return null;
 
               return (
                 <div className={`p-2.5 sm:p-3 rounded-2xl flex flex-col gap-2 ${themeCls.card}`}>
@@ -4994,14 +5295,14 @@ const App: React.FC = () => {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => openShopOrWardrobe('titles')}
+                        onClick={() => openAccountModal('titles')}
                         className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[10px] font-black text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
                       >
                         {lang === 'zh' ? '稱號' : 'Titles'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => openShopOrWardrobe('themes')}
+                        onClick={() => openWardrobe('themes')}
                         className="text-[10.5px] font-bold text-sky-600 dark:text-sky-400 hover:underline"
                       >
                         {lang === 'zh' ? '完整衣櫃 →' : 'Wardrobe →'}
@@ -5038,6 +5339,28 @@ const App: React.FC = () => {
                         </button>
                       );
                     })}
+                    {allSanrioComplete && (
+                      <button
+                        type="button"
+                        onClick={applyAllStarsCollectorSet}
+                        className={`shrink-0 h-9 px-3 rounded-xl border text-xs font-black inline-flex items-center gap-1.5 transition-all active:scale-95 ${
+                          cosmeticLoadout.background === 'sanrio_allstars' &&
+                          cosmeticLoadout.board === 'sanrio_allstars' &&
+                          cosmeticLoadout.blocks === 'sanrio_allstars'
+                            ? 'border-amber-400 bg-gradient-to-r from-pink-500/25 via-amber-400/25 to-sky-400/25 text-slate-900 dark:text-white ring-1 ring-amber-400/60 shadow-sm'
+                            : 'border-pink-400/45 bg-gradient-to-r from-pink-500/10 to-amber-500/10 text-pink-700 dark:text-pink-200 hover:brightness-95'
+                        }`}
+                      >
+                        <Sparkles size={13} className="text-amber-500" />
+                        <span>{lang === 'zh' ? '全明星典藏' : 'All-Stars'}</span>
+                        {cosmeticLoadout.background === 'sanrio_allstars' &&
+                          cosmeticLoadout.board === 'sanrio_allstars' &&
+                          cosmeticLoadout.blocks === 'sanrio_allstars' && (
+                            <Check size={12} className="text-amber-500" />
+                          )}
+                      </button>
+                    )}
+
                     {ownedBasicSets.map((cfg) => {
                       const isActiveBasic =
                         cosmeticLoadout.background === cfg.id &&
@@ -5068,9 +5391,50 @@ const App: React.FC = () => {
               );
             })()}
 
-            {/* Mobile Clean 1-Row Online Rewards Capsule + Inline Wooden Fish (Unmounted on Desktop!) */}
+            {/* Mobile Clean Daily Check-In Strip + Online Rewards Capsule + Inline Wooden Fish (Unmounted on Desktop!) */}
             {!isMdUp ? (
               <>
+                <button
+                  type="button"
+                  onClick={() => setShowCalendar(true)}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 border active:scale-[0.99] transition-all ${
+                    isCheckedIn
+                      ? themeCls.card
+                      : 'border-emerald-400/50 bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-pink-500/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        isCheckedIn
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : 'bg-emerald-500 text-white shadow-sm'
+                      }`}
+                    >
+                      <Calendar size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-black truncate text-slate-900 dark:text-white">
+                        {lang === 'zh' ? '每日簽到．月領 5 張星願券' : 'Daily Check-In · 5 Tickets/Mo'}
+                      </div>
+                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                        {lang === 'zh'
+                          ? `本月累積 ${currentMonthCheckInCount}/30 天（第 6·12·18·24·30 天贈券）`
+                          : `Month ${currentMonthCheckInCount}/30 · Tickets at 6/12/18/24/30`}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-black whitespace-nowrap ${
+                      isCheckedIn
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                        : 'bg-emerald-500 text-white shadow-sm'
+                    }`}
+                  >
+                    {isCheckedIn ? (lang === 'zh' ? '已簽到 ✓' : 'Done ✓') : '+50 · +券'}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowOnlineRewardsModal(true)}
@@ -5267,21 +5631,21 @@ const App: React.FC = () => {
               </button>
 
               <button
-                onClick={() => openShopOrWardrobe('themes')}
+                onClick={() => openCoinShop('items')}
                 className={`group relative flex flex-col justify-between text-left p-4 min-h-[112px] rounded-3xl transition-all ${themeCls.card} ${themeCls.cardHover}`}
               >
                 <span className="absolute top-3.5 right-3.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 text-amber-950 text-[10px] font-black shadow-sm">
-                  {t('themeNewBadge', lang)}
+                  {lang === 'zh' ? '金幣補給' : 'GOLD'}
                 </span>
                 <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                   <ShoppingBag size={20} />
                 </div>
                 <div>
                   <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    {t('shop', lang)}
+                    {lang === 'zh' ? '金幣商店' : 'Coin Shop'}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {lang === 'zh' ? '主題外觀衣櫃與道具' : 'Visual themes & items'}
+                    {lang === 'zh' ? '金幣道具補給與基礎主題' : 'Gold coin items & basic themes'}
                   </div>
                 </div>
               </button>
@@ -5320,7 +5684,7 @@ const App: React.FC = () => {
               <span>{isCheckedIn ? t('checkedIn', lang) : t('dailyCheckIn', lang)}</span>
               {!isCheckedIn && (
                 <span className="px-2 py-0.5 rounded-full bg-white/25 text-[10px] font-black">
-                  +50
+                  {lang === 'zh' ? '+50 · 月領 5 券' : '+50 · 5 Tickets'}
                 </span>
               )}
             </button>
@@ -5401,12 +5765,26 @@ const App: React.FC = () => {
             className={`fixed bottom-0 inset-x-0 z-40 px-2 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 ${themeCls.dockBar}`}
           >
             <button
-              onClick={() => openShopOrWardrobe('themes')}
+              onClick={() => handleOpenSanrioGacha(undefined, 'machine')}
               className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
             >
-              <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+              {countClaimableMissions(gachaStore.missions) > 0 && (
+                <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-pink-500 shadow-[0_0_8px_rgba(236,72,153,0.95)]" />
+              )}
+              <Ticket size={22} className="text-pink-500" />
+              <span className="text-xs font-bold truncate">
+                {lang === 'zh' ? '轉蛋機' : 'Gacha'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => openCoinShop('items')}
+              className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
+            >
               <ShoppingBag size={22} className="text-amber-500" />
-              <span className="text-xs font-bold truncate">{t('shop', lang)}</span>
+              <span className="text-xs font-bold truncate">
+                {lang === 'zh' ? '金幣商店' : 'Shop'}
+              </span>
             </button>
 
             <button
@@ -5436,17 +5814,6 @@ const App: React.FC = () => {
               )}
               <Users size={22} className="text-emerald-500" />
               <span className="text-xs font-bold truncate">{t('friends', lang)}</span>
-            </button>
-
-            <button
-              onClick={() => setShowCalendar(true)}
-              className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 rounded-xl text-slate-700 dark:text-slate-200 active:scale-95 transition-transform"
-            >
-              {!isCheckedIn && (
-                <span className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]" />
-              )}
-              <Calendar size={22} className={isCheckedIn ? 'text-slate-400' : 'text-emerald-500'} />
-              <span className="text-xs font-bold truncate">{t('dailyCheckIn', lang)}</span>
             </button>
           </nav>
         )}
@@ -5556,7 +5923,7 @@ const App: React.FC = () => {
                 <button
                   onClick={() => {
                     setShowInventory(false);
-                    openShopOrWardrobe('items');
+                    openCoinShop('items');
                   }}
                   className="gold-btn flex-1 min-h-[44px] py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5"
                 >
@@ -5594,6 +5961,42 @@ const App: React.FC = () => {
                   <X size={18} />
                 </button>
               </div>
+              {/* Monthly 5 Star-Wish-Ticket Milestone Strip */}
+              <div className="w-full rounded-2xl border border-pink-400/35 bg-gradient-to-r from-pink-500/10 via-rose-500/5 to-emerald-500/10 px-3 py-2.5 mb-3">
+                <div className="flex items-center justify-between text-[11px] font-black text-slate-700 dark:text-slate-200 mb-2">
+                  <span className="inline-flex items-center gap-1 text-pink-600 dark:text-pink-300">
+                    <Ticket size={13} />
+                    {lang === 'zh' ? '每月累積簽到送 5 張星願券' : '5 Monthly Star Wish Tickets'}
+                  </span>
+                  <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-300">
+                    {currentMonthCheckInCount}/30 {lang === 'zh' ? '天' : 'days'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {MONTHLY_TICKET_CHECKIN_DAYS.map((milestoneDay) => {
+                    const reached = currentMonthCheckInCount >= milestoneDay;
+                    return (
+                      <div
+                        key={`checkin-ticket-${milestoneDay}`}
+                        className={`py-1 px-1.5 rounded-xl border text-center text-[10px] font-extrabold transition-all ${
+                          reached
+                            ? 'bg-pink-500/20 border-pink-400/70 text-pink-700 dark:text-pink-200 shadow-sm'
+                            : 'bg-white/60 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        <div className="tabular-nums">
+                          {lang === 'zh' ? `第${milestoneDay}天` : `Day ${milestoneDay}`}
+                        </div>
+                        <div className="inline-flex items-center justify-center gap-0.5 text-[10px] mt-0.5 text-pink-500 dark:text-pink-300">
+                          <Ticket size={10} />
+                          <span>{reached ? '✓' : '+1'}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-7 gap-1.5 w-full">
                 {Array.from({ length: 30 }, (_, i) => {
                   const day = i + 1;
@@ -5961,6 +6364,11 @@ const App: React.FC = () => {
                     <span className="text-2xl sm:text-3xl font-mono font-black tabular-nums text-slate-900 dark:text-white">
                       {level.label}
                     </span>
+                    {level.formationName && (
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate max-w-full px-1 mt-0.5">
+                        {level.formationName[lang]}
+                      </span>
+                    )}
                     <div className="flex gap-1.5 mt-1.5">
                       {[1, 2, 3].map((c) => (
                         <Crown
@@ -6001,7 +6409,7 @@ const App: React.FC = () => {
         unlockedSouvenirs={unlockedSouvenirs}
         coinsDisplay={formatItemDisplay(inventory.coins)}
         onBack={() => setView('home')}
-        onOpenThemes={() => openShopOrWardrobe('themes')}
+        onOpenThemes={() => openWardrobe('themes')}
       />
     </Suspense>
   );
@@ -6065,11 +6473,13 @@ const App: React.FC = () => {
       ? Math.min((score / dailyTargets[2]) * 100, 100)
       : 0;
     const earnedDailyMedalNow = isDailyMode ? getDailyMedalForScore(score) : 0;
-    const target1 = isLevelMode ? currentLevel.targetScore : 0;
-    const target2 = target1 * 1.5;
-    const target3 = target1 * 2;
-    const progressPercent = isLevelMode ? Math.min((score / target3) * 100, 100) : 0;
-    const earnedCrownsNow = isLevelMode ? calculateCrowns(score, target1) : 0;
+    const [target1, target2, target3] = isLevelMode
+      ? getCrownThresholds(currentLevel)
+      : ([0, 0, 0] as [number, number, number]);
+    const progressPercent = isLevelMode && target3 > 0 ? Math.min((score / target3) * 100, 100) : 0;
+    const tickRatio1 = isLevelMode && target3 > 0 ? target1 / target3 : 0.36;
+    const tickRatio2 = isLevelMode && target3 > 0 ? target2 / target3 : 0.68;
+    const earnedCrownsNow = isLevelMode ? calculateCrowns(score, currentLevel) : 0;
     const legendSamples = isLevelMode ? getActiveChapterLegend(currentLevel.gimmick) : [];
 
     const activePreviewShapeIdx = selectedShapeIdx;
@@ -6200,7 +6610,9 @@ const App: React.FC = () => {
                   <Sparkles size={13} className="text-amber-500" />
                 )}
                 {isLevelMode
-                  ? `${t(currentLevel.chapterId, lang)} · ${t('level', lang)} ${currentLevel.label}`
+                  ? `${t(currentLevel.chapterId, lang)} · ${t('level', lang)} ${currentLevel.label}${
+                      currentLevel.formationName ? ` (${currentLevel.formationName[lang]})` : ''
+                    }`
                   : isDailyMode
                   ? `${t('dailyChallengeTitle', lang)} · ${formatShortDateLabel(dailyDateKey)}`
                   : t('infiniteMode', lang)}
@@ -6236,7 +6648,7 @@ const App: React.FC = () => {
             {isDesktop ? (
               <>
                 <button
-                  onClick={() => openShopOrWardrobe('items')}
+                  onClick={() => openCoinShop('items')}
                   className="gold-pill h-11 px-3.5 rounded-xl flex items-center gap-1.5 font-mono text-sm font-extrabold"
                 >
                   <GoldCoinIcon size={18} />
@@ -6306,7 +6718,7 @@ const App: React.FC = () => {
                 className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full"
                 style={{ width: `${progressPercent}%` }}
               />
-              {[0.5, 0.75].map((marker, i) => (
+              {[tickRatio1, tickRatio2].map((marker, i) => (
                 <div
                   key={i}
                   className="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-950/75"
@@ -6551,7 +6963,7 @@ const App: React.FC = () => {
                     className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-300"
                     style={{ width: `${progressPercent}%` }}
                   />
-                  {[0.5, 0.75].map((m, i) => (
+                  {[tickRatio1, tickRatio2].map((m, i) => (
                     <div
                       key={i}
                       className="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-950/75"
@@ -7201,10 +7613,10 @@ const App: React.FC = () => {
                 <div className="flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
                   <span>{lang === 'zh' ? '戰術道具' : 'Power-Ups'}</span>
                   <button
-                    onClick={() => openShopOrWardrobe('items')}
+                    onClick={() => openCoinShop('items')}
                     className="text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:underline"
                   >
-                    +{t('shop', lang)}
+                    +{lang === 'zh' ? '金幣商店' : 'Shop'}
                   </button>
                 </div>
               )}
@@ -7379,11 +7791,13 @@ const App: React.FC = () => {
 
   return (
     <div className="app-canvas overflow-x-hidden text-slate-900 dark:text-slate-100">
-      <AnimatedSceneBackdrop
-        bgTheme={effectiveLoadout.background}
-        uiMode={theme}
-        viewMode={view === 'game' ? 'game' : view === 'landing' ? 'landing' : 'home'}
-      />
+      {view !== 'gacha' && (
+        <AnimatedSceneBackdrop
+          bgTheme={effectiveLoadout.background}
+          uiMode={theme}
+          viewMode={view === 'game' ? 'game' : view === 'landing' ? 'landing' : 'home'}
+        />
+      )}
       <div className="relative z-10 min-h-[100dvh]">
         {view === 'landing' && (
         <LandingView
@@ -7456,10 +7870,41 @@ const App: React.FC = () => {
       {view === 'chapter-select' && renderChapterSelect()}
       {view === 'level-select' && renderLevelSelect()}
       {view === 'souvenirs' && renderSouvenirs()}
+      {view === 'gacha' && (
+        <Suspense
+          fallback={
+            <div className="min-h-[100dvh] flex items-center justify-center text-sm font-bold text-slate-500 dark:text-slate-400">
+              {lang === 'zh' ? '載入星願轉蛋機館...' : 'Loading Capsule Pavilion...'}
+            </div>
+          }
+        >
+          <SanrioGachaView
+            onBack={() => setView('home')}
+            lang={lang}
+            uiMode={theme}
+            styleTheme={effectiveStyleTheme}
+            store={gachaStore}
+            coins={inventory.coins}
+            isDeveloper={isDeveloper}
+            initialPool={gachaInitialPool}
+            initialTab={gachaInitialTab}
+            onSelectPool={handleSelectGachaPool}
+            onSpinPool={handleSpinGachaPool}
+            onClaimMission={handleClaimGachaMission}
+            onExchangeCoinTicket={handleExchangeCoinTicket}
+            onEquipCharacterSet={handleEquipSanrioCharacterSet}
+            onEquipAllStarsSet={applyAllStarsCollectorSet}
+            onOpenCalendar={() => {
+              setView('home');
+              setShowCalendar(true);
+            }}
+          />
+        </Suspense>
+      )}
       {view === 'game' && renderGame()}
 
       {/* Pinned Corner Wooden Fish Merit Mini-Game (only mounted on screens where corner dock is visible!) */}
-      {view !== 'landing' && view !== 'game' && view !== 'home' && (
+      {view !== 'landing' && view !== 'game' && view !== 'home' && view !== 'gacha' && (
         <WoodenFishWidget
           merit={merit}
           unconvertedMerit={unconvertedMerit}
@@ -7489,14 +7934,14 @@ const App: React.FC = () => {
         />
       )}
 
-      {/* Modular Theme Wardrobe & Cosmetic Mixer Modal */}
-      {showShop && (
+      {/* Cosmetics Wardrobe Modal (Pure Cosmetics Only: Themes, Backdrops, Boards, Blocks, Pets + All-Stars Collector Set) */}
+      {showWardrobe && (
         <Suspense fallback={null}>
           <ThemeWardrobeModal
-            isOpen={showShop}
-            initialTab={shopModalTab}
+            isOpen={showWardrobe}
+            initialTab={wardrobeTab}
             onClose={() => {
-              setShowShop(false);
+              setShowWardrobe(false);
               setPreviewLoadout(null);
             }}
             lang={lang}
@@ -7505,42 +7950,132 @@ const App: React.FC = () => {
             previewLoadout={previewLoadout}
             unlockedCosmetics={unlockedCosmetics}
             coins={inventory.coins}
-            totalCrowns={totalCrowns}
-            merit={merit}
-            souvenirCount={unlockedSouvenirs.length}
             isDeveloper={isDeveloper}
-            inventory={inventory}
+            completedSanrioCount={completedSanrioCount}
             onSelectFullBasicTheme={handleSelectFullBasicTheme}
             onSelectSanrioSet={applySanrioCharacterSet}
+            onSelectAllStarsSet={applyAllStarsCollectorSet}
             onBuyBasicTheme={handleBuyBasicTheme}
             onEquipSlot={handleEquipCosmeticSlot}
             onSetPreviewLoadout={setPreviewLoadout}
             onOpenSanrioGacha={handleOpenSanrioGacha}
+          />
+        </Suspense>
+      )}
+
+      {/* Gold Coin Shop Modal (Power-Up Supplies & Gold-Coin Basic Themes Only) */}
+      {showCoinShop && (
+        <Suspense fallback={null}>
+          <CoinShopModal
+            isOpen={showCoinShop}
+            initialTab={coinShopTab}
+            onClose={() => setShowCoinShop(false)}
+            lang={lang}
+            uiMode={theme}
+            loadout={cosmeticLoadout}
+            unlockedCosmetics={unlockedCosmetics}
+            inventory={inventory}
+            isDeveloper={isDeveloper}
             onBuyItem={handleBuyItem}
+            onBuyBasicTheme={handleBuyBasicTheme}
+            onSelectFullBasicTheme={handleSelectFullBasicTheme}
             formatItemDisplay={formatItemDisplay}
           />
         </Suspense>
       )}
 
-      {/* Sanrio Selectable-Pool Escalating Star Wheel Roulette */}
-      {showSanrioGacha && (
+      {/* Official Reward Mailbox Modal */}
+      {showMailbox && (
         <Suspense fallback={null}>
-          <SanrioGachaModal
-            isOpen={showSanrioGacha}
-            onClose={() => setShowSanrioGacha(false)}
+          <MailboxModal
+            isOpen={showMailbox}
+            onClose={() => setShowMailbox(false)}
             lang={lang}
+            uiMode={theme}
             styleTheme={effectiveStyleTheme}
-            store={gachaStore}
-            coins={inventory.coins}
-            isDeveloper={isDeveloper}
-            initialPool={gachaInitialPool}
-            onSelectPool={handleSelectGachaPool}
-            onSpinPool={handleSpinGachaPool}
-            onClaimMission={handleClaimGachaMission}
-            onExchangeCoinTicket={handleExchangeCoinTicket}
-            onEquipCharacterSet={handleEquipSanrioCharacterSet}
+            isSignedIn={Boolean(firebaseUser)}
+            mails={mailboxItems}
+            onClaimMail={handleClaimMail}
+            onClaimAll={handleClaimAllMails}
+            onOpenAccount={() => {
+              setShowMailbox(false);
+              openAccountModal('profile');
+            }}
           />
         </Suspense>
+      )}
+
+      {/* Auto-Popup Official Unread Reward Mail Alert */}
+      {showMailAlertPopup && unclaimedMails.length > 0 && view !== 'landing' && view !== 'game' && (
+        <div className="fixed inset-0 z-[65] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-amber-400/70 shadow-2xl p-5 sm:p-6 relative overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowMailAlertPopup(false)}
+              className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300 flex items-center justify-center hover:brightness-95"
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
+            <div className="flex items-center gap-3 mb-3 pr-8">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-orange-500 text-white flex items-center justify-center shadow-lg shrink-0">
+                <Mail size={24} />
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[10px] font-black uppercase tracking-wider">
+                  {lang === 'zh' ? '官方獎勵送達' : 'Official Mail Delivered'}
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5">
+                  {lang === 'zh'
+                    ? `你有 ${unclaimedMails.length} 件未領取的官方獎勵郵件！`
+                    : `You have ${unclaimedMails.length} unclaimed mail reward(s)!`}
+                </h3>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-48 overflow-y-auto visible-scrollbar pr-1 mb-4">
+              {unclaimedMails.map((mail) => (
+                <div
+                  key={`alert-mail-${mail.id}`}
+                  className="p-2.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300/50 dark:border-amber-500/30 flex items-start justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-slate-900 dark:text-white truncate">
+                      {lang === 'zh' ? mail.titleZh : mail.titleEn}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5">
+                      {lang === 'zh' ? mail.bodyZh : mail.bodyEn}
+                    </div>
+                  </div>
+                  <Gift size={16} className="text-amber-500 shrink-0 mt-0.5" />
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMailAlertPopup(false);
+                  setShowMailbox(true);
+                }}
+                className="h-11 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/[0.08] text-slate-800 dark:text-slate-100 font-extrabold text-xs sm:text-sm hover:brightness-95 active:scale-95 transition-all"
+              >
+                {lang === 'zh' ? '查看信箱詳情' : 'Open Mailbox'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleClaimAllMails();
+                  setShowMailAlertPopup(false);
+                }}
+                className="h-11 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white font-black text-xs sm:text-sm shadow-md hover:brightness-105 active:scale-95 transition-all"
+              >
+                {lang === 'zh' ? '一鍵全部領取' : 'Claim All Now'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Pre-Level Chapter Mechanic Briefing Modal */}
@@ -7556,17 +8091,23 @@ const App: React.FC = () => {
         </Suspense>
       )}
 
-      {/* Account & Sequential Player ID Modal */}
+      {/* Account, Sequential Player ID & Profile Title Modal */}
       {showAccountModal && (
         <Suspense fallback={null}>
           <AccountModal
             isOpen={showAccountModal}
+            initialTab={accountModalTab}
             isOnboarding={isOnboardingProfile}
             isSignedIn={Boolean(firebaseUser)}
             isDeveloper={isDeveloper}
             profile={playerProfile}
             currentAvatarUrl={myAvatarUrl}
             equippedTitle={cosmeticLoadout.title ?? null}
+            unlockedCosmetics={unlockedCosmetics}
+            totalCrowns={totalCrowns}
+            merit={merit}
+            souvenirCount={unlockedSouvenirs.length}
+            allSanrioComplete={allSanrioComplete}
             cloudSyncStatus={cloudSyncStatus}
             lastSyncedAt={lastSyncedAt}
             lang={lang}
@@ -7574,9 +8115,17 @@ const App: React.FC = () => {
             authError={authError}
             onClose={() => {
               setShowAccountModal(false);
+              setAccountModalTab('profile');
               setAuthError(null);
             }}
-            onOpenTitleSelector={() => openShopOrWardrobe('titles')}
+            onEquipTitle={(titleId) => {
+              setCosmeticLoadout((prev) => ({ ...prev, title: titleId }));
+              setPreviewLoadout(null);
+            }}
+            onOpenSanrioGacha={() => {
+              setShowAccountModal(false);
+              handleOpenSanrioGacha(undefined, 'collector');
+            }}
             onForceCloudSync={handleForceCloudSync}
             onGoogleSignIn={() => handleGoogleSignIn(false)}
             onCreateProfile={handleCreateProfile}

@@ -1,5 +1,6 @@
 import {
   BasicThemeId,
+  CollectorThemeId,
   LegacyStyleThemeId,
   SanrioCharacterId,
   StyleThemeConfig,
@@ -15,9 +16,14 @@ export const BASIC_THEME_IDS: readonly BasicThemeId[] = [
   'nebula',
 ] as const;
 
+export const COLLECTOR_THEME_IDS: readonly CollectorThemeId[] = [
+  'sanrio_allstars',
+] as const;
+
 export const ALL_ACTIVE_THEME_IDS: readonly StyleThemeId[] = [
   ...BASIC_THEME_IDS,
   ...SANRIO_CHARACTER_IDS,
+  ...COLLECTOR_THEME_IDS,
 ] as const;
 
 const LEGACY_TO_ACTIVE_MAP: Record<string, StyleThemeId> = {
@@ -34,6 +40,7 @@ const LEGACY_TO_ACTIVE_MAP: Record<string, StyleThemeId> = {
   hangyodon: 'hangyodon',
   hellokitty: 'hellokitty',
   badtzmaru: 'badtzmaru',
+  sanrio_allstars: 'sanrio_allstars',
   // Legacy theme migrations
   cinnacloud: 'cinnamoroll',
   mecha: 'toybox',
@@ -52,6 +59,7 @@ const ALL_FIRESTORE_ALLOWED_THEMES: readonly LegacyStyleThemeId[] = [
   'matcha',
   'sunset',
   'nebula',
+  'sanrio_allstars',
   'cinnamoroll',
   'mymelody',
   'kuromi',
@@ -95,6 +103,10 @@ export function isSanrioThemeId(val: unknown): val is SanrioCharacterId {
     typeof val === 'string' &&
     (SANRIO_CHARACTER_IDS as readonly string[]).includes(val)
   );
+}
+
+export function isCollectorThemeId(val: unknown): val is CollectorThemeId {
+  return val === 'sanrio_allstars';
 }
 
 export const BASIC_THEMES: StyleThemeConfig[] = [
@@ -334,7 +346,28 @@ export const SANRIO_THEMES: StyleThemeConfig[] = [
   },
 ];
 
+export const COLLECTOR_THEMES: StyleThemeConfig[] = [
+  {
+    id: 'sanrio_allstars',
+    category: 'collector',
+    cost: 0,
+    isDark: false,
+    name: { en: 'Sanrio Starlight All-Stars', zh: '三麗鷗．星耀全明星典藏' },
+    subtitle: {
+      en: 'All 8 Official Characters · Prismatic Collector Set',
+      zh: '8 大官方角色集結 × 珍珠金耀典藏光暈',
+    },
+    description: {
+      en: 'Supreme grand reward for completing all 8 Sanrio Gacha pools! Unites all 8 blinking official character head tiles, champagne-gold prismatic board, and celebration backdrop.',
+      zh: '集齊三麗鷗 8 大轉蛋池之終極全系列典藏賞！將 8 位官方大耳狗～酷企鵝眨眼造型方塊、珍珠金耀棋盤與全明星天際舞台合而為一。',
+    },
+    previewColors: ['#38BDF8', '#F472B6', '#FACC15', '#A855F7'],
+    artBg: '/themes/sanrio_allstars-bg.webp',
+  },
+];
+
 export const ALL_COSMETIC_THEMES: StyleThemeConfig[] = [
+  ...COLLECTOR_THEMES,
   ...BASIC_THEMES,
   ...SANRIO_THEMES,
 ];
@@ -544,6 +577,21 @@ const THEME_PALETTES: Record<StyleThemeId, Record<string, string>> = {
     '#ec4899': '#FB7185',
     '#f43f5e': '#F43F5E',
   },
+  sanrio_allstars: {
+    '#ef4444': '#EF4444',
+    '#f97316': '#FACC15',
+    '#eab308': '#F59E0B',
+    '#22c55e': '#10B981',
+    '#14b8a6': '#06B6D4',
+    '#0ea5e9': '#38BDF8',
+    '#3b82f6': '#38BDF8',
+    '#6366f1': '#818CF8',
+    '#8b5cf6': '#A855F7',
+    '#a855f7': '#C084FC',
+    '#d946ef': '#F472B6',
+    '#ec4899': '#F472B6',
+    '#f43f5e': '#FB7185',
+  },
 };
 
 export function mapThemeBlockColor(
@@ -707,9 +755,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-white/95 md:backdrop-blur-md border-t border-[#CBD5E1] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]',
         adventureCard:
-          'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 text-white border border-sky-300/40 border-b-4 border-b-indigo-900 shadow-[0_14px_30px_rgba(37,99,235,0.28)]',
+          'bg-gradient-to-br from-[#3B73A8] via-[#2C5B8F] to-[#1E3F6B] text-white border border-[#93C5FD]/35 border-b-4 border-b-[#132947] shadow-[0_14px_30px_rgba(30,63,107,0.26)]',
         infiniteCard:
-          'bg-gradient-to-br from-teal-500 via-cyan-600 to-sky-700 text-white border border-teal-300/40 border-b-4 border-b-sky-900 shadow-[0_14px_30px_rgba(13,148,136,0.25)]',
+          'bg-gradient-to-br from-[#2F7D7B] via-[#286673] to-[#1F4A5B] text-white border border-[#99F6E4]/35 border-b-4 border-b-[#14303C] shadow-[0_14px_30px_rgba(31,74,91,0.24)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -739,9 +787,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#FAFDF6]/95 md:backdrop-blur-md border-t border-[#B7CCA3] shadow-[0_-8px_24px_rgba(20,40,24,0.08)]',
         adventureCard:
-          'bg-gradient-to-br from-emerald-600 via-green-700 to-teal-800 text-white border border-emerald-300/40 border-b-4 border-b-green-950 shadow-[0_14px_30px_rgba(21,128,61,0.28)]',
+          'bg-gradient-to-br from-[#3E7A45] via-[#2F633B] to-[#1E462C] text-white border border-[#BBF7D0]/35 border-b-4 border-b-[#122D1C] shadow-[0_14px_30px_rgba(30,70,44,0.28)]',
         infiniteCard:
-          'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700 text-white border border-amber-300/40 border-b-4 border-b-amber-900 shadow-[0_14px_30px_rgba(217,119,6,0.26)]',
+          'bg-gradient-to-br from-[#B8862B] via-[#9C6822] to-[#744818] text-white border border-[#FDE68A]/35 border-b-4 border-b-[#4A2C0E] shadow-[0_14px_30px_rgba(116,72,24,0.25)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -835,9 +883,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#F8FCFF]/95 md:backdrop-blur-md border-t border-sky-200 shadow-[0_-8px_24px_rgba(56,189,248,0.14)]',
         adventureCard:
-          'bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600 text-white border border-white/50 border-b-4 border-b-blue-800 shadow-[0_14px_30px_rgba(14,165,233,0.32)]',
+          'bg-gradient-to-br from-[#38BDF8] via-[#259EEB] to-[#1D7AD8] text-white border border-white/55 border-b-4 border-b-[#1458A6] shadow-[0_14px_30px_rgba(29,122,216,0.32)]',
         infiniteCard:
-          'bg-gradient-to-br from-pink-400 via-rose-400 to-purple-500 text-white border border-white/50 border-b-4 border-b-purple-800 shadow-[0_14px_30px_rgba(244,114,182,0.28)]',
+          'bg-gradient-to-br from-[#7DA7F8] via-[#8F96F4] to-[#E88DC2] text-white border border-white/55 border-b-4 border-b-[#7A4A9E] shadow-[0_14px_30px_rgba(143,150,244,0.28)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -866,9 +914,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#FFF9FB]/95 md:backdrop-blur-md border-t border-pink-200 shadow-[0_-8px_24px_rgba(244,114,182,0.14)]',
         adventureCard:
-          'bg-gradient-to-br from-pink-400 via-rose-500 to-pink-600 text-white border border-white/50 border-b-4 border-b-rose-800 shadow-[0_14px_30px_rgba(244,63,94,0.3)]',
+          'bg-gradient-to-br from-[#F472B6] via-[#EC4899] to-[#DB2777] text-white border border-white/55 border-b-4 border-b-[#9D174D] shadow-[0_14px_30px_rgba(219,39,119,0.3)]',
         infiniteCard:
-          'bg-gradient-to-br from-sky-400 via-blue-400 to-indigo-500 text-white border border-white/50 border-b-4 border-b-indigo-800 shadow-[0_14px_30px_rgba(56,189,248,0.28)]',
+          'bg-gradient-to-br from-[#38A3E8] via-[#2584D6] to-[#4F6CE8] text-white border border-white/55 border-b-4 border-b-[#2B3D9E] shadow-[0_14px_30px_rgba(37,132,214,0.28)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -899,9 +947,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#171124]/95 md:backdrop-blur-md border-t border-pink-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.6)]',
         adventureCard:
-          'bg-gradient-to-br from-pink-500 via-fuchsia-600 to-purple-700 text-white border border-pink-300/45 border-b-4 border-b-purple-950 shadow-[0_14px_34px_rgba(236,72,153,0.35)]',
+          'bg-gradient-to-br from-[#DB2777] via-[#A21CAF] to-[#581C87] text-white border border-pink-300/45 border-b-4 border-b-[#3B0764] shadow-[0_14px_34px_rgba(219,39,119,0.34)]',
         infiniteCard:
-          'bg-gradient-to-br from-purple-600 via-indigo-700 to-slate-900 text-white border border-purple-300/40 border-b-4 border-b-slate-950 shadow-[0_14px_34px_rgba(168,85,247,0.3)]',
+          'bg-gradient-to-br from-[#6D28D9] via-[#4C1D95] to-[#1E1035] text-white border border-purple-300/45 border-b-4 border-b-[#0D061A] shadow-[0_14px_34px_rgba(109,40,217,0.32)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -932,9 +980,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#FFFDF5]/95 md:backdrop-blur-md border-t border-amber-300 shadow-[0_-8px_24px_rgba(146,64,14,0.12)]',
         adventureCard:
-          'bg-gradient-to-br from-amber-500 via-amber-600 to-yellow-700 text-white border border-amber-200/45 border-b-4 border-b-amber-950 shadow-[0_14px_30px_rgba(217,119,6,0.3)]',
+          'bg-gradient-to-br from-[#E5980B] via-[#C9710A] to-[#9A4B0C] text-white border border-amber-200/50 border-b-4 border-b-[#693007] shadow-[0_14px_30px_rgba(201,113,10,0.32)]',
         infiniteCard:
-          'bg-gradient-to-br from-orange-500 via-amber-700 to-stone-800 text-white border border-orange-200/40 border-b-4 border-b-stone-950 shadow-[0_14px_30px_rgba(180,83,9,0.28)]',
+          'bg-gradient-to-br from-[#9A4B0C] via-[#7C340F] to-[#57220B] text-amber-50 border border-amber-300/40 border-b-4 border-b-[#361305] shadow-[0_14px_30px_rgba(124,52,15,0.28)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -964,9 +1012,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-white/95 md:backdrop-blur-md border-t-2 border-slate-800 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
         adventureCard:
-          'bg-gradient-to-br from-red-500 via-rose-600 to-red-700 text-white border border-white/40 border-b-4 border-b-red-950 shadow-[0_14px_30px_rgba(239,68,68,0.3)]',
+          'bg-gradient-to-br from-[#EF4444] via-[#DC2626] to-[#B91C1C] text-white border border-white/45 border-b-4 border-b-[#7F1D1D] shadow-[0_14px_30px_rgba(220,38,38,0.3)]',
         infiniteCard:
-          'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-800 text-white border border-white/40 border-b-4 border-b-slate-950 shadow-[0_14px_30px_rgba(16,185,129,0.28)]',
+          'bg-gradient-to-br from-[#334155] via-[#1E293B] to-[#0F172A] text-white border border-red-400/35 border-b-4 border-b-[#020617] shadow-[0_14px_30px_rgba(15,23,42,0.28)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -997,9 +1045,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#F5FFFD]/95 md:backdrop-blur-md border-t border-[#5EEAD4] shadow-[0_-8px_24px_rgba(8,145,178,0.14)]',
         adventureCard:
-          'bg-gradient-to-br from-cyan-500 via-teal-600 to-sky-700 text-white border border-white/45 border-b-4 border-b-teal-950 shadow-[0_14px_30px_rgba(6,182,212,0.3)]',
+          'bg-gradient-to-br from-[#0891B2] via-[#0D9488] to-[#0F766E] text-white border border-white/45 border-b-4 border-b-[#115E59] shadow-[0_14px_30px_rgba(13,148,136,0.3)]',
         infiniteCard:
-          'bg-gradient-to-br from-rose-500 via-pink-500 to-teal-600 text-white border border-white/45 border-b-4 border-b-rose-900 shadow-[0_14px_30px_rgba(244,63,94,0.28)]',
+          'bg-gradient-to-br from-[#E14B6A] via-[#D9466E] to-[#0E8A99] text-white border border-white/45 border-b-4 border-b-[#881337] shadow-[0_14px_30px_rgba(225,75,106,0.28)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -1029,9 +1077,9 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#FFF9FA]/95 md:backdrop-blur-md border-t border-red-200 shadow-[0_-8px_24px_rgba(239,68,68,0.12)]',
         adventureCard:
-          'bg-gradient-to-br from-red-500 via-rose-600 to-pink-600 text-white border border-white/45 border-b-4 border-b-rose-900 shadow-[0_14px_30px_rgba(239,68,68,0.32)]',
+          'bg-gradient-to-br from-[#EF4444] via-[#DC2626] to-[#BE123C] text-white border border-white/50 border-b-4 border-b-[#881337] shadow-[0_14px_30px_rgba(220,38,38,0.32)]',
         infiniteCard:
-          'bg-gradient-to-br from-blue-500 via-indigo-600 to-red-500 text-white border border-white/45 border-b-4 border-b-indigo-900 shadow-[0_14px_30px_rgba(37,99,235,0.28)]',
+          'bg-gradient-to-br from-[#2563EB] via-[#1D4ED8] to-[#1E40AF] text-white border border-white/50 border-b-4 border-b-[#172554] shadow-[0_14px_30px_rgba(37,99,235,0.28)]',
         displayFont: 'font-sans tracking-tight',
       };
 
@@ -1062,9 +1110,42 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         dockBar:
           'bg-[#13161E]/95 md:backdrop-blur-md border-t border-yellow-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.65)]',
         adventureCard:
-          'bg-gradient-to-br from-zinc-800 via-zinc-900 to-black text-yellow-300 border border-yellow-400/50 border-b-4 border-b-yellow-600 shadow-[0_14px_34px_rgba(250,204,21,0.2)]',
+          'bg-gradient-to-br from-[#1F2430] via-[#141720] to-[#090B10] text-yellow-300 border border-yellow-400/55 border-b-4 border-b-yellow-600 shadow-[0_14px_34px_rgba(250,204,21,0.22)]',
         infiniteCard:
-          'bg-gradient-to-br from-rose-600 via-fuchsia-700 to-zinc-900 text-white border border-rose-400/45 border-b-4 border-b-zinc-950 shadow-[0_14px_34px_rgba(244,63,94,0.28)]',
+          'bg-gradient-to-br from-[#3B351E] via-[#252630] to-[#101218] text-amber-100 border border-amber-400/45 border-b-4 border-b-zinc-950 shadow-[0_14px_34px_rgba(245,158,11,0.18)]',
+        displayFont: 'font-sans tracking-tight',
+      };
+
+    case 'sanrio_allstars':
+      return {
+        isDark: false,
+        accentColor: '#EC4899',
+        card: 'bg-white/95 border border-pink-200/85 shadow-[0_14px_36px_rgba(236,72,153,0.16),0_0_22px_rgba(56,189,248,0.12)] text-slate-900',
+        cardHover:
+          'hover:border-pink-400 hover:shadow-[0_18px_40px_rgba(236,72,153,0.24)] active:scale-[0.99]',
+        modal:
+          'bg-[#FFFDF9]/96 border-2 border-amber-300/85 shadow-[0_24px_70px_rgba(236,72,153,0.24),0_0_32px_rgba(56,189,248,0.18)] text-slate-900',
+        subSurface:
+          'bg-gradient-to-r from-sky-50/90 via-pink-50/90 to-amber-50/90 border border-pink-200/75 text-slate-800',
+        iconBtn:
+          'bg-white border-2 border-pink-200/85 text-rose-900 hover:bg-pink-50/80 shadow-sm active:scale-95',
+        primaryBtn:
+          'bg-gradient-to-r from-sky-400 via-pink-500 to-amber-400 text-white font-black border-b-4 border-rose-700 shadow-[0_6px_18px_rgba(236,72,153,0.34)] active:border-b-0 active:translate-y-[2px]',
+        boardFrame:
+          'allstars-board-frame bg-gradient-to-br from-[#FFFDF9]/96 via-[#FFF4FB]/95 to-[#F0F9FF]/95 border-[5px] border-[#F5C563] shadow-[0_20px_46px_rgba(236,72,153,0.22),0_0_30px_rgba(56,189,248,0.22),0_7px_0_#D99B38] ring-4 ring-white/95 rounded-[30px]',
+        emptyCell:
+          'bg-white/92 border border-pink-200/75 shadow-inner',
+        cellRadius: 'rounded-[10px]',
+        traySlot:
+          'bg-white/95 border-2 border-pink-200/80 shadow-sm rounded-[24px]',
+        traySlotSelected:
+          'bg-gradient-to-br from-sky-50 via-pink-50 to-amber-50 border-2 border-pink-400 shadow-[0_0_20px_rgba(236,72,153,0.34)] rounded-[24px]',
+        dockBar:
+          'bg-[#FFFDF9]/95 md:backdrop-blur-md border-t border-pink-200/80 shadow-[0_-8px_26px_rgba(236,72,153,0.14)]',
+        adventureCard:
+          'bg-gradient-to-br from-[#F472B6] via-[#EC4899] to-[#D946EF] text-white border border-amber-200/65 border-b-4 border-b-[#9D174D] shadow-[0_14px_34px_rgba(236,72,153,0.32)]',
+        infiniteCard:
+          'bg-gradient-to-br from-[#38BDF8] via-[#60A5FA] to-[#A855F7] text-white border border-white/60 border-b-4 border-b-[#5B21B6] shadow-[0_14px_34px_rgba(56,189,248,0.3)]',
         displayFont: 'font-sans tracking-tight',
       };
 

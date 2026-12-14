@@ -1,8 +1,16 @@
 import React from 'react';
 import { SpecialCellType, StyleThemeId } from '../types';
 import { Flame, Snowflake, Gem, Hourglass, Lock, Shield } from 'lucide-react';
-import { getThemeClasses, isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
 import {
+  getThemeClasses,
+  isCollectorThemeId,
+  isSanrioThemeId,
+  mapThemeBlockColor,
+  normalizeStyleTheme,
+  shadeHex,
+} from '../utils/themes';
+import {
+  getAllStarsCharacterForColor,
   getNebulaTileImageUrl,
   getSanrioHeadTileLayers,
   getSanrioTileImageUrl,
@@ -57,7 +65,9 @@ const getBlockMaterial = (
   uiMode: 'light' | 'dark' = 'dark'
 ): React.CSSProperties => {
   const norm = normalizeStyleTheme(styleTheme);
-  const isSanrioHead = isSanrioThemeId(norm) && isSanrioHeadVariant(rawHex);
+  const isAllStars = isCollectorThemeId(norm);
+  const isSanrioHead =
+    (isSanrioThemeId(norm) && isSanrioHeadVariant(rawHex)) || isAllStars;
   const delayBucket = isSanrioHead && !isHappyHead ? blinkDelaySec : 0;
   const lookBucket = isSanrioHead && !isHappyHead ? lookDelaySec : 0;
   const modeBucket = norm === 'nebula' ? uiMode : '';
@@ -71,7 +81,27 @@ const getBlockMaterial = (
 
   let style: React.CSSProperties;
 
-  if (isSanrioThemeId(norm)) {
+  if (isAllStars) {
+    const charId = getAllStarsCharacterForColor(rawHex);
+    const layers = getSanrioHeadTileLayers(charId);
+    if (isHappyHead) {
+      style = Object.freeze({
+        backgroundColor: 'transparent',
+        backgroundImage: `url("${layers.happy}")`,
+        backgroundSize: '98% 98%',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      });
+    } else {
+      style = Object.freeze({
+        backgroundColor: 'transparent',
+        backgroundImage: `url("${layers.eyes}"), url("${layers.base}")`,
+        '--tile-blink-url': `url("${layers.blink}")`,
+        '--tile-blink-delay': `-${delayBucket.toFixed(2)}s`,
+        '--tile-look-delay': `-${lookBucket.toFixed(2)}s`,
+      } as React.CSSProperties);
+    }
+  } else if (isSanrioThemeId(norm)) {
     if (isSanrioHead) {
       const layers = getSanrioHeadTileLayers(norm);
       if (isHappyHead) {
@@ -157,7 +187,9 @@ const getGhostStyle = (
   const cached = ghostStyleCache.get(key);
   if (cached) return cached;
 
-  const dieCutUrl = isSanrioThemeId(norm)
+  const dieCutUrl = isCollectorThemeId(norm)
+    ? getSanrioHeadTileLayers(getAllStarsCharacterForColor(rawHex)).head
+    : isSanrioThemeId(norm)
     ? getSanrioTileImageUrl(norm, rawHex)
     : norm === 'nebula'
     ? getNebulaTileImageUrl(rawHex, uiMode)
@@ -192,7 +224,9 @@ const getHintStyle = (
   const cached = hintStyleCache.get(key);
   if (cached) return cached;
 
-  const dieCutUrl = isSanrioThemeId(norm)
+  const dieCutUrl = isCollectorThemeId(norm)
+    ? getSanrioHeadTileLayers(getAllStarsCharacterForColor(rawHex)).head
+    : isSanrioThemeId(norm)
     ? getSanrioTileImageUrl(norm, rawHex)
     : norm === 'nebula'
     ? getNebulaTileImageUrl(rawHex, uiMode)
@@ -229,6 +263,8 @@ const getStoneStyle = (styleTheme: StyleThemeId): React.CSSProperties => {
       ? '#7c96b3'
       : norm === 'mymelody' || norm === 'hellokitty'
       ? '#9f8594'
+      : norm === 'sanrio_allstars'
+      ? '#9d89a8'
       : norm === 'pompompurin'
       ? '#785a3c'
       : norm === 'matcha'
@@ -277,8 +313,9 @@ const GridCell: React.FC<GridCellProps> = ({
   const effectiveUiMode: 'light' | 'dark' = uiMode ?? (boardThemeCls.isDark ? 'dark' : 'light');
   const mappedColor = mapThemeBlockColor(color, activeBlockTheme);
   const rawColor = color || mappedColor || '#3b82f6';
+  const isAllStarsBlock = isCollectorThemeId(activeBlockTheme);
   const isSanrioBlock = isSanrioThemeId(activeBlockTheme);
-  const isDieCutIconBlock = isSanrioBlock || activeBlockTheme === 'nebula';
+  const isDieCutIconBlock = isSanrioBlock || isAllStarsBlock || activeBlockTheme === 'nebula';
 
   let opacity = 'opacity-100';
   let animation = isClearing ? 'animate-clear z-10' : isPlacement ? 'animate-place' : '';
@@ -299,10 +336,9 @@ const GridCell: React.FC<GridCellProps> = ({
   const isFilledBlock = Boolean(mappedColor) && !isGhost && !isHint && special !== 'stone';
   const isNormalSanrioHead =
     isFilledBlock &&
-    isSanrioBlock &&
     special !== 'void' &&
     special !== 'bomb' &&
-    isSanrioHeadVariant(rawColor);
+    (isAllStarsBlock || (isSanrioBlock && isSanrioHeadVariant(rawColor)));
   const isHappyHead = isNormalSanrioHead && Boolean(willClear || isClearing);
   const blinkDelaySec = (((row ?? 0) * 7 + (col ?? 0) * 11) % 13) * 0.37;
   const lookDelaySec = (((row ?? 0) * 5 + (col ?? 0) * 3) % 9) * 0.78;

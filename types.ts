@@ -2,6 +2,8 @@ export type SpecialCellType = 'stone' | 'frost' | 'prism' | 'void' | 'hourglass'
 
 export type BasicThemeId = 'toybox' | 'nordic' | 'matcha' | 'sunset' | 'nebula';
 
+export type CollectorThemeId = 'sanrio_allstars';
+
 export type SanrioCharacterId =
   | 'cinnamoroll'
   | 'mymelody'
@@ -12,7 +14,7 @@ export type SanrioCharacterId =
   | 'hellokitty'
   | 'badtzmaru';
 
-export type StyleThemeId = BasicThemeId | SanrioCharacterId;
+export type StyleThemeId = BasicThemeId | SanrioCharacterId | CollectorThemeId;
 
 export type LegacyStyleThemeId =
   | StyleThemeId
@@ -41,7 +43,8 @@ export interface UnlockedCosmetics {
   boards: StyleThemeId[];
   blocks: StyleThemeId[];
   pets: SanrioCharacterId[];
-  titles: SanrioCharacterId[];
+  titles: string[];
+  claimedMails?: string[];
 }
 
 export type GachaSliceId =
@@ -80,7 +83,7 @@ export type BoardViewMode = '2.5d' | '2d';
 
 export interface StyleThemeConfig {
   id: StyleThemeId;
-  category: 'basic' | 'sanrio';
+  category: 'basic' | 'sanrio' | 'collector';
   cost: number;
   isDark: boolean;
   name: { en: string; zh: string };
@@ -169,6 +172,8 @@ export interface LevelConfig {
   levelIndex: number;   // 1..10
   label: string;
   targetScore: number;  // Score needed for 1 Crown (Pass)
+  crownThresholds?: [number, number, number];
+  formationName?: { zh: string; en: string };
   maxMoves: number;     // Turn limit
   coinReward: number;   // Coins awarded on completion
   gimmick: ChapterGimmick;
@@ -408,6 +413,34 @@ export interface AdminAccountRecord {
   totalCrowns: number;
   totalMerit: number;
   hasRegistryRecord: boolean;
+}
+
+// --- Mailbox & Retroactive / Milestone Rewards ---
+
+export interface MailReward {
+  tickets?: number;
+  coins?: number;
+  hints?: number;
+  undos?: number;
+  refreshes?: number;
+  rotators?: number;
+  revives?: number;
+  titleId?: string;
+  collectorThemeId?: CollectorThemeId;
+}
+
+export interface MailItem {
+  id: string;
+  category: 'pioneer' | 'world_clear' | 'collector';
+  titleZh: string;
+  titleEn: string;
+  bodyZh: string;
+  bodyEn: string;
+  badgeZh: string;
+  badgeEn: string;
+  accentHex: string;
+  rewards: MailReward;
+  claimed: boolean;
 }
 
 

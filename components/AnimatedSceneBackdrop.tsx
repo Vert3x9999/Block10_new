@@ -5,7 +5,7 @@ import { normalizeStyleTheme } from '../utils/themes';
 interface AnimatedSceneBackdropProps {
   bgTheme: StyleThemeId;
   uiMode?: 'light' | 'dark';
-  viewMode?: 'landing' | 'home' | 'game' | 'levels' | 'leaderboard' | 'souvenirs' | 'auth' | 'onboarding';
+  viewMode?: 'landing' | 'home' | 'game' | 'levels' | 'leaderboard' | 'souvenirs' | 'auth' | 'onboarding' | 'gacha';
 }
 
 const BACKDROP_GRADIENTS: Record<StyleThemeId, string> = {
@@ -22,6 +22,7 @@ const BACKDROP_GRADIENTS: Record<StyleThemeId, string> = {
   hangyodon: 'linear-gradient(180deg, #CFFAFE 0%, #E6FFFA 50%, #99F6E4 100%)',
   hellokitty: 'linear-gradient(175deg, #FFE4E6 0%, #FFF7F8 52%, #EFF6FF 100%)',
   badtzmaru: 'radial-gradient(ellipse at 50% 22%, #1D2234 0%, #0E111A 58%, #07090F 100%)',
+  sanrio_allstars: 'linear-gradient(160deg, #D5F2FF 0%, #FFFDF7 46%, #FFE3F1 84%, #EDE9FE 100%)',
 };
 
 const PHOTO_BG_MAP: Record<StyleThemeId, string> = {
@@ -38,6 +39,7 @@ const PHOTO_BG_MAP: Record<StyleThemeId, string> = {
   hangyodon: '/themes/hangyodon-bg.webp',
   hellokitty: '/themes/hellokitty-bg.webp',
   badtzmaru: '/themes/badtzmaru-bg.webp',
+  sanrio_allstars: '/themes/sanrio_allstars-bg.webp',
 };
 
 /**
@@ -172,6 +174,44 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
             className="relative w-full h-full object-contain drop-shadow-[0_0_22px_rgba(254,240,138,0.45)]"
           />
         </div>
+      )}
+
+      {id === 'sanrio_allstars' && (
+        <>
+          {/* All-Stars Collector Pastel Crystal Hearts & Prismatic Light Shimmer */}
+          <div
+            className="absolute inset-0 pointer-events-none opacity-45"
+            style={{
+              background:
+                'radial-gradient(circle at 18% 22%, rgba(56,189,248,0.16), transparent 36%), radial-gradient(circle at 82% 20%, rgba(244,114,182,0.18), transparent 38%), radial-gradient(circle at 50% 85%, rgba(250,204,21,0.12), transparent 44%)',
+            }}
+          />
+          <svg
+            viewBox="0 0 24 24"
+            className="animate-backdrop-float-up absolute top-[18%] left-[18%] w-5 h-5 opacity-75"
+          >
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+              fill="#F9A8D4"
+              fillOpacity="0.65"
+              stroke="#FFFFFF"
+              strokeWidth="1.2"
+            />
+          </svg>
+          <svg
+            viewBox="0 0 24 24"
+            className="animate-backdrop-float-up absolute top-[20%] right-[19%] w-5 h-5 opacity-75"
+            style={{ animationDelay: '1.4s' }}
+          >
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+              fill="#7DD3FC"
+              fillOpacity="0.65"
+              stroke="#FFFFFF"
+              strokeWidth="1.2"
+            />
+          </svg>
+        </>
       )}
 
       {/* Lightweight GPU SVG 4-Point Sparkles & Bokeh Bubbles (Zero Unicode Emoji / Zero Blur!) */}

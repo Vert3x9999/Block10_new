@@ -1,7 +1,14 @@
 import React, { useId } from 'react';
 import { ShapeDefinition, StyleThemeId } from '../types';
-import { isSanrioThemeId, mapThemeBlockColor, normalizeStyleTheme, shadeHex } from '../utils/themes';
 import {
+  isCollectorThemeId,
+  isSanrioThemeId,
+  mapThemeBlockColor,
+  normalizeStyleTheme,
+  shadeHex,
+} from '../utils/themes';
+import {
+  getAllStarsCharacterForColor,
   getNebulaTileImageUrl,
   getSanrioHeadTileLayers,
   getSanrioTileImageUrl,
@@ -39,6 +46,57 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   const cols = matrix[0].length;
   const width = cols * cellSize;
   const height = rows * cellSize;
+
+  if (isCollectorThemeId(id)) {
+    const charId = getAllStarsCharacterForColor(color);
+    const layers = getSanrioHeadTileLayers(charId);
+
+    return (
+      <div
+        className={`grid select-none ${className}`}
+        style={{
+          width,
+          height,
+          gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
+          gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+          pointerEvents: 'none',
+        }}
+      >
+        {matrix.map((row, r) =>
+          row.map((cell, c) => {
+            if (cell !== 1) return <div key={`${r}-${c}`} />;
+            const delaySec = ((r * 5 + c * 7) % 11) * 0.42;
+            return (
+              <div
+                key={`${r}-${c}`}
+                className="relative w-full h-full drop-shadow-[0_1px_2px_rgba(236,72,153,0.18)]"
+              >
+                <img
+                  src={layers.head}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                  draggable={false}
+                  onError={retryImageOnError}
+                  className="w-full h-full object-contain block select-none"
+                />
+                <img
+                  src={layers.blink}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                  draggable={false}
+                  onError={retryImageOnError}
+                  style={{ animationDelay: `-${delaySec.toFixed(2)}s` }}
+                  className="sanrio-tray-blink absolute inset-0 w-full h-full object-contain block select-none"
+                />
+              </div>
+            );
+          })
+        )}
+      </div>
+    );
+  }
 
   if (isSanrioThemeId(id)) {
     const isHead = isSanrioHeadVariant(color);

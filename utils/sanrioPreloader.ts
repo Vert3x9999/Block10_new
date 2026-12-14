@@ -63,6 +63,8 @@ export function preloadAllSanrioAssets(): void {
       warmUrl(`/tiles/${cid}/head_happy.webp`);
       warmUrl(`/themes/${cid}-bg.webp`);
     }
+    warmUrl('/themes/gacha-machine-bg.webp');
+    warmUrl('/themes/sanrio_allstars-bg.webp');
   };
 
   const win = window as Window & { requestIdleCallback?: (cb: () => void) => void };

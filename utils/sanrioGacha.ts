@@ -439,6 +439,18 @@ export function loadCosmeticLoadout(): CosmeticLoadout {
   }
 }
 
+export function countCompletedSanrioPools(store: SanrioGachaStore): number {
+  return SANRIO_CHARACTER_IDS.reduce((count, cid) => {
+    const p = store.pools?.[cid];
+    const done = Boolean(p && (p.finalPetClaimed || p.claimedSlices.length >= GACHA_SLICES.length));
+    return count + (done ? 1 : 0);
+  }, 0);
+}
+
+export function isAllSanrioPoolsComplete(store: SanrioGachaStore): boolean {
+  return countCompletedSanrioPools(store) >= SANRIO_CHARACTER_IDS.length;
+}
+
 export function mergeUnlockedCosmetics(
   a: UnlockedCosmetics,
   b: UnlockedCosmetics
@@ -447,13 +459,15 @@ export function mergeUnlockedCosmetics(
   const boards = new Set<StyleThemeId>(['toybox', ...a.boards, ...b.boards]);
   const blocks = new Set<StyleThemeId>(['toybox', ...a.blocks, ...b.blocks]);
   const pets = new Set<SanrioCharacterId>([...a.pets, ...b.pets]);
-  const titles = new Set<SanrioCharacterId>([...a.titles, ...b.titles]);
+  const titles = new Set<string>([...a.titles, ...b.titles]);
+  const claimedMails = new Set<string>([...(a.claimedMails ?? []), ...(b.claimedMails ?? [])]);
   return {
     backgrounds: Array.from(bgs),
     boards: Array.from(boards),
     blocks: Array.from(blocks),
     pets: Array.from(pets),
     titles: Array.from(titles),
+    claimedMails: Array.from(claimedMails),
   };
 }
 
@@ -516,7 +530,8 @@ export function loadUnlockedCosmetics(gachaStore?: SanrioGachaStore): UnlockedCo
   const boards = new Set<StyleThemeId>(['toybox']);
   const blocks = new Set<StyleThemeId>(['toybox']);
   const pets = new Set<SanrioCharacterId>();
-  const titles = new Set<SanrioCharacterId>();
+  const titles = new Set<string>();
+  const claimedMails = new Set<string>();
 
   try {
     const raw = localStorage.getItem(UNLOCKED_COSMETICS_KEY);
@@ -547,7 +562,12 @@ export function loadUnlockedCosmetics(gachaStore?: SanrioGachaStore): UnlockedCo
       }
       if (Array.isArray(parsed.titles)) {
         parsed.titles.forEach((id) => {
-          if ((SANRIO_CHARACTER_IDS as readonly string[]).includes(id)) titles.add(id);
+          if (typeof id === 'string' && isValidPlayerTitleId(id)) titles.add(id);
+        });
+      }
+      if (Array.isArray(parsed.claimedMails)) {
+        parsed.claimedMails.forEach((id) => {
+          if (typeof id === 'string' && id.trim()) claimedMails.add(id);
         });
       }
     } else {
@@ -580,7 +600,7 @@ export function loadUnlockedCosmetics(gachaStore?: SanrioGachaStore): UnlockedCo
     // Fallback cleanly
   }
 
-  // Reconcile any Sanrio Gacha unlocks cleanly
+  // Reconcile any Sanrio Gacha unlocks & All-8 Grand Collector unlock cleanly
   if (gachaStore) {
     SANRIO_CHARACTER_IDS.forEach((cid) => {
       const p = gachaStore.pools[cid];
@@ -591,6 +611,12 @@ export function loadUnlockedCosmetics(gachaStore?: SanrioGachaStore): UnlockedCo
       if (p.claimedSlices.includes('title')) titles.add(cid);
       if (p.finalPetClaimed || p.claimedSlices.length >= GACHA_SLICES.length) pets.add(cid);
     });
+    if (isAllSanrioPoolsComplete(gachaStore)) {
+      bgs.add('sanrio_allstars');
+      boards.add('sanrio_allstars');
+      blocks.add('sanrio_allstars');
+      titles.add('sanrio_allstars');
+    }
   }
 
   return {
@@ -599,6 +625,7 @@ export function loadUnlockedCosmetics(gachaStore?: SanrioGachaStore): UnlockedCo
     blocks: Array.from(blocks),
     pets: Array.from(pets),
     titles: Array.from(titles),
+    claimedMails: Array.from(claimedMails),
   };
 }
 
@@ -613,8 +640,8 @@ export function saveUnlockedCosmetics(unlocked: UnlockedCosmetics): void {
 export function countClaimableMissions(missions: DailyTicketMissionState): number {
   let count = 0;
   if (!missions.loginClaimed) count++;
-  if (missions.linesClearedToday >= 5 && !missions.linesMissionClaimed) count++;
+  if (missions.linesClearedToday >= 3 && !missions.linesMissionClaimed) count++;
   if (missions.comboOrDailyDone && !missions.comboMissionClaimed) count++;
-  if (missions.blocksPlacedToday >= 25 && !missions.blocksMissionClaimed) count++;
+  if (missions.blocksPlacedToday >= 15 && !missions.blocksMissionClaimed) count++;
   return count;
 }
