@@ -1,6 +1,6 @@
 import { BOARD_SIZE, SHAPES_TIER_1, SHAPES_TIER_2, SHAPES_TIER_3, SHAPE_COLORS } from '../constants';
 import { GridType, BoardCell, ShapeDefinition, Position, ShapeObj, LevelConfig } from '../types';
-import { SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
+import { drawEqualAllStarsColor, SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
 import { buildLevelGridFromLayout, getLevelFormationName } from './levelLayouts';
 
 export { getLevelFormationName };
@@ -500,12 +500,13 @@ export const findBestMove = (
   return bestMove;
 };
 
-// Smart Shape Generation with Infinite-Tier Escalation & Solvable Board Calibration
+// Smart Shape Generation with 100k-Milestone Infinite Escalation, Equal 1/8 Collector Odds & Solvable Calibration
 export const generateSmartShapes = (
   currentScore: number,
   grid: GridType,
   chapterIndex?: number,
-  infiniteTier?: number
+  infiniteStage?: number,
+  equalAll8Colors = false
 ): ShapeObj[] => {
   const newShapes: ShapeObj[] = [];
 
@@ -518,12 +519,14 @@ export const generateSmartShapes = (
   }
   const fillRatio = filledCount / (BOARD_SIZE * BOARD_SIZE);
 
-  // Calibrate Tier 1 / Tier 2 / Tier 3 weights cleanly per mode
+  // Calibrate Piece Size Weights cleanly per mode
   let w1 = 0.64;
   let w2 = 0.30;
   let w3 = 0.06;
-  const isInfiniteTiered = typeof infiniteTier === 'number' && typeof chapterIndex !== 'number';
-  const allowImpossibleBailout = !isInfiniteTiered || (infiniteTier ?? 1) <= 1;
+  const isInfiniteStaged = typeof infiniteStage === 'number' && typeof chapterIndex !== 'number';
+  const clampedStage = isInfiniteStaged ? Math.max(0, Math.min(5, Math.floor(infiniteStage!))) : 0;
+  const allowImpossibleBailout =
+    !isInfiniteStaged || (clampedStage === 0 && currentScore < 15000);
 
   if (typeof chapterIndex === 'number') {
     if (chapterIndex <= 2) {
@@ -550,19 +553,18 @@ export const generateSmartShapes = (
       w1 = Math.min(0.75, w1 + 0.12);
       w2 = Math.max(0.15, 1 - w1 - w3);
     }
-  } else if (isInfiniteTiered) {
-    const clampedTier = Math.max(1, Math.min(6, Math.floor(infiniteTier!)));
-    const INF_WEIGHTS: Record<number, [number, number, number]> = {
-      1: [0.58, 0.35, 0.07],
-      2: [0.46, 0.40, 0.14],
-      3: [0.38, 0.44, 0.18],
-      4: [0.32, 0.46, 0.22],
-      5: [0.28, 0.46, 0.26],
-      6: [0.26, 0.46, 0.28],
+  } else if (isInfiniteStaged) {
+    const STAGE_WEIGHTS: Record<number, [number, number, number]> = {
+      0: [0.56, 0.36, 0.08], // 0 - 99,999: generous classic pacing to push scores
+      1: [0.46, 0.40, 0.14], // 100k+
+      2: [0.38, 0.44, 0.18], // 200k+
+      3: [0.33, 0.46, 0.21], // 300k+
+      4: [0.29, 0.46, 0.25], // 400k+
+      5: [0.26, 0.46, 0.28], // 500k+ fair skill ceiling
     };
-    [w1, w2, w3] = INF_WEIGHTS[clampedTier];
+    [w1, w2, w3] = STAGE_WEIGHTS[clampedStage];
 
-    if (clampedTier <= 1) {
+    if (clampedStage === 0) {
       if (fillRatio >= 0.62) {
         w3 = 0;
         w1 = Math.min(0.82, w1 + 0.2);
@@ -573,7 +575,7 @@ export const generateSmartShapes = (
         w2 = Math.max(0.15, 1 - w1 - w3);
       }
     } else if (fillRatio >= 0.68) {
-      // Mild fairness relief only near critical crowding so Tier 2+ creates genuine skill tension
+      // Mild fairness relief only near critical crowding so 100k+ creates genuine skill tension
       const reducedW3 = w3 * 0.5;
       w1 += w3 - reducedW3;
       w3 = reducedW3;
@@ -606,14 +608,21 @@ export const generateSmartShapes = (
   const pickRandom = (pool: ShapeDefinition[]): ShapeDefinition =>
     pool[Math.floor(Math.random() * pool.length)];
 
-  // Guarantee exact 1:1:1 balanced variant distribution (head / friend / emblem) in every 3-piece hand!
+  // Guarantee exact 1:1:1 balanced variant distribution for regular Sanrio sets,
+  // or exact 1/8 uniform character draw via Fisher-Yates bag for All-Stars Collector Blocks!
   const bucketOrder = [0, 1, 2];
   for (let i = bucketOrder.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [bucketOrder[i], bucketOrder[j]] = [bucketOrder[j], bucketOrder[i]];
   }
   let colorCursor = 0;
+  const usedTrayColors = new Set<string>();
   const pickBalancedColor = (): string => {
+    if (equalAll8Colors) {
+      const c = drawEqualAllStarsColor(usedTrayColors);
+      usedTrayColors.add(c);
+      return c;
+    }
     const bucket = SANRIO_BALANCED_COLOR_BUCKETS[bucketOrder[colorCursor % 3]];
     colorCursor += 1;
     return bucket[Math.floor(Math.random() * bucket.length)] || SHAPE_COLORS[0];
@@ -625,9 +634,9 @@ export const generateSmartShapes = (
     color: fixedColor ?? pickBalancedColor(),
   });
 
-  // Always include 1 small anchor in normal/Tier1, or only when dangerously full in Tier 2+
+  // Always include 1 small anchor in stage 0 / campaign, or only when dangerously crowded at 100k+
   const guaranteedSmallCount =
-    isInfiniteTiered && (infiniteTier ?? 1) >= 2
+    isInfiniteStaged && clampedStage >= 1
       ? fillRatio >= 0.72
         ? 1
         : 0
@@ -648,7 +657,7 @@ export const generateSmartShapes = (
       newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
     } else {
       const candidate = pickRandom(SHAPES_TIER_3);
-      if (!isInfiniteTiered && !canShapeFitAnywhere(grid, candidate)) {
+      if (!isInfiniteStaged && !canShapeFitAnywhere(grid, candidate)) {
         newShapes.push(createShape(pickRandom(SHAPES_TIER_2)));
       } else {
         newShapes.push(createShape(candidate));
@@ -663,7 +672,7 @@ export const generateSmartShapes = (
     [newShapes[i], newShapes[j]] = [newShapes[j], newShapes[i]];
   }
 
-  // Impossible Hand Prevention (disabled in Infinite Tier 2+ so crowded boards genuinely end the run!)
+  // Impossible Hand Prevention (disabled past 15k / 100k+ so crowded boards genuinely end runs)
   const hasEmptyCell = filledCount < BOARD_SIZE * BOARD_SIZE;
   if (hasEmptyCell && allowImpossibleBailout) {
     const fittingCount = newShapes.filter((s) => canShapeFitAnywhere(grid, s.matrix)).length;

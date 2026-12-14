@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { SanrioCharacterId } from '../types';
-import { HYBRID_LIVE2D_RIGS } from '../utils/hybridRigManifest';
+import { PetSkinMode, SanrioCharacterId } from '../types';
+import { getLive2DRig } from '../utils/hybridRigManifest';
 import { retryImageOnError } from '../utils/sanrioPreloader';
 
 export type Live2DMood = 'idle' | 'happy' | 'talking';
@@ -8,6 +8,7 @@ type BlinkPhase = 'open' | 'half' | 'closed';
 
 interface SanrioLive2DCharProps {
   charId: SanrioCharacterId;
+  skin?: PetSkinMode;
   mood?: Live2DMood;
   animated?: boolean;
   interactive?: boolean;
@@ -27,13 +28,14 @@ const gazeStyle = (): React.CSSProperties => ({});
  */
 const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   charId,
+  skin = 'classic',
   mood = 'idle',
   animated = true,
   interactive = false,
   className = 'w-20 h-20',
 }) => {
   const [blink, setBlink] = useState<BlinkPhase>('open');
-  const rig = HYBRID_LIVE2D_RIGS[charId];
+  const rig = getLive2DRig(charId, skin);
 
   useEffect(() => {
     if (!animated || mood === 'happy') {
@@ -90,7 +92,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
       if (t3) window.clearTimeout(t3);
       if (t4) window.clearTimeout(t4);
     };
-  }, [animated, mood, charId]);
+  }, [animated, mood, charId, skin, rig.blinkSrc]);
 
   const isHappy = mood === 'happy';
   const showOpenEyes = !isHappy && blink !== 'closed';

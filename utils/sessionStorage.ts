@@ -1,4 +1,4 @@
-import { BOARD_SIZE, CHAPTERS, LEADERBOARD_SEASON_START_MS } from '../constants';
+import { BOARD_SIZE, CHAPTERS, LEADERBOARD_RESET_MS } from '../constants';
 import { GameState, GridType, Inventory, LevelConfig, ShapeObj } from '../types';
 import { getTodayDateKey } from './dailyChallenge';
 
@@ -150,7 +150,7 @@ export const loadActiveGameSession = (): RestoredActiveSession | null => {
       parsed.gameMode === 'infinite' &&
       (typeof parsed.savedAt === 'number' && Number.isFinite(parsed.savedAt)
         ? parsed.savedAt
-        : 0) < LEADERBOARD_SEASON_START_MS
+        : 0) < LEADERBOARD_RESET_MS
     ) {
       return null;
     }

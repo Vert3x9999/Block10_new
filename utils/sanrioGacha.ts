@@ -422,7 +422,8 @@ export function loadCosmeticLoadout(): CosmeticLoadout {
           ? (parsed.pet as SanrioCharacterId)
           : null;
       const title = isValidPlayerTitleId(parsed.title) ? parsed.title : null;
-      return { background: bg, board, blocks, pet, title };
+      const petSkin = parsed.petSkin === 'collector' ? 'collector' : 'classic';
+      return { background: bg, board, blocks, pet, petSkin, title };
     }
     // Migrate from legacy single styleTheme
     const legacy = localStorage.getItem('blockfit-style-theme');
@@ -432,10 +433,18 @@ export function loadCosmeticLoadout(): CosmeticLoadout {
       board: migrated,
       blocks: migrated,
       pet: migrated === 'cinnamoroll' ? 'cinnamoroll' : null,
+      petSkin: 'classic',
       title: null,
     };
   } catch {
-    return { background: 'toybox', board: 'toybox', blocks: 'toybox', pet: null, title: null };
+    return {
+      background: 'toybox',
+      board: 'toybox',
+      blocks: 'toybox',
+      pet: null,
+      petSkin: 'classic',
+      title: null,
+    };
   }
 }
 

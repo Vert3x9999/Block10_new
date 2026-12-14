@@ -43,17 +43,30 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
-      icon: Sparkles,
+      icon: Crown,
       accent: 'text-pink-500',
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '日系精品實境扭蛋機全面重製 × 14 顆實體物理滾動特效'
-          : 'Luxury Japanese Gachapon Cabinet · 60fps 14-Capsule Tumbling Physics',
+          ? '2026 官方肖像大賞限定！三麗鷗 8 角「典藏陪伴寵物新造型」'
+          : '2026 Sanrio Ranking Collector Edition Companion Pet Costumes',
       desc:
         lang === 'zh'
-          ? '全新四層式實境扭蛋機造型：跑馬燈光點頂冠、鋁合金展示窗與攪拌輪葉、自動滑入投券槽、金屬雙翼旋鈕、Push 彈開落球口與開殼聚光特效；抽獎時 14 顆雙色晶透轉蛋會在機身內真實撞擊滾動！'
-          : '4-tier Tokyo-boutique Gachapon cabinet with chase LED marquee, sliding ticket slot, 3D rotary crank, swinging PUSH flap & 14 physics-simulated tumbling capsules inside!',
+          ? '依據 2026 年三麗鷗肖像大賞與官方網站全新打造全 8 隻陪伴寵物典藏新造型（完整不裁切輪廓 + 眨眼／微笑動畫），技能效果維持不變，可在主題衣櫃自由切換「經典原版 / 2026 典藏造型」！'
+          : 'All 8 companion pets receive official 2026 Sanrio Character Ranking costumes with full uncropped art and natural blink/happy animations (skills unchanged, switchable anytime in Theme Wardrobe)!',
+    },
+    {
+      icon: Sparkles,
+      accent: 'text-violet-500',
+      bg: 'bg-violet-500/15 border-violet-400/35',
+      title:
+        lang === 'zh'
+          ? '三麗鷗全明星「典藏方塊」全 8 角 1/8 均等機率登場'
+          : 'Equal 1/8 Character Probability for Sanrio All-Stars Collector Blocks',
+      desc:
+        lang === 'zh'
+          ? '裝備「三麗鷗 8 角典藏方塊」時，改為均等洗牌抽色機制，每位三麗鷗角色皆以精準 1/8 (12.5%) 機率平均出現，手牌不再偏重單一角色！'
+          : 'Equipped All-Stars Collector Blocks now draw from a balanced 8-character shuffle bag so every Sanrio character appears with an exact uniform 1/8 (12.5%) rate!',
     },
     {
       icon: Compass,
@@ -61,38 +74,25 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '無限模式「6 階主線元素動態演進」× 越玩越刺激但始終可解'
-          : 'Infinite Mode 6-Tier Dynamic Escalation (Challenging & Fair)',
+          ? '無限模式每 10 萬分平滑進階 × 零分階標籤的極簡純淨介面'
+          : 'Infinite Mode Escalates Every 100,000 Points · Ultra-Clean HUD',
       desc:
         lang === 'zh'
-          ? '無盡模式隨步數與分數從 Tier 1 循序演進至 Tier 6：依序加入寒冰、稜鏡、虛空、岩柱、破岩炸彈（3×3 爆破可擊碎岩柱！）與週期性重力墜落波；達到最難上限後依然保持可持續突破的公平平衡！'
-          : 'Infinite Mode escalates across 6 tiers adding Frost, Prism, Void, Stone Pillars, Stone-Shattering Bombs & periodic Gravity Waves while preserving a solvable human skill ceiling!',
+          ? '移除多餘的階級欄位與分階標籤！無限模式在 10 萬分前保持純粹經典節奏讓大家盡情衝高分，自 10 萬分起每突破 10 萬分逐步加入寒冰、稜鏡、虛空、岩柱、破岩彈與重力波（50 萬分封頂保持公平可解）。'
+          : 'Clean HUD with zero tier clutter! Play pure classic rhythm up to 99,999 points, then unlock Frost, Prism, Void, Stone, Bomb & Gravity milestones cleanly every +100,000 points.',
     },
     {
-      icon: Crown,
+      icon: Palette,
       accent: 'text-amber-500',
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '全服排行榜公平刷新「S2 星界演進季」（S1 舊版保留封存查閱）'
-          : 'Season 2 Fair Leaderboard Refresh · S1 Archive Preserved',
+          ? '測試期間排行榜全面純淨重置 · 承襲實境扭蛋機與 100 關陣型'
+          : 'Clean Leaderboard Reset · Includes Gachapon Cabinet & 100 Unique Stages',
       desc:
         lang === 'zh'
-          ? '配合全新高鑑別度無限模式玩法，全服榜單與個人最佳正式刷新進入「S2 星界演進季」，讓所有玩家在同一公平起跑線衝榜競技！右上角仍可切換回看 S1 封存榜單。'
-          : 'Global top scores & personal bests cleanly reset into Season 2 for fair competition under the new Infinite rules, with S1 preserved in a read-only archive toggle.',
-    },
-    {
-      icon: Palette,
-      accent: 'text-indigo-500',
-      bg: 'bg-indigo-500/15 border-indigo-400/35',
-      title:
-        lang === 'zh'
-          ? '完整承襲 v0.7.0：全明星 8 角典藏賞 × 官方信箱 × 100 關獨立陣型'
-          : 'Includes v0.7.0: All-8 Collector Set · Official Mailbox · 100 Unique Stages',
-      desc:
-        lang === 'zh'
-          ? '包含三麗鷗 8 套集齊送虹彩全明星稱號與 8 角 Blink 方塊、Top-10 先驅＆世界 1–3 通關獎勵信箱、每日簽到月領 5 張星願券，以及主線 100 關各自獨立的幾何盤面！'
-          : 'Includes the All-8 Stars prismatic reward set, Top-10 Pioneer & World 1–3 Mailbox jackpots, 5 monthly Check-In tickets, and 100 unique stage layouts.',
+          ? '移除測試期間賽季分頁，全面刷新全服排行榜讓玩家在公平新規則下重新競技；完整保留物理滾動扭蛋機、官方信箱與 100 關獨立幾何陣型！'
+          : 'Strips temporary season tabs and resets the leaderboard cleanly for the new Infinite cadence while keeping the 14-capsule Gachapon machine, Mailbox & 100 unique stage formations!',
     },
   ];
 

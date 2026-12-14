@@ -3,13 +3,12 @@ import { GridType, Position, SpecialCellType } from '../types';
 import {
   applyGravity,
   cloneGrid,
-  createEmptyCell,
   findClearedLines,
   isCellFilled,
   resolveClearedLines,
 } from './gameLogic';
 
-export type InfiniteTierNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type InfiniteStageNumber = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type InfiniteMechanicElement =
   | 'frost'
@@ -19,13 +18,8 @@ export type InfiniteMechanicElement =
   | 'bomb'
   | 'gravity';
 
-export interface InfiniteTierConfig {
-  tier: InfiniteTierNumber;
-  id: string;
-  name: { zh: string; en: string };
-  subtitle: { zh: string; en: string };
-  badgeColor: string;
-  minMoves: number;
+export interface InfiniteStageConfig {
+  stage: InfiniteStageNumber;
   minScore: number;
   spawnEveryMoves: number | null;
   gravityEveryMoves: number | null;
@@ -36,26 +30,22 @@ export interface InfiniteTierConfig {
   maxPrism: number;
   maxTotalHazards: number;
   elements: InfiniteMechanicElement[];
+  milestoneToast: { zh: string; en: string } | null;
 }
 
 export interface InfiniteTurnOutcome {
   grid: GridType;
-  tierConfig: InfiniteTierConfig;
-  tierUpgraded: boolean;
+  stageConfig: InfiniteStageConfig;
+  stageUpgraded: boolean;
   spawnedSpecial: SpecialCellType | null;
   gravityTriggered: boolean;
   gravityCascadeLines: number;
   bonusScore: number;
 }
 
-export const INFINITE_TIERS: readonly InfiniteTierConfig[] = [
+export const INFINITE_STAGES: readonly InfiniteStageConfig[] = [
   {
-    tier: 1,
-    id: 'tier1',
-    name: { zh: '暖身初啟', en: 'Warm-Up' },
-    subtitle: { zh: '經典幾何暖身，建立消除節奏', en: 'Clean board warm-up & rhythm building' },
-    badgeColor: '#0EA5E9',
-    minMoves: 0,
+    stage: 0,
     minScore: 0,
     spawnEveryMoves: null,
     gravityEveryMoves: null,
@@ -66,51 +56,45 @@ export const INFINITE_TIERS: readonly InfiniteTierConfig[] = [
     maxPrism: 0,
     maxTotalHazards: 0,
     elements: [],
+    milestoneToast: null,
   },
   {
-    tier: 2,
-    id: 'tier2',
-    name: { zh: '寒冰稜鏡', en: 'Frost & Prism' },
-    subtitle: { zh: '雙層霜凍與稜鏡倍乘格介入盤面', en: 'Double-hit Frost & Prism multipliers' },
-    badgeColor: '#0284C7',
-    minMoves: 12,
-    minScore: 5000,
-    spawnEveryMoves: 6,
+    stage: 1,
+    minScore: 100_000,
+    spawnEveryMoves: 7,
     gravityEveryMoves: null,
-    maxFrost: 4,
+    maxFrost: 3,
     maxVoid: 0,
     maxStone: 0,
     maxBomb: 0,
     maxPrism: 2,
-    maxTotalHazards: 4,
+    maxTotalHazards: 3,
     elements: ['frost', 'prism'],
+    milestoneToast: {
+      zh: '❄️ 突破 10 萬分！寒冰與稜鏡加入盤面',
+      en: '❄️ 100K Reached! Frost & Prism join the board',
+    },
   },
   {
-    tier: 3,
-    id: 'tier3',
-    name: { zh: '虛空侵蝕', en: 'Void Rift' },
-    subtitle: { zh: '虛空結晶佔位阻斷，淨空可額外加分', en: 'Void seals occupy space (+600 on clear)' },
-    badgeColor: '#7C3AED',
-    minMoves: 28,
-    minScore: 16000,
-    spawnEveryMoves: 5,
+    stage: 2,
+    minScore: 200_000,
+    spawnEveryMoves: 6,
     gravityEveryMoves: null,
     maxFrost: 4,
-    maxVoid: 3,
+    maxVoid: 2,
     maxStone: 0,
     maxBomb: 0,
     maxPrism: 2,
-    maxTotalHazards: 7,
+    maxTotalHazards: 6,
     elements: ['frost', 'prism', 'void'],
+    milestoneToast: {
+      zh: '✦ 突破 20 萬分！虛空結晶開始浮現',
+      en: '✦ 200K Reached! Void Seals awaken',
+    },
   },
   {
-    tier: 4,
-    id: 'tier4',
-    name: { zh: '岩柱爆破', en: 'Pillars & Blast' },
-    subtitle: { zh: '磐石岩柱降臨，善用 3×3 炸彈連鎖擊碎！', en: 'Stone pillars arrive — 3×3 Bombs shatter stones!' },
-    badgeColor: '#EA580C',
-    minMoves: 48,
-    minScore: 35000,
+    stage: 3,
+    minScore: 300_000,
     spawnEveryMoves: 5,
     gravityEveryMoves: null,
     maxFrost: 4,
@@ -118,17 +102,33 @@ export const INFINITE_TIERS: readonly InfiniteTierConfig[] = [
     maxStone: 2,
     maxBomb: 2,
     maxPrism: 2,
-    maxTotalHazards: 9,
+    maxTotalHazards: 8,
     elements: ['frost', 'prism', 'void', 'stone', 'bomb'],
+    milestoneToast: {
+      zh: '💥 突破 30 萬分！岩柱與破岩炸彈降臨',
+      en: '💥 300K Reached! Stone Pillars & Bombs arrive',
+    },
   },
   {
-    tier: 5,
-    id: 'tier5',
-    name: { zh: '重力異變', en: 'Gravity Surge' },
-    subtitle: { zh: '每 9 步觸發全域重力墜落波，謹防壓頂', en: 'Gravity drops every 9 moves with cascade combos' },
-    badgeColor: '#DC2626',
-    minMoves: 72,
-    minScore: 65000,
+    stage: 4,
+    minScore: 400_000,
+    spawnEveryMoves: 5,
+    gravityEveryMoves: 10,
+    maxFrost: 4,
+    maxVoid: 3,
+    maxStone: 3,
+    maxBomb: 2,
+    maxPrism: 2,
+    maxTotalHazards: 9,
+    elements: ['frost', 'prism', 'void', 'stone', 'bomb', 'gravity'],
+    milestoneToast: {
+      zh: '🌀 突破 40 萬分！重力墜落波啟動',
+      en: '🌀 400K Reached! Gravity Waves active',
+    },
+  },
+  {
+    stage: 5,
+    minScore: 500_000,
     spawnEveryMoves: 4,
     gravityEveryMoves: 9,
     maxFrost: 5,
@@ -138,24 +138,10 @@ export const INFINITE_TIERS: readonly InfiniteTierConfig[] = [
     maxPrism: 2,
     maxTotalHazards: 10,
     elements: ['frost', 'prism', 'void', 'stone', 'bomb', 'gravity'],
-  },
-  {
-    tier: 6,
-    id: 'tier6',
-    name: { zh: '星界極限', en: 'Astral Apex' },
-    subtitle: { zh: '終極可解上限（每 4 步生變．8 步重力波）', en: 'Max solvable cap (spawn every 4 · gravity every 8)' },
-    badgeColor: '#D97706',
-    minMoves: 100,
-    minScore: 110000,
-    spawnEveryMoves: 4,
-    gravityEveryMoves: 8,
-    maxFrost: 5,
-    maxVoid: 3,
-    maxStone: 3,
-    maxBomb: 2,
-    maxPrism: 2,
-    maxTotalHazards: 11,
-    elements: ['frost', 'prism', 'void', 'stone', 'bomb', 'gravity'],
+    milestoneToast: {
+      zh: '👑 突破 50 萬分！盤面進入巔峰極限挑戰',
+      en: '👑 500K Reached! Peak board challenge unlocked',
+    },
   },
 ] as const;
 
@@ -171,42 +157,14 @@ export const INFINITE_ELEMENT_LABELS: Record<
   gravity: { zh: '重力波', en: 'Gravity', color: '#f59e0b' },
 };
 
-export function getInfiniteTierConfig(movesPlayed: number, score: number): InfiniteTierConfig {
-  for (let i = INFINITE_TIERS.length - 1; i >= 0; i--) {
-    const cfg = INFINITE_TIERS[i];
-    if (movesPlayed >= cfg.minMoves || score >= cfg.minScore) {
-      return cfg;
+export function getInfiniteStageConfig(score: number): InfiniteStageConfig {
+  const safeScore = Number.isFinite(score) ? Math.max(0, score) : 0;
+  for (let i = INFINITE_STAGES.length - 1; i >= 0; i--) {
+    if (safeScore >= INFINITE_STAGES[i].minScore) {
+      return INFINITE_STAGES[i];
     }
   }
-  return INFINITE_TIERS[0];
-}
-
-export function getNextInfiniteTierConfig(tier: InfiniteTierNumber): InfiniteTierConfig | null {
-  return INFINITE_TIERS.find((t) => t.tier === tier + 1) ?? null;
-}
-
-export function getInfiniteCountdowns(
-  movesPlayed: number,
-  score: number
-): {
-  tierConfig: InfiniteTierConfig;
-  nextSpawnIn: number | null;
-  nextGravityIn: number | null;
-} {
-  const tierConfig = getInfiniteTierConfig(movesPlayed, score);
-  const nextSpawnIn = tierConfig.spawnEveryMoves
-    ? (() => {
-        const rem = movesPlayed % tierConfig.spawnEveryMoves;
-        return rem === 0 ? tierConfig.spawnEveryMoves : tierConfig.spawnEveryMoves - rem;
-      })()
-    : null;
-  const nextGravityIn = tierConfig.gravityEveryMoves
-    ? (() => {
-        const rem = movesPlayed % tierConfig.gravityEveryMoves;
-        return rem === 0 ? tierConfig.gravityEveryMoves : tierConfig.gravityEveryMoves - rem;
-      })()
-    : null;
-  return { tierConfig, nextSpawnIn, nextGravityIn };
+  return INFINITE_STAGES[0];
 }
 
 function countOpen2x2Pockets(grid: GridType): number {
@@ -335,28 +293,32 @@ function pickWeightedElement(
   };
 }
 
+/**
+ * Escalates Infinite Mode strictly every 100,000 points:
+ * - 0 .. 99,999 pts: Stage 0 (pure classic board, zero hazards or gravity shifts)
+ * - 100k+ / 200k+ / 300k+ / 400k+ / 500k+ (fair cap): progressively introduces Campaign elements
+ */
 export function applyInfiniteTurnStep(
   grid: GridType,
-  prevMovesPlayed: number,
   prevScore: number,
   nextMovesPlayed: number,
   nextScore: number
 ): InfiniteTurnOutcome {
   let nextGrid = cloneGrid(grid);
-  const prevTier = getInfiniteTierConfig(prevMovesPlayed, prevScore);
-  const tierConfig = getInfiniteTierConfig(nextMovesPlayed, nextScore);
-  const tierUpgraded = tierConfig.tier > prevTier.tier;
+  const prevStage = getInfiniteStageConfig(prevScore);
+  const stageConfig = getInfiniteStageConfig(nextScore);
+  const stageUpgraded = stageConfig.stage > prevStage.stage;
 
   let bonusScore = 0;
   let gravityTriggered = false;
   let gravityCascadeLines = 0;
   let spawnedSpecial: SpecialCellType | null = null;
 
-  // 1. Periodic Gravity Wave (Tier 5 & Tier 6)
+  // 1. Periodic Gravity Wave (400k+ & 500k+ only)
   if (
-    tierConfig.gravityEveryMoves &&
+    stageConfig.gravityEveryMoves &&
     nextMovesPlayed > 0 &&
-    nextMovesPlayed % tierConfig.gravityEveryMoves === 0
+    nextMovesPlayed % stageConfig.gravityEveryMoves === 0
   ) {
     gravityTriggered = true;
     nextGrid = applyGravity(nextGrid);
@@ -373,11 +335,11 @@ export function applyInfiniteTurnStep(
     }
   }
 
-  // 2. Periodic Campaign Element Spawn (Tier 2+)
+  // 2. Periodic Campaign Element Spawn (100k+ only)
   if (
-    tierConfig.spawnEveryMoves &&
+    stageConfig.spawnEveryMoves &&
     nextMovesPlayed > 0 &&
-    nextMovesPlayed % tierConfig.spawnEveryMoves === 0
+    nextMovesPlayed % stageConfig.spawnEveryMoves === 0
   ) {
     let filledCount = 0;
     const counts = {
@@ -409,13 +371,13 @@ export function applyInfiniteTurnStep(
         {
           type: 'bomb' as const,
           weight:
-            tierConfig.elements.includes('bomb') && counts.bomb < tierConfig.maxBomb ? 50 : 0,
+            stageConfig.elements.includes('bomb') && counts.bomb < stageConfig.maxBomb ? 50 : 0,
           positions: helperPositions,
         },
         {
           type: 'prism' as const,
           weight:
-            tierConfig.elements.includes('prism') && counts.prism < tierConfig.maxPrism ? 50 : 0,
+            stageConfig.elements.includes('prism') && counts.prism < stageConfig.maxPrism ? 50 : 0,
           positions: helperPositions,
         },
       ];
@@ -431,15 +393,15 @@ export function applyInfiniteTurnStep(
     } else {
       const hazardPositions = findHazardCandidates(nextGrid);
       const stonePositions = findStoneCandidates(nextGrid);
-      const canSpawnHazard = totalHazards < tierConfig.maxTotalHazards;
+      const canSpawnHazard = totalHazards < stageConfig.maxTotalHazards;
 
       const candidatePool = [
         {
           type: 'frost' as const,
           weight:
             canSpawnHazard &&
-            tierConfig.elements.includes('frost') &&
-            counts.frost < tierConfig.maxFrost
+            stageConfig.elements.includes('frost') &&
+            counts.frost < stageConfig.maxFrost
               ? 30
               : 0,
           positions: hazardPositions,
@@ -448,8 +410,8 @@ export function applyInfiniteTurnStep(
           type: 'void' as const,
           weight:
             canSpawnHazard &&
-            tierConfig.elements.includes('void') &&
-            counts.void < tierConfig.maxVoid
+            stageConfig.elements.includes('void') &&
+            counts.void < stageConfig.maxVoid
               ? 24
               : 0,
           positions: hazardPositions,
@@ -458,8 +420,8 @@ export function applyInfiniteTurnStep(
           type: 'stone' as const,
           weight:
             canSpawnHazard &&
-            tierConfig.elements.includes('stone') &&
-            counts.stone < tierConfig.maxStone
+            stageConfig.elements.includes('stone') &&
+            counts.stone < stageConfig.maxStone
               ? 16
               : 0,
           positions: stonePositions,
@@ -467,13 +429,13 @@ export function applyInfiniteTurnStep(
         {
           type: 'bomb' as const,
           weight:
-            tierConfig.elements.includes('bomb') && counts.bomb < tierConfig.maxBomb ? 18 : 0,
+            stageConfig.elements.includes('bomb') && counts.bomb < stageConfig.maxBomb ? 18 : 0,
           positions: helperPositions,
         },
         {
           type: 'prism' as const,
           weight:
-            tierConfig.elements.includes('prism') && counts.prism < tierConfig.maxPrism ? 20 : 0,
+            stageConfig.elements.includes('prism') && counts.prism < stageConfig.maxPrism ? 20 : 0,
           positions: helperPositions,
         },
       ];
@@ -514,8 +476,8 @@ export function applyInfiniteTurnStep(
 
   return {
     grid: nextGrid,
-    tierConfig,
-    tierUpgraded,
+    stageConfig,
+    stageUpgraded,
     spawnedSpecial,
     gravityTriggered,
     gravityCascadeLines,

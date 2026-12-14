@@ -28,13 +28,16 @@ export type LegacyStyleThemeId =
   | 'cyber'
   | 'pixel';
 
-export type CosmeticSlot = 'background' | 'board' | 'blocks' | 'pet' | 'title';
+export type PetSkinMode = 'classic' | 'collector';
+
+export type CosmeticSlot = 'background' | 'board' | 'blocks' | 'pet' | 'petSkin' | 'title';
 
 export interface CosmeticLoadout {
   background: StyleThemeId;
   board: StyleThemeId;
   blocks: StyleThemeId;
   pet: SanrioCharacterId | null;
+  petSkin?: PetSkinMode;
   title?: string | null;
 }
 

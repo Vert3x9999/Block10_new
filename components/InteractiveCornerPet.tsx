@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SanrioCharacterId } from '../types';
+import { PetSkinMode, SanrioCharacterId } from '../types';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
 import { playPetChimeSound } from '../utils/soundEffects';
 import SanrioLive2DChar from './SanrioLive2DChar';
@@ -12,6 +12,7 @@ export interface PetReactionSignal {
 
 interface InteractiveCornerPetProps {
   petId: SanrioCharacterId | null;
+  petSkin?: PetSkinMode;
   lang: 'zh' | 'en';
   reaction?: PetReactionSignal | null;
   gazeContainerRef?: React.RefObject<HTMLDivElement>;
@@ -70,6 +71,7 @@ const AmbientPropAccent: React.FC<{ petId: SanrioCharacterId }> = ({ petId }) =>
  */
 const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
   petId,
+  petSkin = 'classic',
   lang,
   reaction = null,
   gazeContainerRef,
@@ -266,8 +268,17 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
             isReacting ? 'animate-pet-react-jump' : ''
           }`}
         >
+          {petSkin === 'collector' && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-1 -right-1 z-20 px-1 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-400 to-sky-400 text-[9px] font-black text-white shadow-sm leading-none"
+            >
+              ★2026
+            </span>
+          )}
           <SanrioLive2DChar
             charId={petId}
+            skin={petSkin}
             mood={isReacting ? 'happy' : speechText ? 'talking' : 'idle'}
             animated
             interactive={false}

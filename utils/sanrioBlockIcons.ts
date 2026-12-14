@@ -96,6 +96,48 @@ export const ALLSTARS_COLOR_TO_CHARACTER: Record<string, SanrioCharacterId> = {
   '#ec4899': 'mymelody',
 };
 
+export const ALLSTARS_8_COLORS: readonly string[] = Object.keys(ALLSTARS_COLOR_TO_CHARACTER);
+
+let allStarsColorBag: string[] = [];
+
+function shuffleAllStarsPool(): string[] {
+  const fresh = [...ALLSTARS_8_COLORS];
+  for (let i = fresh.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+  }
+  return fresh;
+}
+
+export function resetAllStarsColorBag(): void {
+  allStarsColorBag = [];
+}
+
+/**
+ * Draws a color from a Fisher-Yates 8-character shuffle bag so every Sanrio
+ * character in the All-Stars set appears with exact 1/8 (12.5%) probability,
+ * while avoiding duplicate character blocks within the same 3-piece tray.
+ */
+export function drawEqualAllStarsColor(excludeInTray?: Set<string>): string {
+  if (allStarsColorBag.length === 0) {
+    allStarsColorBag = shuffleAllStarsPool();
+  }
+  if (excludeInTray && excludeInTray.size > 0) {
+    const idx = allStarsColorBag.findIndex((c) => !excludeInTray.has(c));
+    if (idx !== -1) {
+      return allStarsColorBag.splice(idx, 1)[0];
+    }
+    const leftovers = allStarsColorBag;
+    const nextBatch = shuffleAllStarsPool();
+    allStarsColorBag = [...nextBatch, ...leftovers];
+    const freshIdx = allStarsColorBag.findIndex((c) => !excludeInTray.has(c));
+    if (freshIdx !== -1) {
+      return allStarsColorBag.splice(freshIdx, 1)[0];
+    }
+  }
+  return allStarsColorBag.pop()!;
+}
+
 const ALLSTARS_CYCLE: readonly SanrioCharacterId[] = [
   'cinnamoroll',
   'mymelody',

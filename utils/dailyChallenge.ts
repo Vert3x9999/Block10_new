@@ -15,7 +15,7 @@ import {
   ShapeObj,
 } from '../types';
 import { canShapeFitAnywhere, createEmptyGrid, isCellFilled } from './gameLogic';
-import { SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
+import { ALLSTARS_8_COLORS, SANRIO_BALANCED_COLOR_BUCKETS } from './sanrioBlockIcons';
 
 const DAILY_STORAGE_KEY = 'blockfit-daily-challenge-v1';
 
@@ -126,7 +126,12 @@ export function createDailyGrid(dateKey: string): GridType {
  * Generates a deterministic 3-piece tray sequence keyed by (dateKey, dealIndex)
  * with board-fit safety so every player worldwide faces the exact same fair puzzle cadence.
  */
-export function generateDailyDeal(dateKey: string, dealIndex: number, grid: GridType): ShapeObj[] {
+export function generateDailyDeal(
+  dateKey: string,
+  dealIndex: number,
+  grid: GridType,
+  equalAll8Colors = false
+): ShapeObj[] {
   const rng = createSeededRng(hashStringToSeed(`block10-daily-${dateKey}-deal-${dealIndex}`));
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length)];
   const bucketOrder = [0, 1, 2];
@@ -135,11 +140,26 @@ export function generateDailyDeal(dateKey: string, dealIndex: number, grid: Grid
     [bucketOrder[i], bucketOrder[j]] = [bucketOrder[j], bucketOrder[i]];
   }
   const makeShape = (matrix: ShapeDefinition, slotIdx: number): ShapeObj => {
-    const bucket = SANRIO_BALANCED_COLOR_BUCKETS[bucketOrder[slotIdx % 3]];
+    let color: string;
+    if (equalAll8Colors) {
+      const flatIdx = dealIndex * 3 + slotIdx;
+      const cycle = Math.floor(flatIdx / ALLSTARS_8_COLORS.length);
+      const posInCycle = flatIdx % ALLSTARS_8_COLORS.length;
+      const bagRng = createSeededRng(hashStringToSeed(`block10-daily-${dateKey}-all8-cycle-${cycle}`));
+      const bag = [...ALLSTARS_8_COLORS];
+      for (let k = bag.length - 1; k > 0; k--) {
+        const j = Math.floor(bagRng() * (k + 1));
+        [bag[k], bag[j]] = [bag[j], bag[k]];
+      }
+      color = bag[posInCycle];
+    } else {
+      const bucket = SANRIO_BALANCED_COLOR_BUCKETS[bucketOrder[slotIdx % 3]];
+      color = pick(bucket);
+    }
     return {
       id: `d-${dealIndex}-${slotIdx}-${Math.floor(rng() * 1e6).toString(36)}`,
       matrix,
-      color: pick(bucket),
+      color,
     };
   };
 

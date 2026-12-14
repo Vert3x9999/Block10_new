@@ -1614,13 +1614,50 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                 </div>
                 <p className="text-[11px] opacity-75">
                   {lang === 'zh'
-                    ? '盤面 8 種幾何色塊完美對應 8 位官方角色大頭方塊，還會自然眨眼與微笑！'
-                    : 'Every block shape hue maps 1-to-1 to an official blinking Sanrio hero tile!'}
+                    ? '盤面 8 種幾何色塊完美對應 8 位官方角色大頭方塊，採嚴格均等 1/8 出線機率，還會自然眨眼與微笑！'
+                    : 'Equal 1-in-8 block deal probability mapped 1-to-1 to all 8 blinking official Sanrio heads!'}
                 </p>
               </div>
             </div>
 
-            {/* 3. Celebration Backdrop Preview + 8-Pool Checklist */}
+            {/* 3. All-8 Collector Edition 2026 Companion Costumes Showcase */}
+            <div className={`p-4 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-500/[0.06] via-pink-500/[0.06] to-sky-500/[0.06] ${themeCls.subSurface}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-1.5 text-xs font-black">
+                  <Crown size={15} className="text-amber-500 fill-amber-400" />
+                  <span>
+                    {lang === 'zh'
+                      ? '3. 2026 肖像大賞．典藏陪伴寵物新造型（純外觀換裝，不影響寵物技能！）'
+                      : '3. 2026 Ranking Collector Edition Companion Costumes (Visual Only, Same Skills)'}
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-800 dark:text-amber-200 text-[10px] font-black">
+                  {lang === 'zh' ? '全 8 角色全新造型 + 眨眼動畫' : 'All 8 Animated New Outfits'}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                {SANRIO_CHARACTER_IDS.map((cid) => (
+                  <div
+                    key={`col-pet-${cid}`}
+                    className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-white/75 dark:bg-slate-900/65 border border-white/60"
+                  >
+                    <SanrioLive2DChar
+                      charId={cid}
+                      skin="collector"
+                      animated
+                      className="w-12 h-12 sm:w-14 sm:h-14"
+                    />
+                    <span className="text-[10px] font-extrabold truncate max-w-full">
+                      {lang === 'zh'
+                        ? SANRIO_CHARACTER_META[cid].nameZh
+                        : SANRIO_CHARACTER_META[cid].nameEn}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 4. Celebration Backdrop Preview + 8-Pool Checklist */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
               <div className="lg:col-span-5 rounded-2xl overflow-hidden border-2 border-amber-300/75 shadow-md">
                 <img

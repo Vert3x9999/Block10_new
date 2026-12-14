@@ -62,6 +62,10 @@ export function preloadAllSanrioAssets(): void {
       warmUrl(`/tiles/${cid}/head_blink.webp`);
       warmUrl(`/tiles/${cid}/head_happy.webp`);
       warmUrl(`/themes/${cid}-bg.webp`);
+      warmUrl(`/pets/rig_collector/${cid}/base.png`);
+      warmUrl(`/pets/rig_collector/${cid}/eyes.png`);
+      warmUrl(`/pets/rig_collector/${cid}/blink.png`);
+      warmUrl(`/pets/rig_collector/${cid}/happy.png`);
     }
     warmUrl('/themes/gacha-machine-bg.webp');
     warmUrl('/themes/sanrio_allstars-bg.webp');

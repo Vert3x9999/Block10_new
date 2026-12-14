@@ -16,6 +16,7 @@ import {
 import {
   CosmeticLoadout,
   CosmeticSlot,
+  PetSkinMode,
   SanrioCharacterId,
   StyleThemeConfig,
   StyleThemeId,
@@ -57,7 +58,7 @@ interface ThemeWardrobeModalProps {
   onSelectSanrioSet: (charId: SanrioCharacterId) => void;
   onSelectAllStarsSet: () => void;
   onBuyBasicTheme: (themeId: StyleThemeId, price: number) => void;
-  onEquipSlot: (slot: CosmeticSlot, value: StyleThemeId | SanrioCharacterId | null) => void;
+  onEquipSlot: (slot: CosmeticSlot, value: StyleThemeId | SanrioCharacterId | PetSkinMode | null) => void;
   onSetPreviewLoadout: (preview: Partial<CosmeticLoadout> | null) => void;
   onOpenSanrioGacha: (pool?: SanrioCharacterId, tab?: 'machine' | 'missions' | 'collector') => void;
 }
@@ -99,6 +100,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   const effectiveBlocks = previewLoadout?.blocks ?? loadout.blocks;
   const effectiveBg = previewLoadout?.background ?? loadout.background;
   const effectivePet = previewLoadout?.pet !== undefined ? previewLoadout.pet : loadout.pet;
+  const effectivePetSkin: PetSkinMode = previewLoadout?.petSkin ?? loadout.petSkin ?? 'classic';
+  const hasCollectorPetSkin = isDeveloper || completedSanrioCount >= 8;
 
   const themeCls = getThemeClasses(effectiveBoard, uiMode);
   const activeUiMode: 'light' | 'dark' = uiMode ?? (themeCls.isDark ? 'dark' : 'light');
@@ -535,7 +538,9 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                       {lang === 'zh' ? collectorCfg.name.zh : collectorCfg.name.en}
                     </h3>
                     <p className="text-xs opacity-80 leading-relaxed">
-                      {lang === 'zh' ? collectorCfg.description.zh : collectorCfg.description.en}
+                      {lang === 'zh'
+                        ? `${collectorCfg.description.zh}（另加贈 8 位陪伴寵物「2026 肖像大賞典藏新造型」，不影響技能！）`
+                        : `${collectorCfg.description.en} Includes 2026 Collector Costumes for all 8 companions!`}
                     </p>
                     <div className="flex items-center gap-1 pt-1 overflow-x-auto pb-0.5">
                       {ALLSTARS_PREVIEW_HEAD_URLS.map((u) => (
@@ -567,6 +572,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                               background: 'sanrio_allstars',
                               board: 'sanrio_allstars',
                               blocks: 'sanrio_allstars',
+                              petSkin: 'collector',
                             }
                       )
                     }
@@ -821,7 +827,12 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           </div>
 
                           <div className="shrink-0 flex flex-col items-center">
-                            <SanrioLive2DChar charId={cid} animated className="w-16 h-16" />
+                            <SanrioLive2DChar
+                              charId={cid}
+                              skin={effectivePetSkin}
+                              animated
+                              className="w-16 h-16"
+                            />
                           </div>
                         </div>
 
@@ -897,8 +908,8 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
 
           {activeTab === 'pets' && (
             <div className="space-y-4">
-              <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 ${themeCls.subSurface}`}>
-                <div>
+              <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 ${themeCls.subSurface}`}>
+                <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-black">
                     {lang === 'zh'
                       ? '原版動態伴玩寵物（各角色轉蛋機最終賞）'
@@ -906,20 +917,83 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                   </h3>
                   <p className="text-xs opacity-75">
                     {lang === 'zh'
-                      ? '100% 完整保留官方原圖與自然眨眼／開心笑眼動畫，點擊還能觸發愛心互動；每位寵物都附帶專屬「溫和被動技能」！'
-                      : '100% intact official art with blinking, happy expressions & gentle passive skills when equipped!'}
+                      ? '100% 完整保留官方原圖與自然眨眼／開心笑眼動畫；集齊 8 位還可切換「2026 肖像大賞典藏新造型」（純視覺換裝，不影響技能）！'
+                      : 'Intact official art with blinking & gentle skills; collect all 8 to unlock 2026 Collector Costumes (visual only)!'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onEquipSlot('pet', null)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black ${
-                    loadout.pet === null ? 'bg-slate-800 text-white' : themeCls.iconBtn
-                  }`}
-                >
-                  {lang === 'zh' ? '隱藏角落寵物' : 'No Pet'}
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center p-1 rounded-xl bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetPreviewLoadout(null);
+                        onEquipSlot('petSkin', 'classic');
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${
+                        effectivePetSkin === 'classic'
+                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                          : 'opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      {lang === 'zh' ? '經典原版' : 'Classic'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hasCollectorPetSkin) {
+                          onSetPreviewLoadout(null);
+                          onEquipSlot('petSkin', 'collector');
+                        } else {
+                          onSetPreviewLoadout({ petSkin: 'collector' });
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black inline-flex items-center gap-1 transition-all ${
+                        effectivePetSkin === 'collector'
+                          ? 'bg-gradient-to-r from-amber-400 via-pink-500 to-sky-400 text-white shadow-sm'
+                          : 'opacity-80 hover:opacity-100 text-pink-600 dark:text-pink-300'
+                      }`}
+                    >
+                      <Crown size={11} />
+                      <span>
+                        {hasCollectorPetSkin
+                          ? lang === 'zh'
+                            ? '2026 典藏造型'
+                            : '2026 Collector'
+                          : lang === 'zh'
+                          ? '預覽 2026 典藏'
+                          : 'Preview 2026'}
+                      </span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onEquipSlot('pet', null)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black ${
+                      loadout.pet === null ? 'bg-slate-800 text-white' : themeCls.iconBtn
+                    }`}
+                  >
+                    {lang === 'zh' ? '隱藏寵物' : 'No Pet'}
+                  </button>
+                </div>
               </div>
+
+              {!hasCollectorPetSkin && effectivePetSkin === 'collector' && (
+                <div className="p-3 rounded-2xl border border-pink-400/50 bg-gradient-to-r from-pink-500/12 to-amber-500/12 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-pink-700 dark:text-pink-200">
+                    {lang === 'zh'
+                      ? `👀 目前正在預覽「2026 肖像大賞典藏新造型」！集齊全部 8 池轉蛋（${completedSanrioCount}/8）即可永久切換使用！`
+                      : `👀 Previewing 2026 Collector Costumes! Complete all 8 Gacha pools (${completedSanrioCount}/8) to unlock!`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSanrioGacha(undefined, 'collector')}
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-[11px] shrink-0"
+                  >
+                    {lang === 'zh' ? '查看集齊進度' : 'View Progress'}
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {ALL_COSMETIC_THEMES.filter((c) => c.category === 'sanrio').map((cfg) => {
@@ -937,7 +1011,12 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           : themeCls.card
                       }`}
                     >
-                      <SanrioLive2DChar charId={cid} animated className="w-20 h-20" />
+                      <SanrioLive2DChar
+                        charId={cid}
+                        skin={effectivePetSkin}
+                        animated
+                        className="w-20 h-20"
+                      />
                       <div className="w-full space-y-1">
                         <div className="text-sm font-black truncate">
                           {lang === 'zh' ? meta.nameZh : meta.nameEn}

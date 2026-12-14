@@ -21,6 +21,7 @@ import {
   DailyChallengeStore,
   CosmeticLoadout,
   CosmeticSlot,
+  PetSkinMode,
   GachaSliceId,
   SanrioCharacterId,
   SanrioGachaStore,
@@ -46,8 +47,7 @@ import {
   DAILY_CHALLENGE_MAX_MOVES,
   DAILY_MEDAL_TARGETS,
   GACHA_COIN_TICKET_PRICE,
-  LEADERBOARD_SEASON_NAME,
-  LEADERBOARD_SEASON_START_MS,
+  LEADERBOARD_RESET_MS,
   LOCAL_LEADERBOARD_STORAGE_KEY,
 } from './constants';
 import {
@@ -67,9 +67,7 @@ import {
 import {
   INFINITE_ELEMENT_LABELS,
   applyInfiniteTurnStep,
-  getInfiniteCountdowns,
-  getInfiniteTierConfig,
-  getNextInfiniteTierConfig,
+  getInfiniteStageConfig,
 } from './utils/infiniteEscalation';
 import {
   getTodayDateKey,
@@ -170,6 +168,7 @@ import {
   RestoredActiveSession,
 } from './utils/sessionStorage';
 import { preloadAllSanrioAssets } from './utils/sanrioPreloader';
+import { resetAllStarsColorBag } from './utils/sanrioBlockIcons';
 import GridCell from './components/GridCell';
 import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
@@ -443,6 +442,7 @@ const ACCOUNT_SCOPED_STORAGE_KEYS = [
   'blockfit-last-checkin',
   'blockfit-leaderboard',
   LOCAL_LEADERBOARD_STORAGE_KEY,
+  'blockfit-leaderboard-s2',
   'blockfit-active-session-v1',
   'blockfit-daily-challenge-v1',
   'blockfit-sanrio-gacha-v1',
@@ -475,6 +475,7 @@ const createCleanCosmeticLoadout = (): CosmeticLoadout => ({
   board: 'toybox',
   blocks: 'toybox',
   pet: null,
+  petSkin: 'classic',
   title: null,
 });
 
@@ -559,6 +560,7 @@ const App: React.FC = () => {
       board: previewLoadout?.board ?? cosmeticLoadout.board,
       blocks: previewLoadout?.blocks ?? cosmeticLoadout.blocks,
       pet: previewLoadout?.pet !== undefined ? previewLoadout.pet : cosmeticLoadout.pet,
+      petSkin: previewLoadout?.petSkin ?? cosmeticLoadout.petSkin ?? 'classic',
       title: previewLoadout?.title !== undefined ? previewLoadout.title : (cosmeticLoadout.title ?? null),
     }),
     [previewLoadout, cosmeticLoadout]
@@ -1242,7 +1244,7 @@ const App: React.FC = () => {
   const [showInventory, setShowInventory] = useState(false);
   const [showRevivePrompt, setShowRevivePrompt] = useState(false);
 
-  const [seasonCloudBestScore, setSeasonCloudBestScore] = useState<number>(0);
+  const [cloudBestScore, setCloudBestScore] = useState<number>(0);
 
   const [localLeaderboard, setLocalLeaderboard] = useState<LocalScoreRecord[]>(() => {
     if (!bootSignedIn) return [];
@@ -1258,7 +1260,7 @@ const App: React.FC = () => {
                 typeof r === 'object' &&
                 typeof (r as LocalScoreRecord).score === 'number' &&
                 typeof (r as LocalScoreRecord).timestamp === 'number' &&
-                (r as LocalScoreRecord).timestamp >= LEADERBOARD_SEASON_START_MS
+                (r as LocalScoreRecord).timestamp >= LEADERBOARD_RESET_MS
             )
         );
       }
@@ -1384,7 +1386,7 @@ const App: React.FC = () => {
     setOnlineActiveSeconds(0);
     setOnlineClaimedMilestones([]);
     setLocalLeaderboard([]);
-    setSeasonCloudBestScore(0);
+    setCloudBestScore(0);
     setGachaStore(cleanGacha);
     setUnlockedCosmetics(cleanUnlocked);
     setCosmeticLoadout(cleanLoadout);
@@ -1465,14 +1467,14 @@ const App: React.FC = () => {
             .then((url) => setMyAvatarUrl(url))
             .catch(() => {});
           if (!isDevAccount) {
-            fetchMyCloudScores(user.uid, 'current')
-              .then((s2Scores) => {
-                const bestS2 = s2Scores.reduce((m, s) => Math.max(m, s.score), 0);
-                setSeasonCloudBestScore(bestS2);
+            fetchMyCloudScores(user.uid)
+              .then((cloudScores) => {
+                const bestCloud = cloudScores.reduce((m, s) => Math.max(m, s.score), 0);
+                setCloudBestScore(bestCloud);
               })
               .catch(() => {});
           } else {
-            setSeasonCloudBestScore(0);
+            setCloudBestScore(0);
           }
         }
 
@@ -1755,6 +1757,12 @@ const App: React.FC = () => {
           board: parsedLoadout.board ? normalizeStyleTheme(parsedLoadout.board) : prev.board,
           blocks: parsedLoadout.blocks ? normalizeStyleTheme(parsedLoadout.blocks) : prev.blocks,
           pet: parsedLoadout.pet !== undefined ? parsedLoadout.pet : prev.pet,
+          petSkin:
+            parsedLoadout.petSkin === 'collector'
+              ? 'collector'
+              : parsedLoadout.petSkin === 'classic'
+              ? 'classic'
+              : (prev.petSkin ?? 'classic'),
           title: remoteTitle,
         }));
       }
@@ -1771,7 +1779,14 @@ const App: React.FC = () => {
       try {
         const parsedSession = JSON.parse(remote.activeSessionJson) as SavedActiveSession;
         const localSavedAt = activeSessionRef.current?.savedAt || 0;
-        if (parsedSession && parsedSession.version === 1 && parsedSession.savedAt > localSavedAt) {
+        const isPreResetInfinite =
+          parsedSession?.gameMode === 'infinite' && (parsedSession.savedAt || 0) < LEADERBOARD_RESET_MS;
+        if (
+          parsedSession &&
+          parsedSession.version === 1 &&
+          parsedSession.savedAt > localSavedAt &&
+          !isPreResetInfinite
+        ) {
           saveActiveGameSession(parsedSession);
           const restored = loadActiveGameSession();
           if (restored) {
@@ -2535,13 +2550,16 @@ const App: React.FC = () => {
 
   const handleEquipCosmeticSlot = (
     slot: CosmeticSlot,
-    value: StyleThemeId | SanrioCharacterId | string | null
+    value: StyleThemeId | SanrioCharacterId | PetSkinMode | string | null
   ) => {
     setCosmeticLoadout((prev) => {
       if (slot === 'background' && value) return { ...prev, background: normalizeStyleTheme(value) };
       if (slot === 'board' && value) return { ...prev, board: normalizeStyleTheme(value) };
       if (slot === 'blocks' && value) return { ...prev, blocks: normalizeStyleTheme(value) };
       if (slot === 'pet') return { ...prev, pet: (value as SanrioCharacterId | null) ?? null };
+      if (slot === 'petSkin') {
+        return { ...prev, petSkin: value === 'collector' ? 'collector' : 'classic' };
+      }
       if (slot === 'title') {
         return { ...prev, title: value && isValidPlayerTitleId(value) ? value : null };
       }
@@ -2747,6 +2765,7 @@ const App: React.FC = () => {
         board: hasBoard ? pool : prev.board,
         blocks: hasBlocks ? pool : prev.blocks,
         pet: hasPet ? pool : prev.pet,
+        petSkin: prev.petSkin ?? 'classic',
         // Never overwrite player's equipped Profile title during 1-click outfit switch!
         title: prev.title ?? null,
       }));
@@ -2764,7 +2783,8 @@ const App: React.FC = () => {
       background: 'sanrio_allstars',
       board: 'sanrio_allstars',
       blocks: 'sanrio_allstars',
-      pet: prev.pet,
+      pet: prev.pet ?? 'cinnamoroll',
+      petSkin: 'collector',
       title: prev.title ?? null,
     }));
     setTheme('light');
@@ -2922,19 +2942,19 @@ const App: React.FC = () => {
 
   // --- Shape Generation (Unified for Infinite / Level / Daily Seeded Challenge) ---
   const generateNewShapes = useCallback(() => {
+    const isAllStarsBlocks = cosmeticLoadout.blocks === 'sanrio_allstars';
     if (gameMode === 'daily') {
-      const nextDeal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, grid);
+      const nextDeal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, grid, isAllStarsBlocks);
       dailyDealIndexRef.current += 1;
       setAvailableShapes(nextDeal);
     } else {
       const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
-      const infTier =
-        gameMode === 'infinite' ? getInfiniteTierConfig(movesPlayed, score).tier : undefined;
-      const newShapes = generateSmartShapes(score, grid, chapterIdx, infTier);
+      const infStage = gameMode === 'infinite' ? getInfiniteStageConfig(score).stage : undefined;
+      const newShapes = generateSmartShapes(score, grid, chapterIdx, infStage, isAllStarsBlocks);
       setAvailableShapes(newShapes);
     }
     setHint(null);
-  }, [gameMode, dailyDateKey, score, grid, currentLevel, movesPlayed]);
+  }, [gameMode, dailyDateKey, score, grid, currentLevel, cosmeticLoadout.blocks]);
 
   // --- Score Persistence (Signed-In Regular Accounts ONLY; Guest Mode & Developer Strictly Zero-Record!) ---
   const saveScoreToLeaderboard = useCallback(
@@ -2944,7 +2964,7 @@ const App: React.FC = () => {
       if (isDeveloper || isDeveloperUser(firebaseUser)) return;
 
       const currentBest = localLeaderboard.length > 0 ? localLeaderboard[0].score : 0;
-      if (finalScore > Math.max(currentBest, seasonCloudBestScore)) {
+      if (finalScore > Math.max(currentBest, cloudBestScore)) {
         setIsNewHighScore(true);
       }
 
@@ -2964,7 +2984,7 @@ const App: React.FC = () => {
         .slice(0, 100);
       setLocalLeaderboard(updatedLocal);
       localStorage.setItem(LOCAL_LEADERBOARD_STORAGE_KEY, JSON.stringify(updatedLocal));
-      setSeasonCloudBestScore((prev) => Math.max(prev, finalScore));
+      setCloudBestScore((prev) => Math.max(prev, finalScore));
 
       if (playerProfile && firebaseUser) {
         submitGlobalScore(playerProfile, finalScore, 'infinite', telemetry).catch(() => {});
@@ -2979,7 +2999,7 @@ const App: React.FC = () => {
         }
       }
     },
-    [localLeaderboard, seasonCloudBestScore, playerProfile, firebaseUser, isDeveloper, merit, totalCrowns]
+    [localLeaderboard, cloudBestScore, playerProfile, firebaseUser, isDeveloper, merit, totalCrowns]
   );
 
   const saveLevelProgress = (levelId: string, crowns: number) => {
@@ -3005,6 +3025,7 @@ const App: React.FC = () => {
   const clearLocalLeaderboard = () => {
     setLocalLeaderboard([]);
     localStorage.removeItem(LOCAL_LEADERBOARD_STORAGE_KEY);
+    localStorage.removeItem('blockfit-leaderboard-s2');
     localStorage.removeItem('blockfit-leaderboard');
   };
 
@@ -3012,6 +3033,7 @@ const App: React.FC = () => {
   const startNewGame = (mode: GameMode, level?: LevelConfig | null) => {
     clearActiveGameSession();
     activeSessionRef.current = null;
+    resetAllStarsColorBag();
     const todayKey = getTodayDateKey();
     setGameMode(mode);
     setCurrentLevel(mode === 'level' ? level || null : null);
@@ -3065,7 +3087,9 @@ const App: React.FC = () => {
     if (mode === 'daily') {
       setDailyDateKey(todayKey);
       dailyDealIndexRef.current = 1;
-      setAvailableShapes(generateDailyDeal(todayKey, 0, initialGrid));
+      setAvailableShapes(
+        generateDailyDeal(todayKey, 0, initialGrid, cosmeticLoadout.blocks === 'sanrio_allstars')
+      );
       setGachaStore((prev) => {
         const cur =
           prev.missions.dateKey === todayKey
@@ -3563,16 +3587,28 @@ const App: React.FC = () => {
       const dealNextBatch = (
         targetScore: number,
         targetGrid: GridType,
-        targetMoves = nextMovesPlayed
+        _targetMoves = nextMovesPlayed
       ): ShapeObj[] => {
+        const isAllStarsBlocks = cosmeticLoadout.blocks === 'sanrio_allstars';
         if (gameMode === 'daily') {
-          const deal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, targetGrid);
+          const deal = generateDailyDeal(
+            dailyDateKey,
+            dailyDealIndexRef.current,
+            targetGrid,
+            isAllStarsBlocks
+          );
           dailyDealIndexRef.current += 1;
           return deal;
         }
-        const infTier =
-          gameMode === 'infinite' ? getInfiniteTierConfig(targetMoves, targetScore).tier : undefined;
-        return generateSmartShapes(targetScore, targetGrid, activeChapterIdx, infTier);
+        const infStage =
+          gameMode === 'infinite' ? getInfiniteStageConfig(targetScore).stage : undefined;
+        return generateSmartShapes(
+          targetScore,
+          targetGrid,
+          activeChapterIdx,
+          infStage,
+          isAllStarsBlocks
+        );
       };
 
       if (rowIndices.length > 0 || colIndices.length > 0) {
@@ -3655,7 +3691,6 @@ const App: React.FC = () => {
           gameMode === 'infinite'
             ? applyInfiniteTurnStep(
                 resolution.grid,
-                movesPlayed,
                 score,
                 nextMovesPlayed,
                 finalNewScore
@@ -3813,13 +3848,11 @@ const App: React.FC = () => {
               `+${earned.toLocaleString()}${isFeverActive ? ' · ×1.5' : ''}`,
               isFeverActive ? 'violet' : totalClearedThisTurn >= 3 ? 'gold' : 'sky'
             );
-          } else if (infOutcome?.tierUpgraded) {
+          }
+
+          if (infOutcome?.stageUpgraded && infOutcome.stageConfig.milestoneToast) {
             playLevelWinSound();
-            triggerCallout(
-              `TIER ${infOutcome.tierConfig.tier} · ${infOutcome.tierConfig.name[lang]}`,
-              infOutcome.tierConfig.subtitle[lang],
-              'gold'
-            );
+            triggerSpecialToast(infOutcome.stageConfig.milestoneToast[lang]);
           }
 
           if (resolution.stonesShattered > 0) {
@@ -3859,7 +3892,7 @@ const App: React.FC = () => {
             );
           } else if (resolution.prismMultiplier > 1) {
             triggerSpecialToast(`◆ ×${resolution.prismMultiplier.toFixed(1)}`);
-          } else if (infOutcome?.spawnedSpecial) {
+          } else if (!infOutcome?.stageUpgraded && infOutcome?.spawnedSpecial) {
             const sLabel =
               INFINITE_ELEMENT_LABELS[infOutcome.spawnedSpecial as keyof typeof INFINITE_ELEMENT_LABELS]?.[
                 lang
@@ -3911,7 +3944,6 @@ const App: React.FC = () => {
           gameMode === 'infinite'
             ? applyInfiniteTurnStep(
                 newGrid,
-                movesPlayed,
                 score,
                 nextMovesPlayed,
                 scoreAfterPlacement
@@ -3922,13 +3954,9 @@ const App: React.FC = () => {
           ? scoreAfterPlacement + infOutcome.bonusScore
           : scoreAfterPlacement;
 
-        if (infOutcome?.tierUpgraded) {
+        if (infOutcome?.stageUpgraded && infOutcome.stageConfig.milestoneToast) {
           playLevelWinSound();
-          triggerCallout(
-            `TIER ${infOutcome.tierConfig.tier} · ${infOutcome.tierConfig.name[lang]}`,
-            infOutcome.tierConfig.subtitle[lang],
-            'gold'
-          );
+          triggerSpecialToast(infOutcome.stageConfig.milestoneToast[lang]);
         }
         if (infOutcome?.gravityTriggered) {
           playClearSound(Math.max(1, infOutcome.gravityCascadeLines + 1), 1);
@@ -3941,7 +3969,7 @@ const App: React.FC = () => {
               ? '🌀 重力波下墜！'
               : '🌀 Gravity Wave Shift!'
           );
-        } else if (infOutcome?.spawnedSpecial) {
+        } else if (!infOutcome?.stageUpgraded && infOutcome?.spawnedSpecial) {
           const sLabel =
             INFINITE_ELEMENT_LABELS[infOutcome.spawnedSpecial as keyof typeof INFINITE_ELEMENT_LABELS]?.[
               lang
@@ -4003,6 +4031,7 @@ const App: React.FC = () => {
       updateGlobalInventory,
       handleAddMerit,
       cosmeticLoadout.pet,
+      cosmeticLoadout.blocks,
       triggerSpecialToast,
       triggerCallout,
       triggerBoardBump,
@@ -4058,13 +4087,15 @@ const App: React.FC = () => {
         const remaining = availableShapes.filter((_, i) => i !== selectedShapeIdx);
         setHeldShape(picked);
         if (remaining.length === 0) {
+          const isAllStarsBlocks = cosmeticLoadout.blocks === 'sanrio_allstars';
           if (gameMode === 'daily') {
-            const deal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, grid);
+            const deal = generateDailyDeal(dailyDateKey, dailyDealIndexRef.current, grid, isAllStarsBlocks);
             dailyDealIndexRef.current += 1;
             setAvailableShapes(deal);
           } else {
             const chapterIdx = gameMode === 'level' ? currentLevel?.chapterIndex : undefined;
-            setAvailableShapes(generateSmartShapes(score, grid, chapterIdx));
+            const infStage = gameMode === 'infinite' ? getInfiniteStageConfig(score).stage : undefined;
+            setAvailableShapes(generateSmartShapes(score, grid, chapterIdx, infStage, isAllStarsBlocks));
           }
         } else {
           setAvailableShapes(remaining);
@@ -4119,6 +4150,7 @@ const App: React.FC = () => {
     gameMode,
     dailyDateKey,
     currentLevel,
+    cosmeticLoadout.blocks,
     vibrateIfEnabled,
   ]);
 
@@ -4887,7 +4919,7 @@ const App: React.FC = () => {
     const bestScoreDisplay = isDeveloper
       ? 0
       : Math.max(
-          seasonCloudBestScore,
+          cloudBestScore,
           localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
         );
     const totalToolsCount =
@@ -5183,6 +5215,7 @@ const App: React.FC = () => {
                     <div className="shrink-0">
                       <InteractiveCornerPet
                         petId={effectiveLoadout.pet}
+                        petSkin={effectiveLoadout.petSkin ?? 'classic'}
                         lang={lang}
                         placement="lobby-shelf"
                         sizeClass="w-20 h-20"
@@ -6591,19 +6624,14 @@ const App: React.FC = () => {
     const historicalBest = isDeveloper
       ? 0
       : Math.max(
-          seasonCloudBestScore,
+          cloudBestScore,
           localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
         );
     const currentBestScore = Math.max(score, historicalBest);
 
     const isLevelMode = gameMode === 'level' && currentLevel;
     const isDailyMode = gameMode === 'daily';
-    const isInfiniteMode = !isLevelMode && !isDailyMode;
     const isMoveLimited = Boolean(isLevelMode || isDailyMode);
-    const infiniteHud = isInfiniteMode ? getInfiniteCountdowns(movesPlayed, score) : null;
-    const nextInfiniteTier = infiniteHud
-      ? getNextInfiniteTierConfig(infiniteHud.tierConfig.tier)
-      : null;
     const is25D = false;
     const isFeverActive = feverTurnsLeft > 0;
     const feverBarPercent = isFeverActive
@@ -6756,9 +6784,7 @@ const App: React.FC = () => {
                     }`
                   : isDailyMode
                   ? `${t('dailyChallengeTitle', lang)} · ${formatShortDateLabel(dailyDateKey)}`
-                  : `${t('infiniteMode', lang)} · Tier ${infiniteHud?.tierConfig.tier ?? 1} ${
-                      infiniteHud?.tierConfig.name[lang] ?? ''
-                    }`}
+                  : t('infiniteMode', lang)}
               </div>
             )}
           </div>
@@ -6899,41 +6925,6 @@ const App: React.FC = () => {
                 className="h-full bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400 rounded-full"
                 style={{ width: `${dailyProgressPercent}%` }}
               />
-            </div>
-          </div>
-        )}
-
-        {/* Mobile/Tablet Compact Infinite Escalation Strip */}
-        {!isDesktop && isInfiniteMode && infiniteHud && (
-          <div className="w-full max-w-md mx-auto px-1">
-            <div className={`px-3 py-1.5 rounded-2xl flex items-center justify-between gap-2 text-[11px] ${themeCls.subSurface}`}>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span
-                  className="px-1.5 py-0.5 rounded-md text-[10px] font-black text-white shrink-0"
-                  style={{ backgroundColor: infiniteHud.tierConfig.badgeColor }}
-                >
-                  T{infiniteHud.tierConfig.tier}/6
-                </span>
-                <span className="font-extrabold truncate text-slate-800 dark:text-slate-100">
-                  {infiniteHud.tierConfig.name[lang]}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0 font-mono font-bold tabular-nums">
-                {infiniteHud.nextSpawnIn !== null ? (
-                  <span className="px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px]">
-                    {lang === 'zh' ? `生變 ${infiniteHud.nextSpawnIn}步` : `Mod ${infiniteHud.nextSpawnIn}`}
-                  </span>
-                ) : (
-                  <span className="text-[10px] opacity-65">
-                    {lang === 'zh' ? `T2: ${Math.max(0, 12 - movesPlayed)}步` : `T2 in ${Math.max(0, 12 - movesPlayed)}`}
-                  </span>
-                )}
-                {infiniteHud.nextGravityIn !== null && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px]">
-                    {lang === 'zh' ? `重力 ${infiniteHud.nextGravityIn}步` : `Grav ${infiniteHud.nextGravityIn}`}
-                  </span>
-                )}
-              </div>
             </div>
           </div>
         )}
@@ -7104,95 +7095,6 @@ const App: React.FC = () => {
               </div>
             )}
 
-            {/* 6-Tier Infinite Mode Escalation Telemetry Card (Desktop) */}
-            {isInfiniteMode && infiniteHud && (
-              <div className={`p-4 rounded-3xl flex flex-col gap-2.5 ${themeCls.card}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-black text-indigo-600 dark:text-indigo-300">
-                    {LEADERBOARD_SEASON_NAME[lang]}
-                  </span>
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-black text-white"
-                    style={{ backgroundColor: infiniteHud.tierConfig.badgeColor }}
-                  >
-                    Tier {infiniteHud.tierConfig.tier} / 6
-                  </span>
-                </div>
-
-                <div>
-                  <div className="text-sm font-black text-slate-900 dark:text-white">
-                    {infiniteHud.tierConfig.name[lang]}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
-                    {infiniteHud.tierConfig.subtitle[lang]}
-                  </div>
-                </div>
-
-                {/* 6-Step Tier Bar */}
-                <div className="grid grid-cols-6 gap-1">
-                  {[1, 2, 3, 4, 5, 6].map((tierIdx) => (
-                    <div
-                      key={`inf-bar-${tierIdx}`}
-                      className={`h-1.5 rounded-full transition-all ${
-                        tierIdx <= infiniteHud.tierConfig.tier
-                          ? ''
-                          : 'bg-slate-200 dark:bg-white/10'
-                      }`}
-                      style={
-                        tierIdx <= infiniteHud.tierConfig.tier
-                          ? { backgroundColor: infiniteHud.tierConfig.badgeColor }
-                          : undefined
-                      }
-                    />
-                  ))}
-                </div>
-
-                {/* Active Element Chips */}
-                {infiniteHud.tierConfig.elements.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {infiniteHud.tierConfig.elements.map((el) => {
-                      const info = INFINITE_ELEMENT_LABELS[el];
-                      return (
-                        <span
-                          key={el}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-extrabold border"
-                          style={{
-                            backgroundColor: `${info.color}18`,
-                            borderColor: `${info.color}45`,
-                            color: info.color,
-                          }}
-                        >
-                          {info[lang]}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Countdowns */}
-                <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
-                  <span>
-                    {infiniteHud.nextSpawnIn !== null
-                      ? lang === 'zh'
-                        ? `元素生變：${infiniteHud.nextSpawnIn} 步後`
-                        : `Element in ${infiniteHud.nextSpawnIn}`
-                      : nextInfiniteTier
-                      ? lang === 'zh'
-                        ? `距寒冰稜鏡：${Math.max(0, nextInfiniteTier.minMoves - movesPlayed)} 步`
-                        : `Next tier: ${Math.max(0, nextInfiniteTier.minMoves - movesPlayed)}m`
-                      : ''}
-                  </span>
-                  {infiniteHud.nextGravityIn !== null && (
-                    <span className="text-amber-600 dark:text-amber-300">
-                      {lang === 'zh'
-                        ? `重力波：${infiniteHud.nextGravityIn} 步`
-                        : `Gravity: ${infiniteHud.nextGravityIn}`}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
             {/* 3-Crown Milestone Progress Card (Level Mode) */}
             {isLevelMode && (
               <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
@@ -7311,6 +7213,7 @@ const App: React.FC = () => {
                 </div>
                 <InteractiveCornerPet
                   petId={effectiveLoadout.pet}
+                  petSkin={effectiveLoadout.petSkin ?? 'classic'}
                   lang={lang}
                   reaction={petReaction}
                   gazeContainerRef={petGazeRef}
@@ -7377,6 +7280,7 @@ const App: React.FC = () => {
               {!isDesktop && effectiveLoadout.pet && (
                 <InteractiveCornerPet
                   petId={effectiveLoadout.pet}
+                  petSkin={effectiveLoadout.petSkin ?? 'classic'}
                   lang={lang}
                   reaction={petReaction}
                   gazeContainerRef={petGazeRef}

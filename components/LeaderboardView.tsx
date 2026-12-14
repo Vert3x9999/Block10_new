@@ -37,11 +37,9 @@ import {
   isValidPlayerCodeFormat,
   sendFriendRequest,
   acceptFriendRequest,
-  purgeLegacySeasonScores,
-  LeaderboardSeasonScope,
+  purgePreResetScores,
   DEVELOPER_PLAYER_CODE,
 } from '../utils/firebase';
-import { LEADERBOARD_SEASON_NAME } from '../constants';
 import { t } from '../utils/translations';
 import PlayerAvatar from './PlayerAvatar';
 
@@ -89,14 +87,13 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   onClearLocalScores,
 }) => {
   const [tab, setTab] = useState<LeaderboardTab>('top');
-  const [seasonScope, setSeasonScope] = useState<LeaderboardSeasonScope>('current');
   const [topSort, setTopSort] = useState<TopSortKey>('score');
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   const [topScores, setTopScores] = useState<GlobalScoreEntry[]>([]);
   const [recentScores, setRecentScores] = useState<GlobalScoreEntry[]>([]);
   const [myCloudScores, setMyCloudScores] = useState<GlobalScoreEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [purgingLegacy, setPurgingLegacy] = useState(false);
+  const [purgingPreReset, setPurgingPreReset] = useState(false);
   const [purgeNotice, setPurgeNotice] = useState<string | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
@@ -126,7 +123,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     return map;
   }, [incomingRequests]);
 
-  // Live subscription to Global Top 100 scores for selected season scope
+  // Live subscription to Global Top 100 scores since clean leaderboard reset
   useEffect(() => {
     setLoading(true);
     const unsubscribe = subscribeGlobalTopScores(
@@ -137,27 +134,23 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       () => {
         setLoading(false);
       },
-      100,
-      seasonScope
+      100
     );
     return () => unsubscribe();
-  }, [seasonScope]);
+  }, []);
 
-  // Load Recent Global or My Cloud Scores when tab or season changes
-  const refreshTabData = async (
-    activeTab: LeaderboardTab,
-    activeScope: LeaderboardSeasonScope = seasonScope
-  ) => {
+  // Load Recent Global or My Cloud Scores when tab changes
+  const refreshTabData = async (activeTab: LeaderboardTab) => {
     try {
       if (activeTab === 'recent') {
-        const list = await fetchRecentGlobalScores(50, activeScope);
+        const list = await fetchRecentGlobalScores(50);
         setRecentScores(list);
       } else if (activeTab === 'mine' && profile?.uid) {
         if (isDeveloper || profile.playerCode === DEVELOPER_PLAYER_CODE) {
           setMyCloudScores([]);
           return;
         }
-        const list = await fetchMyCloudScores(profile.uid, activeScope);
+        const list = await fetchMyCloudScores(profile.uid);
         setMyCloudScores(list);
       }
     } catch {
@@ -167,20 +160,20 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
   useEffect(() => {
     if (tab === 'recent' || tab === 'mine') {
-      refreshTabData(tab, seasonScope);
+      refreshTabData(tab);
     }
-  }, [tab, profile?.uid, isDeveloper, seasonScope]);
+  }, [tab, profile?.uid, isDeveloper]);
 
-  // Also hydrate player's own scores for the active season so summary strip best score stays accurate
+  // Also hydrate player's own scores so summary strip best score stays accurate
   useEffect(() => {
     if (!profile?.uid || isDeveloper || profile.playerCode === DEVELOPER_PLAYER_CODE) {
       setMyCloudScores([]);
       return;
     }
-    fetchMyCloudScores(profile.uid, seasonScope)
+    fetchMyCloudScores(profile.uid)
       .then((list) => setMyCloudScores(list))
       .catch(() => {});
-  }, [profile?.uid, isDeveloper, profile?.playerCode, seasonScope]);
+  }, [profile?.uid, isDeveloper, profile?.playerCode]);
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -346,29 +339,28 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   const myBestRankIdx =
     profile && !isDevAccount ? sortedTopScores.findIndex((s) => s.uid === profile.uid) : -1;
 
-  const seasonBestScore = useMemo(() => {
+  const activeBestScore = useMemo(() => {
     if (!profile || isDevAccount) return 0;
     const fromCloud = myCloudScores.reduce((acc, s) => Math.max(acc, s.score), 0);
     const fromTop = topScores
       .filter((s) => s.uid === profile.uid)
       .reduce((acc, s) => Math.max(acc, s.score), 0);
-    const fromLocal =
-      seasonScope === 'current' && visibleLocalScores.length > 0 ? visibleLocalScores[0].score : 0;
+    const fromLocal = visibleLocalScores.length > 0 ? visibleLocalScores[0].score : 0;
     return Math.max(fromCloud, fromTop, fromLocal);
-  }, [profile, isDevAccount, myCloudScores, topScores, seasonScope, visibleLocalScores]);
+  }, [profile, isDevAccount, myCloudScores, topScores, visibleLocalScores]);
 
-  const handlePurgeLegacy = async () => {
-    if (!isDevAccount || purgingLegacy) return;
-    setPurgingLegacy(true);
+  const handlePurgePreReset = async () => {
+    if (!isDevAccount || purgingPreReset) return;
+    setPurgingPreReset(true);
     setPurgeNotice(null);
     try {
-      const deleted = await purgeLegacySeasonScores();
+      const deleted = await purgePreResetScores();
       setPurgeNotice(
         lang === 'zh'
-          ? `已永久清除 ${deleted} 筆 S1 舊版雲端紀錄。`
-          : `Deleted ${deleted} legacy S1 score record(s).`
+          ? `已永久清除 ${deleted} 筆重置前舊測試分數紀錄。`
+          : `Deleted ${deleted} pre-reset test score record(s).`
       );
-      await refreshTabData(tab, seasonScope);
+      await refreshTabData(tab);
     } catch {
       setPurgeNotice(
         lang === 'zh'
@@ -376,7 +368,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           : 'Purge failed. Please publish updated firestore.rules in Firebase Console first.'
       );
     } finally {
-      setPurgingLegacy(false);
+      setPurgingPreReset(false);
     }
   };
 
@@ -549,84 +541,28 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         </button>
       </div>
 
-      {/* Season 2 Refresh Banner & Archive Toggle */}
-      <div className="mb-3.5 p-3.5 rounded-2xl bg-gradient-to-r from-indigo-500/12 via-sky-500/10 to-emerald-500/12 border border-indigo-400/35 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-black text-indigo-700 dark:text-indigo-300">
-            <Sparkles size={14} className="text-amber-500 shrink-0" />
-            <span>
-              {seasonScope === 'current'
-                ? LEADERBOARD_SEASON_NAME[lang]
-                : lang === 'zh'
-                ? 'S1 經典版歷史封存（改版前）'
-                : 'Season 1 Legacy Archive'}
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-            {seasonScope === 'current'
-              ? lang === 'zh'
-                ? '新版無限模式加入 6 階主線元素演進，排行榜全面公平刷新！'
-                : 'Fresh Season 2 standings calibrated for 6-Tier Infinite Mode escalation!'
-              : lang === 'zh'
-              ? '僅供回顧改版前舊紀錄，S2 新戰績不會混入此處。'
-              : 'Read-only archive from before the Infinite escalation overhaul.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-white/75 dark:bg-slate-900/75 border border-slate-200 dark:border-white/10 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setSeasonScope('current');
-              setExpandedRowId(null);
-            }}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-all ${
-              seasonScope === 'current'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-            }`}
-          >
-            {lang === 'zh' ? 'S2 現季榜單' : 'Season 2 Live'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSeasonScope('legacy');
-              setExpandedRowId(null);
-            }}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-all ${
-              seasonScope === 'legacy'
-                ? 'bg-slate-700 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-            }`}
-          >
-            {lang === 'zh' ? 'S1 封存' : 'S1 Archive'}
-          </button>
-        </div>
-      </div>
-
-      {/* Developer-only Legacy S1 Cleanup Strip */}
-      {isDevAccount && seasonScope === 'legacy' && (
+      {/* Developer-only Pre-Reset Cleanup Strip */}
+      {isDevAccount && (
         <div className="mb-3.5 p-3 rounded-2xl bg-rose-500/10 border border-rose-400/40 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-bold text-rose-700 dark:text-rose-200">
             {purgeNotice ||
               (lang === 'zh'
-                ? '開發者權限：可從資料庫實體清除 S1 舊分數文件。'
-                : 'Dev Tool: Permanently delete S1 legacy score documents from Firestore.')}
+                ? '開發者維護：清除重置前的舊測試雲端分數'
+                : 'Dev Maintenance: Purge pre-reset test scores')}
           </span>
           <button
             type="button"
-            disabled={purgingLegacy}
-            onClick={handlePurgeLegacy}
+            disabled={purgingPreReset}
+            onClick={handlePurgePreReset}
             className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs inline-flex items-center gap-1 disabled:opacity-50"
           >
             <Trash2 size={12} />
             <span>
-              {purgingLegacy
+              {purgingPreReset
                 ? '...'
                 : lang === 'zh'
-                ? '清除 S1 舊資料庫分數'
-                : 'Purge S1 DB Scores'}
+                ? '清除舊測試分數'
+                : 'Purge Test Scores'}
             </span>
           </button>
         </div>
@@ -656,15 +592,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                   {isDevAccount
                     ? `${profile.playerCode} · ${t('devExcludedRank', lang)}`
-                    : `${profile.playerCode} · ${
-                        seasonScope === 'current'
-                          ? lang === 'zh'
-                            ? 'S2 最佳'
-                            : 'S2 Best'
-                          : lang === 'zh'
-                          ? 'S1 最佳'
-                          : 'S1 Best'
-                      } ${seasonBestScore.toLocaleString()}`}
+                    : `${profile.playerCode} · ${t('best', lang)} ${activeBestScore.toLocaleString()}`}
                 </div>
               </div>
             </div>
@@ -882,7 +810,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           <div className="flex items-center gap-3">
             {tab !== 'top' && (
               <button
-                onClick={() => refreshTabData(tab, seasonScope)}
+                onClick={() => refreshTabData(tab)}
                 className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center gap-1"
               >
                 <RefreshCw size={12} />
@@ -973,19 +901,6 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               <History size={36} className="mb-2 opacity-30" />
               {queryLower ? (
                 <span>{t('noSearchMatches', lang)}</span>
-              ) : seasonScope === 'current' ? (
-                <div className="space-y-1 max-w-xs">
-                  <div className="font-bold text-slate-700 dark:text-slate-200">
-                    {lang === 'zh'
-                      ? 'S2 星界演進季榜單全新開放！'
-                      : 'Season 2 Leaderboard Freshly Reset!'}
-                  </div>
-                  <div className="text-xs opacity-80">
-                    {lang === 'zh'
-                      ? '立即前往挑戰「6 階元素演進」新版無盡模式，搶下全服第一名寶座！'
-                      : 'Challenge the new 6-Tier Infinite Mode to claim the very first #1 spot!'}
-                  </div>
-                </div>
               ) : (
                 <span>{t('noGamesYet', lang)}</span>
               )}

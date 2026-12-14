@@ -1,4 +1,4 @@
-import { SanrioCharacterId } from '../types';
+import { PetSkinMode, SanrioCharacterId } from '../types';
 
 export interface EyesOnlyPetRig {
   baseSrc: string;
@@ -128,3 +128,124 @@ export const HYBRID_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = {
     blush: [],
   },
 };
+
+/**
+ * 2026 Sanrio Character Ranking / Official Collector Costume Rigs (`public/pets/rig_collector/<char>/`).
+ * Purely visual skin variant — companion passive skills remain completely identical to classic pets!
+ */
+export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = {
+  cinnamoroll: {
+    baseSrc: '/pets/rig_collector/cinnamoroll/base.png',
+    eyesSrc: '/pets/rig_collector/cinnamoroll/eyes.png',
+    blinkSrc: '/pets/rig_collector/cinnamoroll/blink.png',
+    happySrc: '/pets/rig_collector/cinnamoroll/happy.png',
+    eyeBoxes: [
+      [144, 189, 167, 214],
+      [218, 208, 245, 231],
+    ],
+    outline: '#54B6E8',
+    lidFill: '#FFFFFF',
+    blush: [],
+  },
+  mymelody: {
+    baseSrc: '/pets/rig_collector/mymelody/base.png',
+    eyesSrc: '/pets/rig_collector/mymelody/eyes.png',
+    blinkSrc: '/pets/rig_collector/mymelody/blink.png',
+    happySrc: '/pets/rig_collector/mymelody/happy.png',
+    eyeBoxes: [
+      [136, 172, 168, 196],
+      [230, 172, 262, 196],
+    ],
+    outline: '#4D3028',
+    lidFill: '#FFFFFF',
+    blush: [],
+  },
+  kuromi: {
+    baseSrc: '/pets/rig_collector/kuromi/base.png',
+    eyesSrc: '/pets/rig_collector/kuromi/eyes.png',
+    blinkSrc: '/pets/rig_collector/kuromi/blink.png',
+    happySrc: '/pets/rig_collector/kuromi/happy.png',
+    eyeBoxes: [
+      [154, 187, 184, 226],
+      [239, 187, 273, 226],
+    ],
+    outline: '#2C222A',
+    lidFill: '#FFFFFF',
+    blush: [],
+  },
+  pompompurin: {
+    baseSrc: '/pets/rig_collector/pompompurin/base.png',
+    eyesSrc: '/pets/rig_collector/pompompurin/eyes.png',
+    blinkSrc: '/pets/rig_collector/pompompurin/blink.png',
+    happySrc: '/pets/rig_collector/pompompurin/happy.png',
+    eyeBoxes: [
+      [176, 162, 197, 184],
+      [248, 159, 272, 181],
+    ],
+    outline: '#5C3422',
+    lidFill: '#FCE373',
+    blush: [],
+  },
+  pochacco: {
+    baseSrc: '/pets/rig_collector/pochacco/base.png',
+    eyesSrc: '/pets/rig_collector/pochacco/eyes.png',
+    blinkSrc: '/pets/rig_collector/pochacco/blink.png',
+    happySrc: '/pets/rig_collector/pochacco/happy.png',
+    eyeBoxes: [
+      [170, 186, 195, 208],
+      [234, 195, 257, 221],
+    ],
+    outline: '#2D2A2E',
+    lidFill: '#FFFFFF',
+    blush: [],
+  },
+  hangyodon: {
+    baseSrc: '/pets/rig_collector/hangyodon/base.png',
+    eyesSrc: '/pets/rig_collector/hangyodon/eyes.png',
+    blinkSrc: '/pets/rig_collector/hangyodon/blink.png',
+    happySrc: '/pets/rig_collector/hangyodon/happy.png',
+    eyeBoxes: [
+      [120, 134, 196, 208],
+      [202, 134, 275, 208],
+    ],
+    enclosedEyes: true,
+    outline: '#165266',
+    lidFill: '#3DBBD0',
+    blush: [],
+  },
+  hellokitty: {
+    baseSrc: '/pets/rig_collector/hellokitty/base.png',
+    eyesSrc: '/pets/rig_collector/hellokitty/eyes.png',
+    blinkSrc: '/pets/rig_collector/hellokitty/blink.png',
+    happySrc: '/pets/rig_collector/hellokitty/happy.png',
+    eyeBoxes: [
+      [126, 153, 150, 182],
+      [234, 156, 264, 182],
+    ],
+    outline: '#403438',
+    lidFill: '#FFFFFF',
+    blush: [],
+  },
+  badtzmaru: {
+    baseSrc: '/pets/rig_collector/badtzmaru/base.png',
+    eyesSrc: '/pets/rig_collector/badtzmaru/eyes.png',
+    blinkSrc: '/pets/rig_collector/badtzmaru/blink.png',
+    happySrc: '/pets/rig_collector/badtzmaru/happy.png',
+    eyeBoxes: [
+      [122, 152, 192, 200],
+      [200, 152, 268, 200],
+    ],
+    enclosedEyes: true,
+    badtzEyes: true,
+    outline: '#CBD5E1',
+    lidFill: '#2C2B2F',
+    blush: [],
+  },
+};
+
+export function getLive2DRig(
+  charId: SanrioCharacterId,
+  skin: PetSkinMode = 'classic'
+): EyesOnlyPetRig {
+  return skin === 'collector' ? COLLECTOR_LIVE2D_RIGS[charId] : HYBRID_LIVE2D_RIGS[charId];
+}
