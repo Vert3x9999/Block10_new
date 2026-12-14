@@ -8,6 +8,8 @@ import {
   Palette,
   Check,
   History,
+  Trophy,
+  Smartphone,
 } from 'lucide-react';
 import { StyleThemeId } from '../types';
 import { getThemeClasses } from '../utils/themes';
@@ -43,56 +45,56 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
+      icon: Trophy,
+      accent: 'text-amber-500',
+      bg: 'bg-amber-500/15 border-amber-400/35',
+      title:
+        lang === 'zh'
+          ? '全服排行榜「單一 ID 僅留最高紀錄」× 重複低分自動清理'
+          : 'Leaderboard 1 Best Record Per Player ID · Auto Cloud Deduplication',
+      desc:
+        lang === 'zh'
+          ? '每位玩家於各排行榜與雲端紀錄僅保留最高成績的一筆（不會重複洗版），僅於刷新個人新高時取代舊紀錄，開發者端亦會自動清理既有重複低分。'
+          : 'Global Top, Recent, and Cloud submissions now strictly keep only each player ID’s single highest score record and automatically prune older duplicate lower runs.',
+    },
+    {
+      icon: Smartphone,
+      accent: 'text-pink-500',
+      bg: 'bg-pink-500/15 border-pink-400/35',
+      title:
+        lang === 'zh'
+          ? '15 款手機版原生 9:16 直式動態背景全面重製 × 告別分層與底部堆積'
+          : '15 Dedicated Native 9:16 Portrait Mobile Backdrops · Zero Seams',
+      desc:
+        lang === 'zh'
+          ? '針對手機直螢幕重新構圖全 15 款主題與典藏全明星背景（上中下視覺均衡、典藏角色上下環繞無任何斷層線），搭配 `<picture>` 原生載入與下拉防誤觸。'
+          : 'Rebuilt all 15 mobile wallpapers natively at 1080×1920 portrait via `<picture>`, eliminating the All-Stars horizontal cut seam and bottom crowding.',
+    },
+    {
       icon: Compass,
       accent: 'text-sky-500',
       bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '無限模式 10 萬分+ 難度平緩重調 × 兩消寒冰不再暴衝'
-          : 'Rebalanced Infinite Mode 100k+ Curve · Fair Frost Pacing',
+          ? '無限模式節奏溫和提速（1.22× → 1.52×）× 破岩彈精準支援'
+          : 'Infinite Mode Brisker Score Pacing (1.22×–1.52×) & Stone-Adjacent Bombs',
       desc:
         lang === 'zh'
-          ? '將 10 萬分起算的雙消寒冰產生間隔拉寬為 15 → 13 → 11 → 10 → 9 步、同步下調盤面寒冰上限（10萬僅 1 顆），並保護中央 4×4 區域與擁擠時僅補充破岩彈或稜鏡，不再前期暴死！'
-          : 'Widened Frost spawn intervals across 100k-500k stages, lowered max Frost caps (max 1 at 100k), protected the 4×4 core, and switched crowded boards to Prism/Bomb relief.',
+          ? '僅針對無限模式微調得分節奏（依階段 1.22× 至 1.52×，不影響主線皇冠基準），且 30 萬分後岩柱出現時，破岩彈會優先鎖定岩柱 3×3 爆破範圍生成！'
+          : 'Gentle Infinite-only pace boost (1.22× scaling to 1.52× by 500k) plus smart Bomb placement inside existing Stone Pillars’ 3×3 blast range.',
     },
     {
       icon: Sparkles,
-      accent: 'text-amber-500',
-      bg: 'bg-amber-500/15 border-amber-400/35',
-      title:
-        lang === 'zh'
-          ? '3 塊連續可解演算發牌引擎 × 告別前期多大型方塊卡死'
-          : 'True 3-Piece Sequential Solvable Dealer · Zero Mega-Block Floods',
-      desc:
-        lang === 'zh'
-          ? '每次發放 3 顆方塊皆會實際模擬盤面消行後是否能依序全數放下，搭配每組格數總和上限與大型方塊數量控管，再也不會莫名塞滿無法消解的手牌！'
-          : 'Every 3-piece deal now verifies a full sequential placement solution (accounting for line clears) alongside strict cell-count budgets so runs never end from unfair RNG.',
-    },
-    {
-      icon: Palette,
       accent: 'text-emerald-500',
       bg: 'bg-emerald-500/15 border-emerald-400/35',
       title:
         lang === 'zh'
-          ? '手機版大廳與遊玩排版徹底重整 × 寬敞順手不擁擠'
-          : 'Airy Mobile Home & Game Layout Redesign',
+          ? '承襲 v0.7.5：3 塊連續可解發牌引擎、平緩寒冰曲線與緊湊順手手機排版'
+          : 'Includes v0.7.5: 3-Piece Solvable Dealer, Fair Frost & Airy Mobile UI',
       desc:
         lang === 'zh'
-          ? '大廳頂欄改採清晰雙層結構並完整露出星願券，每日挑戰與轉蛋卡片於窄螢幕整齊折行；遊玩時方塊托盤緊貼棋盤下方更順手，寵物、棋盤與道具留白更舒適。'
-          : 'Two-row mobile home bar prevents icon crowding, responsive banner stacking cleans up cards, and the piece tray sits directly under the calibrated board.',
-    },
-    {
-      icon: Crown,
-      accent: 'text-pink-500',
-      bg: 'bg-pink-500/15 border-pink-400/35',
-      title:
-        lang === 'zh'
-          ? '承襲 v0.7.4：2026 寵物自然動態、酷洛米睫毛與 6 大獎球扭蛋機'
-          : 'Includes v0.7.4: Natural 2026 Pets, Kuromi Lashes & 6-Sphere Gachapon',
-      desc:
-        lang === 'zh'
-          ? '保留 2026 典藏雙圓眼待機切單邊笑眼、酷洛米精緻雙睫毛、酷企鵝自然右望回正、6 顆純獎品大扭蛋球單旋鈕與全部 14 款主題專屬動態背景特效！'
-          : 'Keeps open-eye-to-wink 2026 pets, crisp Kuromi lashes, Badtz-Maru eye glance, 6 large prize-only capsules, SR+ tiers, and all 14 live themed backdrops.',
+          ? '保留真實 3 塊可解模擬發牌、寬鬆的雙消寒冰成長節奏，以及手機大廳雙層頂欄與緊貼棋盤的順手拖曳托盤設計。'
+          : 'Preserves full 3-piece sequential solvability verification, calm Frost intervals, two-row mobile home bar, and precision tray ergonomics.',
     },
   ];
 

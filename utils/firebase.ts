@@ -494,6 +494,57 @@ export async function syncPlayerStats(
 }
 
 // --- Global Cross-Device Scores & Leaderboard ---
+export type LeaderboardMetricKey = 'score' | 'maxCombo' | 'linesCleared';
+
+function compareLeaderboardEntries(
+  a: GlobalScoreEntry,
+  b: GlobalScoreEntry,
+  sortBy: LeaderboardMetricKey = 'score'
+): number {
+  if (sortBy === 'maxCombo') {
+    return (
+      (b.maxCombo || 0) - (a.maxCombo || 0) ||
+      b.score - a.score ||
+      b.linesCleared - a.linesCleared ||
+      b.timestampMs - a.timestampMs
+    );
+  }
+  if (sortBy === 'linesCleared') {
+    return (
+      b.linesCleared - a.linesCleared ||
+      b.score - a.score ||
+      (b.maxCombo || 0) - (a.maxCombo || 0) ||
+      b.timestampMs - a.timestampMs
+    );
+  }
+  return (
+    b.score - a.score ||
+    (b.maxCombo || 0) - (a.maxCombo || 0) ||
+    b.linesCleared - a.linesCleared ||
+    b.timestampMs - a.timestampMs
+  );
+}
+
+/**
+ * Strictly keeps ONLY the single highest record per player ID (uid) for the chosen metric.
+ */
+export function deduplicateBestScoresByUid(
+  entries: GlobalScoreEntry[],
+  sortBy: LeaderboardMetricKey = 'score'
+): GlobalScoreEntry[] {
+  const bestByPlayer = new Map<string, GlobalScoreEntry>();
+  for (const entry of entries) {
+    const playerKey = entry.uid || entry.playerCode || entry.id;
+    const existing = bestByPlayer.get(playerKey);
+    if (!existing || compareLeaderboardEntries(entry, existing, sortBy) < 0) {
+      bestByPlayer.set(playerKey, entry);
+    }
+  }
+  return Array.from(bestByPlayer.values()).sort((a, b) =>
+    compareLeaderboardEntries(a, b, sortBy)
+  );
+}
+
 export async function submitGlobalScore(
   profile: PlayerProfile,
   score: number,
@@ -528,6 +579,43 @@ export async function submitGlobalScore(
     ? stats.styleTheme
     : undefined;
 
+  // Enforce 1 highest post-reset record per uid + mode: check existing docs before creating
+  let existingPostReset: GlobalScoreEntry[] = [];
+  try {
+    const existingSnap = await getDocs(
+      query(collection(db, 'scores'), where('uid', '==', profile.uid), limit(50))
+    );
+    existingPostReset = existingSnap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
+      }))
+      .filter(
+        (entry) =>
+          entry.mode === mode && (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS
+      )
+      .sort((a, b) => compareLeaderboardEntries(a, b, 'score'));
+  } catch {
+    existingPostReset = [];
+  }
+
+  const existingBest = existingPostReset[0];
+  if (
+    existingBest &&
+    (safeScore < existingBest.score ||
+      (safeScore === existingBest.score &&
+        safeMaxCombo <= (existingBest.maxCombo || 0) &&
+        safeLines <= existingBest.linesCleared))
+  ) {
+    // Clean up any leftover redundant lower docs without creating a new duplicate
+    if (existingPostReset.length > 1) {
+      await Promise.allSettled(
+        existingPostReset.slice(1).map((oldDoc) => deleteDoc(doc(db, 'scores', oldDoc.id)))
+      );
+    }
+    return existingBest;
+  }
+
   const timestampMs = Date.now();
   const scoreId = `${profile.uid.slice(0, 12)}_${timestampMs}_${Math.random().toString(36).slice(2, 6)}`;
   const path = `scores/${scoreId}`;
@@ -554,9 +642,10 @@ export async function submitGlobalScore(
     ...(safeTheme ? { styleTheme: safeTheme } : {}),
   };
 
+  let createdEntry: GlobalScoreEntry | null = null;
   try {
     await setDoc(doc(db, 'scores', scoreId), richPayload);
-    return {
+    createdEntry = {
       id: scoreId,
       uid: basePayload.uid,
       playerCode: basePayload.playerCode,
@@ -579,7 +668,7 @@ export async function submitGlobalScore(
     if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
       try {
         await setDoc(doc(db, 'scores', scoreId), basePayload);
-        return {
+        createdEntry = {
           id: scoreId,
           uid: basePayload.uid,
           playerCode: basePayload.playerCode,
@@ -593,9 +682,19 @@ export async function submitGlobalScore(
       } catch (fallbackErr) {
         handleFirestoreError(fallbackErr, OperationType.CREATE, path);
       }
+    } else {
+      handleFirestoreError(error, OperationType.CREATE, path);
     }
-    handleFirestoreError(error, OperationType.CREATE, path);
   }
+
+  // Delete all superseded lower scores for this uid + mode (permitted by existing().uid == request.auth.uid)
+  if (createdEntry && existingPostReset.length > 0) {
+    await Promise.allSettled(
+      existingPostReset.map((oldDoc) => deleteDoc(doc(db, 'scores', oldDoc.id)))
+    );
+  }
+
+  return createdEntry;
 }
 
 export function subscribeGlobalTopScores(
@@ -604,7 +703,7 @@ export function subscribeGlobalTopScores(
   maxCount = 50
 ): Unsubscribe {
   const path = 'scores';
-  const fetchLimit = Math.max(maxCount, 250);
+  const fetchLimit = Math.max(maxCount * 4, 300);
   const q = query(
     collection(db, path),
     where('score', '>=', 0),
@@ -614,7 +713,7 @@ export function subscribeGlobalTopScores(
   return onSnapshot(
     q,
     (snap) => {
-      const list: GlobalScoreEntry[] = snap.docs
+      const filtered: GlobalScoreEntry[] = snap.docs
         .map((d) => ({
           id: d.id,
           ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
@@ -622,9 +721,8 @@ export function subscribeGlobalTopScores(
         .filter((entry) => {
           if (entry.playerCode === DEVELOPER_PLAYER_CODE) return false;
           return (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS;
-        })
-        .slice(0, maxCount);
-      onData(list);
+        });
+      onData(deduplicateBestScoresByUid(filtered, 'score').slice(0, maxCount));
     },
     (error) => {
       try {
@@ -639,14 +737,15 @@ export function subscribeGlobalTopScores(
 export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScoreEntry[]> {
   const path = 'scores';
   try {
+    const fetchLimit = Math.max(maxCount * 3, 150);
     const q = query(
       collection(db, path),
       where('timestampMs', '>=', LEADERBOARD_RESET_MS),
       orderBy('timestampMs', 'desc'),
-      limit(maxCount)
+      limit(fetchLimit)
     );
     const snap = await getDocs(q);
-    return snap.docs
+    const filtered = snap.docs
       .map((d) => ({
         id: d.id,
         ...(d.data() as Omit<GlobalScoreEntry, 'id'>),
@@ -655,7 +754,9 @@ export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScor
         (entry) =>
           entry.playerCode !== DEVELOPER_PLAYER_CODE &&
           (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS
-      )
+      );
+    return deduplicateBestScoresByUid(filtered, 'score')
+      .sort((a, b) => b.timestampMs - a.timestampMs)
       .slice(0, maxCount);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -680,7 +781,7 @@ export async function fetchMyCloudScores(uid: string): Promise<GlobalScoreEntry[
           entry.playerCode !== DEVELOPER_PLAYER_CODE &&
           (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS
       );
-    return list.sort((a, b) => b.timestampMs - a.timestampMs);
+    return deduplicateBestScoresByUid(list, 'score');
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -716,6 +817,47 @@ export async function purgePreResetScores(): Promise<number> {
     if (targets.length === 0) return 0;
     await Promise.all(targets.map((d) => deleteDoc(doc(db, path, d.id))));
     return targets.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deduplicateGlobalScoresAdmin(): Promise<number> {
+  if (!isDeveloperUser(auth.currentUser)) {
+    return 0;
+  }
+  const path = 'scores';
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, path),
+        where('timestampMs', '>=', LEADERBOARD_RESET_MS),
+        orderBy('timestampMs', 'desc'),
+        limit(400)
+      )
+    );
+    const byPlayerMode = new Map<string, GlobalScoreEntry[]>();
+    snap.docs.forEach((d) => {
+      const data = d.data() as Omit<GlobalScoreEntry, 'id'>;
+      const entry: GlobalScoreEntry = { id: d.id, ...data };
+      const groupKey = `${entry.uid || entry.playerCode || d.id}::${entry.mode || 'infinite'}`;
+      const bucket = byPlayerMode.get(groupKey);
+      if (bucket) bucket.push(entry);
+      else byPlayerMode.set(groupKey, [entry]);
+    });
+
+    const toDelete: string[] = [];
+    byPlayerMode.forEach((group) => {
+      if (group.length <= 1) return;
+      group.sort((a, b) => compareLeaderboardEntries(a, b, 'score'));
+      for (let i = 1; i < group.length; i++) {
+        toDelete.push(group[i].id);
+      }
+    });
+
+    if (toDelete.length === 0) return 0;
+    await Promise.all(toDelete.map((id) => deleteDoc(doc(db, path, id))));
+    return toDelete.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

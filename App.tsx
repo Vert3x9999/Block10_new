@@ -68,6 +68,7 @@ import {
   INFINITE_ELEMENT_LABELS,
   applyInfiniteTurnStep,
   getInfiniteStageConfig,
+  getInfiniteScoreMultiplier,
 } from './utils/infiniteEscalation';
 import {
   getTodayDateKey,
@@ -107,6 +108,7 @@ import {
   migrateDeveloperAccountToZero,
   purgeDeveloperScores,
   purgePreResetScores,
+  deduplicateGlobalScoresAdmin,
   signInWithGoogle,
   signOutPlayer,
   formatFirebaseAuthError,
@@ -1516,9 +1518,10 @@ const App: React.FC = () => {
         const cloudSave = await loadUserCloudSave(user.uid);
 
         if (isDevAccount) {
-          // Ensure any previously recorded developer or pre-reset scores are purged from the global leaderboard
+          // Ensure any previously recorded developer, pre-reset, or duplicate scores are purged from the global leaderboard
           purgeDeveloperScores(user.uid).catch(() => {});
           purgePreResetScores().catch(() => {});
+          deduplicateGlobalScoresAdmin().catch(() => {});
 
           // Exclusive Developer Account Mode: All 100 levels 3-crowned, all souvenirs, all items maxed
           const fullProgress = buildDeveloperFullProgress();
@@ -3604,7 +3607,8 @@ const App: React.FC = () => {
 
       const isFeverActive = feverTurnsLeft > 0;
       const feverMult = isFeverActive ? 1.5 : 1;
-      const placementPoints = Math.floor(justPlaced.length * 30 * feverMult);
+      const infinitePaceMult = gameMode === 'infinite' ? getInfiniteScoreMultiplier(score) : 1;
+      const placementPoints = Math.floor(justPlaced.length * 30 * feverMult * infinitePaceMult);
       const scoreAfterPlacement = score + placementPoints;
       const nextMovesPlayed = movesPlayed + 1;
       const nextBlocksPlaced = blocksPlaced + justPlaced.length;
@@ -3692,14 +3696,15 @@ const App: React.FC = () => {
 
         const activePet = cosmeticLoadout.pet;
         const perfectClear = isBoardPerfectClear(resolution.grid);
-        const perfectBonus = perfectClear ? Math.floor(5000 * feverMult) : 0;
+        const perfectBonus = perfectClear ? Math.floor(5000 * feverMult * infinitePaceMult) : 0;
         const baseLineBonus =
           totalLines * 2000 + (totalLines > 1 ? (totalLines - 1) * 1000 : 0);
         const comboMultiplier = 1 + (newCombo - 1) * 0.35;
         let earned =
           Math.floor(
             (baseLineBonus * comboMultiplier * resolution.prismMultiplier + resolution.bonusScore) *
-              feverMult
+              feverMult *
+              infinitePaceMult
           ) + perfectBonus;
 
         // Gentle, balanced Companion Pet Passive Skills!

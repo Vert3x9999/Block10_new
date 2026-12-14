@@ -51,6 +51,23 @@ const PHOTO_BG_MAP: Record<StyleThemeId, string> = {
   sanrio_allstars: '/themes/sanrio_allstars-bg.webp',
 };
 
+const MOBILE_PHOTO_BG_MAP: Record<StyleThemeId, string> = {
+  toybox: '/themes/mobile/toybox-bg-mobile.webp',
+  nordic: '/themes/mobile/nordic-bg-mobile.webp',
+  matcha: '/themes/mobile/matcha-bg-mobile.webp',
+  sunset: '/themes/mobile/sunset-bg-mobile.webp',
+  nebula: '/themes/mobile/nebula-bg-mobile.webp',
+  cinnamoroll: '/themes/mobile/cinnamoroll-bg-mobile.webp',
+  mymelody: '/themes/mobile/mymelody-bg-mobile.webp',
+  kuromi: '/themes/mobile/kuromi-bg-mobile.webp',
+  pompompurin: '/themes/mobile/pompompurin-bg-mobile.webp',
+  pochacco: '/themes/mobile/pochacco-bg-mobile.webp',
+  hangyodon: '/themes/mobile/hangyodon-bg-mobile.webp',
+  hellokitty: '/themes/mobile/hellokitty-bg-mobile.webp',
+  badtzmaru: '/themes/mobile/badtzmaru-bg-mobile.webp',
+  sanrio_allstars: '/themes/mobile/sanrio_allstars-bg-mobile.webp',
+};
+
 /* Lightweight Shared SVG Primitives (100% GPU compositor animations, zero blur filters) */
 const SparkleSvg: React.FC<{ color: string; className?: string; delay?: string }> = ({
   color,
@@ -415,9 +432,8 @@ function renderThemeAmbientLayer(
 
 /**
  * Calibrated Dual-Viewport Living Studio Backdrop:
- * - Desktop (`md:`+): Full-bleed panoramic diorama with slow ambient drift.
- * - Mobile (`< 768px`): Crisp gradient + breathing motion (`animate-backdrop-mobile-breathe`)
- *   and bottom-anchored framing for character corners.
+ * - Desktop (`md:`+): Full-bleed 16:9 panoramic diorama with slow ambient drift.
+ * - Mobile (`< 768px`): Dedicated native 9:16 portrait artwork via `<picture>` (zero seams, balanced top & bottom framing!).
  * - All 14 themes feature bespoke GPU-compositor-only ambient motion on BOTH desktop and mobile.
  */
 const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
@@ -427,6 +443,7 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
 }) => {
   const id = normalizeStyleTheme(bgTheme);
   const photoBg = PHOTO_BG_MAP[id] || '/themes/toybox-bg.webp';
+  const mobilePhotoBg = MOBILE_PHOTO_BG_MAP[id] || '/themes/mobile/toybox-bg-mobile.webp';
   const isPlaying = viewMode === 'game';
   const nativeDark = id === 'nebula' || id === 'kuromi' || id === 'badtzmaru';
   const isDark = uiMode ? uiMode === 'dark' : nativeDark;
@@ -443,44 +460,22 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       style={{ background: bgGradient }}
     >
-      {/* Desktop Widescreen Full Diorama Stage */}
-      <img
-        src={photoBg}
-        alt=""
-        decoding="async"
-        className={`hidden md:block absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 animate-backdrop-drift-slow ${
-          isNebulaSunEasterEgg ? 'opacity-28 saturate-150 brightness-125 mix-blend-soft-light' : 'opacity-95'
-        } ${isPlaying ? 'scale-[1.03]' : 'scale-100'}`}
-      />
-
-      {/* Mobile Portrait Framing with Smooth Breathing Motion */}
-      {id === 'toybox' || id === 'nordic' || id === 'matcha' || id === 'sunset' || id === 'nebula' ? (
+      {/* Full-Bleed Dual-Orientation Living Backdrop (9:16 Native Portrait on Mobile, 16:9 Panorama on Desktop) */}
+      <picture className="absolute inset-0 block w-full h-full">
+        <source media="(max-width: 767px)" srcSet={mobilePhotoBg} />
         <img
           src={photoBg}
           alt=""
           decoding="async"
-          className={`md:hidden absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 animate-backdrop-mobile-breathe ${
-            isNebulaSunEasterEgg ? 'opacity-30 saturate-150 brightness-125 mix-blend-soft-light' : 'opacity-92'
-          }`}
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 animate-backdrop-responsive ${
+            isNebulaSunEasterEgg
+              ? 'opacity-30 saturate-150 brightness-125 mix-blend-soft-light'
+              : isDark
+              ? 'opacity-92 md:opacity-95'
+              : 'opacity-96 md:opacity-95'
+          } ${isPlaying ? 'scale-[1.03]' : 'scale-100'}`}
         />
-      ) : (
-        <div
-          className="md:hidden absolute inset-x-0 bottom-0 h-[56dvh] flex items-end justify-center overflow-hidden"
-          style={{
-            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
-            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
-          }}
-        >
-          <img
-            src={photoBg}
-            alt=""
-            decoding="async"
-            className={`w-[122%] max-w-none h-auto object-contain object-bottom animate-backdrop-mobile-breathe ${
-              isDark ? 'opacity-82' : 'opacity-95'
-            }`}
-          />
-        </div>
-      )}
+      </picture>
 
       {/* Subtle Readability Contrast Veil */}
       <div
@@ -490,7 +485,7 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
             ? 'radial-gradient(circle at 80% 16%, rgba(254,240,138,0.48) 0%, rgba(255,251,235,0.12) 48%, rgba(224,231,255,0.22) 100%)'
             : isDark
             ? 'radial-gradient(circle at 50% 42%, rgba(9,13,30,0.24) 0%, rgba(7,10,22,0.58) 100%)'
-            : 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 52%, rgba(255,255,255,0.18) 100%)',
+            : 'linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 52%, rgba(255,255,255,0.16) 100%)',
         }}
       />
 

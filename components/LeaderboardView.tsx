@@ -38,6 +38,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   purgePreResetScores,
+  deduplicateGlobalScoresAdmin,
+  deduplicateBestScoresByUid,
   DEVELOPER_PLAYER_CODE,
 } from '../utils/firebase';
 import { t } from '../utils/translations';
@@ -327,13 +329,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   }, [topScores]);
 
   const sortedTopScores = useMemo(() => {
-    const copy = [...topScores];
-    if (topSort === 'maxCombo') {
-      copy.sort((a, b) => (b.maxCombo || 0) - (a.maxCombo || 0) || b.score - a.score);
-    } else if (topSort === 'linesCleared') {
-      copy.sort((a, b) => b.linesCleared - a.linesCleared || b.score - a.score);
-    }
-    return copy;
+    return deduplicateBestScoresByUid(topScores, topSort);
   }, [topScores, topSort]);
 
   const myBestRankIdx =
@@ -354,11 +350,12 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     setPurgingPreReset(true);
     setPurgeNotice(null);
     try {
-      const deleted = await purgePreResetScores();
+      const deletedOld = await purgePreResetScores();
+      const deletedDupes = await deduplicateGlobalScoresAdmin();
       setPurgeNotice(
         lang === 'zh'
-          ? `已永久清除 ${deleted} 筆重置前舊測試分數紀錄。`
-          : `Deleted ${deleted} pre-reset test score record(s).`
+          ? `已清除 ${deletedOld} 筆舊測試紀錄、${deletedDupes} 筆同帳號重複低分紀錄。`
+          : `Deleted ${deletedOld} pre-reset record(s) and ${deletedDupes} duplicate lower score(s).`
       );
       await refreshTabData(tab);
     } catch {
@@ -512,9 +509,9 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col min-h-screen w-full max-w-3xl mx-auto px-4 py-5 pb-24">
+    <div className="flex flex-col min-h-screen w-full max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-24">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-5">
+      <div className="flex items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-5">
         <button
           onClick={onBack}
           className="w-11 h-11 flex items-center justify-center rounded-xl bg-white dark:bg-[#131722] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0"
@@ -541,14 +538,14 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         </button>
       </div>
 
-      {/* Developer-only Pre-Reset Cleanup Strip */}
+      {/* Developer-only Pre-Reset & Duplicate Cleanup Strip */}
       {isDevAccount && (
         <div className="mb-3.5 p-3 rounded-2xl bg-rose-500/10 border border-rose-400/40 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-bold text-rose-700 dark:text-rose-200">
             {purgeNotice ||
               (lang === 'zh'
-                ? '開發者維護：清除重置前的舊測試雲端分數'
-                : 'Dev Maintenance: Purge pre-reset test scores')}
+                ? '開發者維護：清理重置前舊紀錄與同帳號重複低分'
+                : 'Dev Maintenance: Purge old test & duplicate lower scores')}
           </span>
           <button
             type="button"
@@ -561,8 +558,8 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               {purgingPreReset
                 ? '...'
                 : lang === 'zh'
-                ? '清除舊測試分數'
-                : 'Purge Test Scores'}
+                ? '清理舊與重複紀錄'
+                : 'Purge Old & Duplicates'}
             </span>
           </button>
         </div>
@@ -626,8 +623,8 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
       {/* Server Hall of Fame Highlights (Global Top Tab) */}
       {tab === 'top' && serverHallOfFame && (
-        <div className="mb-4 grid grid-cols-3 gap-2.5">
-          <div className="p-3 rounded-2xl bg-white dark:bg-[#131722] border border-amber-400/35 flex flex-col gap-1">
+        <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-2.5">
+          <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#131722] border border-amber-400/35 flex flex-col gap-1">
             <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
               <Trophy size={13} /> {t('best', lang)}
             </span>
@@ -913,13 +910,13 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 <div key={entry.id}>
                   <div
                     onClick={() => setExpandedRowId(isExpanded ? null : entry.id)}
-                    className={`flex items-center justify-between px-4 py-3.5 gap-2.5 cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03] ${
+                    className={`flex items-center justify-between px-3 sm:px-4 py-3 sm:py-3.5 gap-2 sm:gap-2.5 cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03] ${
                       isMe ? 'bg-indigo-50/70 dark:bg-indigo-950/30' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-7 text-center font-mono text-xs font-bold tabular-nums shrink-0 ${
+                        className={`w-6 sm:w-7 text-center font-mono text-xs font-bold tabular-nums shrink-0 ${
                           tab === 'top' && idx === 0
                             ? 'text-amber-500'
                             : tab === 'top' && idx === 1
@@ -935,7 +932,7 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         uid={entry.uid}
                         nickname={entry.nickname}
                         avatarColor={entry.avatarColor}
-                        sizeClass="w-9 h-9"
+                        sizeClass="w-8 h-8 sm:w-9 sm:h-9"
                         textClass="text-xs"
                       />
                       <div className="min-w-0 flex-1">
@@ -961,8 +958,8 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono font-extrabold text-base tabular-nums text-slate-900 dark:text-white">
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                      <span className="font-mono font-extrabold text-sm sm:text-base tabular-nums text-slate-900 dark:text-white">
                         {entry.score.toLocaleString()}
                       </span>
                       {tab === 'top' && idx === 0 && (

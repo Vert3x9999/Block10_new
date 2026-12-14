@@ -167,6 +167,15 @@ export function getInfiniteStageConfig(score: number): InfiniteStageConfig {
   return INFINITE_STAGES[0];
 }
 
+/**
+ * Moderate Infinite-Mode-only score pacing multiplier (scales +0.06x every 100k stage):
+ * 1.22x (0k) -> 1.28x (100k) -> 1.34x (200k) -> 1.40x (300k) -> 1.46x (400k) -> 1.52x (500k+).
+ */
+export function getInfiniteScoreMultiplier(score: number): number {
+  const stage = getInfiniteStageConfig(score).stage;
+  return Number((1.22 + stage * 0.06).toFixed(2));
+}
+
 function countOpen2x2Pockets(grid: GridType): number {
   let count = 0;
   for (let r = 0; r < BOARD_SIZE - 1; r++) {
@@ -316,6 +325,40 @@ function findHelperCandidates(grid: GridType): Position[] {
   return interior.length > 0 ? interior : anyEmpty;
 }
 
+/**
+ * When Stone Pillars exist on the board, prefer spawning Bombs inside their 3x3 blast reach
+ * (Chebyshev distance === 1) so careful human play can reliably counter stones at 300k-500k+.
+ */
+function findBombCandidates(grid: GridType): Position[] {
+  const stones: Position[] = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      if (grid[r][c].special === 'stone') {
+        stones.push({ r, c });
+      }
+    }
+  }
+  if (stones.length > 0) {
+    const blastReachable: Position[] = [];
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        const cell = grid[r][c];
+        if (isCellFilled(cell) || cell.special) continue;
+        const nearStone = stones.some(
+          (s) => Math.max(Math.abs(r - s.r), Math.abs(c - s.c)) === 1
+        );
+        if (nearStone) {
+          blastReachable.push({ r, c });
+        }
+      }
+    }
+    if (blastReachable.length > 0) {
+      return blastReachable;
+    }
+  }
+  return findHelperCandidates(grid);
+}
+
 function pickWeightedElement(
   entries: { type: Exclude<SpecialCellType, 'hourglass'>; weight: number; positions: Position[] }[]
 ): { type: Exclude<SpecialCellType, 'hourglass'>; pos: Position } | null {
@@ -409,6 +452,7 @@ export function applyInfiniteTurnStep(
     const open3x3 = countOpen3x3Pockets(nextGrid);
     const totalHazards = counts.stone + counts.frost + counts.void;
     const helperPositions = findHelperCandidates(nextGrid);
+    const bombPositions = findBombCandidates(nextGrid);
 
     if (fillRatio >= 0.56 || open3x3 < 2) {
       // Fairness Relief: when board is crowded or open 3x3 pockets dwindle, NEVER spawn blocking hazards — deal Bomb or Prism instead!
@@ -417,7 +461,7 @@ export function applyInfiniteTurnStep(
           type: 'bomb' as const,
           weight:
             stageConfig.elements.includes('bomb') && counts.bomb < stageConfig.maxBomb ? 50 : 0,
-          positions: helperPositions,
+          positions: bombPositions,
         },
         {
           type: 'prism' as const,
@@ -476,7 +520,7 @@ export function applyInfiniteTurnStep(
           type: 'bomb' as const,
           weight:
             stageConfig.elements.includes('bomb') && counts.bomb < stageConfig.maxBomb ? 22 : 0,
-          positions: helperPositions,
+          positions: bombPositions,
         },
         {
           type: 'prism' as const,

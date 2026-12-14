@@ -55,14 +55,21 @@ export function preloadAllSanrioAssets(): void {
   warmUrl('/tiles/nebula/sun.webp');
   warmUrl('/tiles/nebula/moon.webp');
 
-  // Priority 2: Warm animated eye/blink/happy layers & official Sanrio backdrops cleanly right after first paint
+  // Priority 2: Warm animated eye/blink/happy layers & viewport-matched Sanrio backdrops right after first paint
   const warmAnimLayers = () => {
+    const isMobileViewport =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 767px)').matches;
+    const bgPath = (name: string) =>
+      isMobileViewport ? `/themes/mobile/${name}-bg-mobile.webp` : `/themes/${name}-bg.webp`;
+
     for (const cid of SANRIO_CHARACTER_IDS) {
       warmUrl(`/tiles/${cid}/head_base.webp`);
       warmUrl(`/tiles/${cid}/head_eyes.webp`);
       warmUrl(`/tiles/${cid}/head_blink.webp`);
       warmUrl(`/tiles/${cid}/head_happy.webp`);
-      warmUrl(`/themes/${cid}-bg.webp`);
+      warmUrl(bgPath(cid));
       const cRig = COLLECTOR_LIVE2D_RIGS[cid];
       if (cRig) {
         warmUrl(cRig.baseSrc);
@@ -73,8 +80,8 @@ export function preloadAllSanrioAssets(): void {
         if (cRig.happySrc) warmUrl(cRig.happySrc);
       }
     }
-    warmUrl('/themes/gacha-machine-bg.webp');
-    warmUrl('/themes/sanrio_allstars-bg.webp');
+    warmUrl(bgPath('gacha-machine'));
+    warmUrl(bgPath('sanrio_allstars'));
   };
 
   const win = window as Window & { requestIdleCallback?: (cb: () => void) => void };

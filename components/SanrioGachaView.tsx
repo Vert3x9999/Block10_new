@@ -644,28 +644,15 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
             'linear-gradient(160deg, #D5F2FF 0%, #FFFDF7 48%, #FFE3F1 84%, #EDE9FE 100%)',
         }}
       >
-        <img
-          src="/themes/gacha-machine-bg.webp"
-          alt=""
-          decoding="async"
-          className="hidden md:block absolute inset-0 w-full h-full object-cover object-center opacity-95 animate-backdrop-drift-slow"
-        />
-        <div
-          className="md:hidden absolute inset-x-0 bottom-0 h-[56dvh] flex items-end justify-center overflow-hidden"
-          style={{
-            WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
-            maskImage:
-              'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 34%, black 68%)',
-          }}
-        >
+        <picture className="absolute inset-0 block w-full h-full">
+          <source media="(max-width: 767px)" srcSet="/themes/mobile/gacha-machine-bg-mobile.webp" />
           <img
             src="/themes/gacha-machine-bg.webp"
             alt=""
             decoding="async"
-            className="w-[120%] max-w-none h-auto object-contain object-bottom opacity-95 animate-backdrop-mobile-breathe"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-95 animate-backdrop-responsive"
           />
-        </div>
+        </picture>
         <div
           className="absolute inset-0"
           style={{

@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #0c1222;
@@ -390,8 +395,8 @@
 
 /* Live Scene Backdrop & Sanrio Live2D Companion GPU Animations */
 @keyframes backdrop-drift-slow {
-  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
-  50% { transform: translate3d(18px, -12px, 0) scale(1.03); }
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1.03); }
+  50% { transform: translate3d(14px, -10px, 0) scale(1.06); }
 }
 @keyframes backdrop-drift-alt {
   0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0deg); }
@@ -411,8 +416,8 @@
   50% { transform: translate3d(-14px, -6px, 0) scaleY(1.06); }
 }
 @keyframes backdrop-mobile-breathe {
-  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
-  50% { transform: translate3d(0px, -6px, 0) scale(1.028); }
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1.02); }
+  50% { transform: translate3d(0px, -6px, 0) scale(1.048); }
 }
 @keyframes backdrop-cloud-glide {
   0%, 100% { transform: translate3d(-14px, 0px, 0); }
@@ -497,6 +502,10 @@
 .animate-backdrop-twinkle { animation: backdrop-twinkle 4.2s ease-in-out infinite; }
 .animate-backdrop-wave { animation: backdrop-wave 10s ease-in-out infinite; }
 .animate-backdrop-mobile-breathe { animation: backdrop-mobile-breathe 11s ease-in-out infinite; }
+.animate-backdrop-responsive { animation: backdrop-mobile-breathe 11s ease-in-out infinite; }
+@media (min-width: 768px) {
+  .animate-backdrop-responsive { animation: backdrop-drift-slow 13s ease-in-out infinite; }
+}
 .animate-backdrop-cloud-glide { animation: backdrop-cloud-glide 15s ease-in-out infinite; }
 .animate-backdrop-petal-fall { animation: backdrop-petal-fall 9.5s ease-in-out infinite; }
 .animate-backdrop-bubble-rise { animation: backdrop-bubble-rise 7.8s ease-in-out infinite; }
