@@ -22,8 +22,11 @@ export const COSMETIC_LOADOUT_KEY = 'blockfit-cosmetic-loadout-v1';
 export const UNLOCKED_COSMETICS_KEY = 'blockfit-unlocked-cosmetics-v1';
 export const SANRIO_GACHA_STORAGE_KEY = 'blockfit-sanrio-gacha-v1';
 
+export type GachaRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR' | 'LR';
+
 export interface GachaSliceDefinition {
   id: GachaSliceId;
+  rarity: GachaRarity;
   baseWeight: number;
   isGrand?: boolean;
   labelZh: string;
@@ -34,22 +37,24 @@ export interface GachaSliceDefinition {
 }
 
 /**
- * 6-Slice Non-Repeating Escalating Roulette Table.
- * Base probability sum = 100 -> 1% Grand Prize -> 6% -> 15% -> 22% -> 26% -> 30%.
+ * 6-Slice Non-Repeating Escalating Gachapon Table.
+ * Ascending Prestige Tiers (starting at SR from Title upward): N (30%) -> R (26%) -> SR (22%) -> SSR (15%) -> UR (6%) -> LR (1%).
  */
 export const GACHA_SLICES: readonly GachaSliceDefinition[] = [
   {
     id: 'background',
+    rarity: 'LR',
     baseWeight: 1,
     isGrand: true,
     labelZh: '動態實景背景',
     labelEn: 'Animated Backdrop',
-    subZh: '1% 頭獎限定',
-    subEn: '1% Grand Prize',
+    subZh: '1% 傳說限定頭獎',
+    subEn: '1% LR Grand Prize',
     color: '#F59E0B',
   },
   {
     id: 'board',
+    rarity: 'UR',
     baseWeight: 6,
     labelZh: '角色專屬棋盤',
     labelEn: 'Styled Board',
@@ -59,6 +64,7 @@ export const GACHA_SLICES: readonly GachaSliceDefinition[] = [
   },
   {
     id: 'blocks',
+    rarity: 'SSR',
     baseWeight: 15,
     labelZh: '角色限定方塊',
     labelEn: 'Styled Blocks',
@@ -68,15 +74,17 @@ export const GACHA_SLICES: readonly GachaSliceDefinition[] = [
   },
   {
     id: 'title',
+    rarity: 'SR',
     baseWeight: 22,
     labelZh: '應援典藏稱號',
     labelEn: 'Collector Title',
-    subZh: '專屬角色徽記',
-    subEn: 'Pool Emblem',
+    subZh: '專屬外框稱號',
+    subEn: 'Framed Emblem',
     color: '#A855F7',
   },
   {
     id: 'ticket_refund',
+    rarity: 'R',
     baseWeight: 26,
     labelZh: '星願券 +1 · 功德 200',
     labelEn: '+1 Ticket & 200 Merit',
@@ -86,6 +94,7 @@ export const GACHA_SLICES: readonly GachaSliceDefinition[] = [
   },
   {
     id: 'powerup_pack',
+    rarity: 'N',
     baseWeight: 30,
     labelZh: '全道具 ×1 · 500 金幣',
     labelEn: 'All Tools ×1 & 500 Coins',

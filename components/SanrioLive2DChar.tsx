@@ -4,8 +4,8 @@ import { getLive2DRig } from '../utils/hybridRigManifest';
 import { retryImageOnError } from '../utils/sanrioPreloader';
 
 export type Live2DMood = 'idle' | 'happy' | 'talking';
-export type Live2DForceExpression = 'auto' | 'blink' | 'wink' | 'happy';
-type BlinkPhase = 'open' | 'half' | 'closed' | 'wink';
+export type Live2DForceExpression = 'auto' | 'blink' | 'wink' | 'glance' | 'happy';
+type BlinkPhase = 'open' | 'half' | 'closed' | 'wink' | 'glance';
 
 interface SanrioLive2DCharProps {
   charId: SanrioCharacterId;
@@ -58,8 +58,26 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           scheduleNext();
           return;
         }
+        if (rig.idleMode === 'glance_only' && rig.glanceSrc) {
+          setBlink('glance');
+          t3 = window.setTimeout(() => {
+            if (cancelled) return;
+            setBlink('open');
+            scheduleNext();
+          }, 760);
+          return;
+        }
+        if (rig.idleMode === 'wink_and_blink' && rig.winkSrc && rig.blinkSrc) {
+          const useWink = Math.random() < 0.56;
+          setBlink(useWink ? 'wink' : 'closed');
+          t3 = window.setTimeout(() => {
+            if (cancelled) return;
+            setBlink('open');
+            scheduleNext();
+          }, useWink ? 920 : 145);
+          return;
+        }
         if (rig.blinkSrc) {
-          // Characters with a dedicated single-eye `winkSrc` mix natural winks (~40%) and blinks (~60%)
           const useWink = Boolean(rig.winkSrc) && Math.random() < 0.42;
           setBlink(useWink ? 'wink' : 'closed');
           t3 = window.setTimeout(() => {
@@ -94,7 +112,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
       if (t3) window.clearTimeout(t3);
       if (t4) window.clearTimeout(t4);
     };
-  }, [animated, mood, forceExpression, charId, skin, rig.blinkSrc, rig.winkSrc]);
+  }, [animated, mood, forceExpression, charId, skin, rig.idleMode, rig.blinkSrc, rig.winkSrc, rig.glanceSrc]);
 
   const isHappy = forceExpression === 'happy' || (forceExpression === 'auto' && mood === 'happy');
   const effectivePhase: BlinkPhase =
@@ -104,8 +122,16 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
       ? rig.winkSrc
         ? 'wink'
         : 'closed'
+      : forceExpression === 'glance'
+      ? rig.glanceSrc
+        ? 'glance'
+        : 'open'
       : blink;
-  const showOpenEyes = !isHappy && effectivePhase !== 'closed' && effectivePhase !== 'wink';
+  const showOpenEyes =
+    !isHappy &&
+    effectivePhase !== 'closed' &&
+    effectivePhase !== 'wink' &&
+    effectivePhase !== 'glance';
   const hasBitmapExpressions = Boolean(rig.blinkSrc && rig.happySrc);
   void interactive;
 
@@ -157,6 +183,18 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
       {hasBitmapExpressions && !isHappy && effectivePhase === 'wink' && rig.winkSrc && (
         <img
           src={rig.winkSrc}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={retryImageOnError}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
+        />
+      )}
+      {hasBitmapExpressions && !isHappy && effectivePhase === 'glance' && rig.glanceSrc && (
+        <img
+          src={rig.glanceSrc}
           alt=""
           aria-hidden="true"
           loading="eager"

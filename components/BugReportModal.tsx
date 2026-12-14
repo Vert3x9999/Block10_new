@@ -36,6 +36,7 @@ import {
   deleteBugReportAdmin,
   fetchAllAccountsAdmin,
   fetchBugReportsAdmin,
+  purgePreResetScores,
   submitBugReport,
   updateBugReportAdmin,
 } from '../utils/firebase';
@@ -181,6 +182,8 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
   // Developer Google Accounts Monitor state
   const [accounts, setAccounts] = useState<AdminAccountRecord[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [purgingOldScores, setPurgingOldScores] = useState(false);
+  const [purgeFeedback, setPurgeFeedback] = useState<string | null>(null);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [registryPending, setRegistryPending] = useState(false);
   const [accountQuery, setAccountQuery] = useState('');
@@ -245,12 +248,38 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
     }
   }, [isDeveloper]);
 
+  const handlePurgeOldScores = useCallback(async () => {
+    if (!isDeveloper || purgingOldScores) return;
+    setPurgingOldScores(true);
+    setPurgeFeedback(null);
+    try {
+      const deleted = await purgePreResetScores();
+      setPurgeFeedback(
+        deleted > 0
+          ? lang === 'zh'
+            ? `已永久清除 ${deleted} 筆重置前舊紀錄！`
+            : `Permanently purged ${deleted} pre-reset score records!`
+          : lang === 'zh'
+          ? '雲端已無重置前舊紀錄 ✓'
+          : 'Cloud scores already clean ✓'
+      );
+      await loadAdminAccounts();
+    } catch {
+      setPurgeFeedback(
+        lang === 'zh' ? '清除失敗，請稍後再試' : 'Failed to purge old scores'
+      );
+    } finally {
+      setPurgingOldScores(false);
+    }
+  }, [isDeveloper, purgingOldScores, lang, loadAdminAccounts]);
+
   useEffect(() => {
     if (!isOpen) return;
     setSubmitError(null);
     if (isDeveloper && activeTab === 'admin') {
       void loadAdminReports();
     } else if (isDeveloper && activeTab === 'accounts') {
+      purgePreResetScores().catch(() => 0);
       void loadAdminAccounts();
     }
   }, [isOpen, isDeveloper, activeTab, loadAdminReports, loadAdminAccounts]);
@@ -567,6 +596,16 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
                     ))}
                     <button
                       type="button"
+                      onClick={() => void handlePurgeOldScores()}
+                      disabled={purgingOldScores || loadingAccounts}
+                      className="h-9 px-2.5 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-400/40 text-rose-700 dark:text-rose-300 text-[11px] font-extrabold inline-flex items-center gap-1 disabled:opacity-50"
+                      title={lang === 'zh' ? '永久刪除重置前雲端舊分數' : 'Delete pre-reset scores'}
+                    >
+                      <Trash2 size={12} />
+                      <span>{lang === 'zh' ? '清除舊紀錄' : 'Purge Old'}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void loadAdminAccounts()}
                       disabled={loadingAccounts}
                       className={`h-9 w-9 rounded-xl flex items-center justify-center ${themeCls.iconBtn}`}
@@ -576,6 +615,12 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {purgeFeedback && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/40 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    {purgeFeedback}
+                  </div>
+                )}
 
                 {/* Accounts List */}
                 {loadingAccounts && accounts.length === 0 ? (
@@ -672,7 +717,9 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
                                 <Crown size={11} /> {acc.totalCrowns}
                               </span>
                               <span className="text-sky-600 dark:text-sky-300">
-                                {lang === 'zh' ? '分' : 'Best'} {acc.bestScore.toLocaleString()}
+                                {lang === 'zh'
+                                  ? `最高 ${acc.bestScore.toLocaleString()} 分`
+                                  : `Best ${acc.bestScore.toLocaleString()}`}
                               </span>
                               <span className="opacity-70">
                                 {lang === 'zh' ? '功德' : 'Merit'} {acc.totalMerit.toLocaleString()}

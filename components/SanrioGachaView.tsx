@@ -31,6 +31,7 @@ import {
 } from '../constants';
 import {
   GACHA_SLICES,
+  GachaRarity,
   SANRIO_CHARACTER_META,
   countClaimableMissions,
   countCompletedSanrioPools,
@@ -89,57 +90,51 @@ interface TankCapsuleBody {
   r: number;
   color: string;
   isGrand: boolean;
-  isFiller: boolean;
-  sliceId?: GachaSliceId;
+  rarity: GachaRarity;
+  sliceId: GachaSliceId;
 }
 
 const TANK_W = 248;
 const TANK_H = 194;
-const TANK_CAP_COUNT = 14;
-const CAPSULE_RADIUS = 20;
+const CAPSULE_RADIUS = 29;
 
-const FILLER_PALETTE = [
-  '#F9A8D4',
-  '#BAE6FD',
-  '#FDE68A',
-  '#DDD6FE',
-  '#FED7AA',
-  '#A7F3D0',
-  '#FBCFE8',
-  '#C7D2FE',
-];
+const RARITY_BADGE_STYLE: Record<GachaRarity, string> = {
+  LR: 'bg-gradient-to-r from-amber-400 via-pink-500 to-rose-500 text-white shadow-sm ring-1 ring-amber-200/80',
+  UR: 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-sm',
+  SSR: 'bg-gradient-to-r from-violet-500 to-sky-500 text-white shadow-sm',
+  SR: 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white',
+  R: 'bg-emerald-500 text-white',
+  N: 'bg-slate-500 text-white',
+};
 
 /**
- * Photorealistic 2-Tone Split Japanese Gachapon Polycarbonate Capsule
+ * Photorealistic 2-Tone Split Japanese Gachapon Polycarbonate Capsule (6 Big Prize Spheres Only!)
  */
 const CapsuleBall: React.FC<{
   color: string;
   sizePx?: number;
   className?: string;
   isGrand?: boolean;
-  isFiller?: boolean;
-}> = ({ color, sizePx = 40, className = '', isGrand = false, isFiller = false }) => (
+  rarity?: GachaRarity;
+}> = ({ color, sizePx = 58, className = '', isGrand = false, rarity }) => (
   <div
     className={`relative rounded-full select-none overflow-hidden ${className}`}
     style={{
       width: `${sizePx}px`,
       height: `${sizePx}px`,
       boxShadow: isGrand
-        ? '0 4px 14px rgba(245, 158, 11, 0.55), inset 0 -3px 6px rgba(15, 23, 42, 0.28), 0 0 0 2px #FDE047'
-        : isFiller
-        ? '0 3px 8px rgba(15, 23, 42, 0.2), inset 0 -2px 5px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(255,255,255,0.75)'
-        : '0 4px 10px rgba(15, 23, 42, 0.25), inset 0 -3px 6px rgba(15, 23, 42, 0.22), 0 0 0 1.5px rgba(255,255,255,0.88)',
-      opacity: isFiller ? 0.9 : 1,
+        ? '0 6px 16px rgba(245, 158, 11, 0.58), inset 0 -4px 7px rgba(15, 23, 42, 0.28), 0 0 0 2.5px #FDE047'
+        : '0 5px 12px rgba(15, 23, 42, 0.24), inset 0 -4px 7px rgba(15, 23, 42, 0.2), 0 0 0 2px rgba(255,255,255,0.9)',
     }}
   >
     {/* Top Translucent Polycarbonate Colored Shell */}
     <div
       className="absolute inset-x-0 top-0 h-[52%]"
       style={{
-        background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,0.68) 0%, ${color}ee 42%, ${color} 100%)`,
+        background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,0.72) 0%, ${color}ee 42%, ${color} 100%)`,
       }}
     />
-    {/* Bottom Pearl Frosted Translucent Hemisphere with Subtle Toy Silhouette */}
+    {/* Bottom Pearl Frosted Translucent Hemisphere with Soft Enclosed Prize Silhouette */}
     <div
       className="absolute inset-x-0 bottom-0 h-[48%]"
       style={{
@@ -147,35 +142,36 @@ const CapsuleBall: React.FC<{
           'radial-gradient(circle at 50% 62%, #FFFFFF 0%, #F1F5F9 58%, #CBD5E1 100%)',
       }}
     >
-      {/* Subtle enclosed prize silhouette inside frosted bottom shell */}
-      {!isFiller && (
-        <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[44%] h-[44%] rounded-full opacity-25 blur-[0.4px]"
-          style={{ backgroundColor: color }}
-        />
-      )}
+      <div
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[44%] h-[44%] rounded-full opacity-25"
+        style={{ backgroundColor: color }}
+      />
     </div>
     {/* Brushed Equator Clasp Rim & Micro Seam */}
     <div
-      className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[3.5px]"
+      className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[4px]"
       style={{
         background: isGrand
           ? 'linear-gradient(90deg, #F59E0B, #FEF08A, #D97706)'
-          : 'linear-gradient(90deg, rgba(148,163,184,0.35), rgba(255,255,255,0.85), rgba(148,163,184,0.45))',
+          : 'linear-gradient(90deg, rgba(148,163,184,0.35), rgba(255,255,255,0.9), rgba(148,163,184,0.45))',
         boxShadow: 'inset 0 1px 0 rgba(0,0,0,0.22)',
       }}
     />
     {/* Dual Curved Studio Glass Specular Glints */}
     <div
-      className="pointer-events-none absolute top-[11%] left-[15%] w-[36%] h-[21%] rounded-full bg-white/80"
+      className="pointer-events-none absolute top-[11%] left-[15%] w-[36%] h-[20%] rounded-full bg-white/80"
       style={{ transform: 'rotate(-22deg)' }}
     />
     <div
       className="pointer-events-none absolute top-[28%] right-[16%] w-[14%] h-[11%] rounded-full bg-white/55"
     />
-    {isGrand && (
-      <span className="absolute inset-x-0 top-[14%] text-center text-[10px] font-black text-amber-950 drop-shadow-[0_1px_1px_rgba(255,255,255,0.95)] leading-none">
-        ★
+    {rarity && (
+      <span
+        className={`absolute inset-x-0 bottom-[13%] text-center text-[9.5px] font-black tracking-tight leading-none ${
+          isGrand ? 'text-amber-600' : 'text-slate-600/85'
+        }`}
+      >
+        {isGrand ? '★LR' : rarity}
       </span>
     )}
   </div>
@@ -256,7 +252,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
 
   useEffect(() => () => clearTimers(), []);
 
-  // --- Real-Time 60fps 2D Physics Tank Simulation (14 Capsules, Zero-Idle CPU) ---
+  // --- Real-Time 60fps 2D Physics Tank Simulation (Up to 6 Big Prize Capsules, Zero Filler Clutter) ---
   const remainingCount = GACHA_SLICES.length - poolProgress.claimedSlices.length;
   const tankDescriptors = useMemo(() => {
     const claimedSet = new Set(poolProgress.claimedSlices);
@@ -267,30 +263,14 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
           pendingSlice?.sliceId === s.id &&
           (animPhase === 'crank' || animPhase === 'tumble'))
     );
-    const descriptors: { id: string; color: string; isGrand: boolean; isFiller: boolean; sliceId?: GachaSliceId }[] =
-      activePrizeSlices.map((s) => ({
-        id: `prize-${s.id}`,
-        color: s.color,
-        isGrand: Boolean(s.isGrand),
-        isFiller: false,
-        sliceId: s.id,
-      }));
-    const fillerNeeded = Math.max(0, TANK_CAP_COUNT - descriptors.length);
-    for (let i = 0; i < fillerNeeded; i++) {
-      descriptors.push({
-        id: `filler-${i}`,
-        color:
-          i === 0
-            ? charMeta.accentHex
-            : i === 1
-            ? charMeta.secondaryHex
-            : FILLER_PALETTE[i % FILLER_PALETTE.length],
-        isGrand: false,
-        isFiller: true,
-      });
-    }
-    return descriptors;
-  }, [poolProgress.claimedSlices, isDispensing, pendingSlice, animPhase, charMeta.accentHex, charMeta.secondaryHex]);
+    return activePrizeSlices.map((s) => ({
+      id: `prize-${s.id}`,
+      color: s.color,
+      isGrand: Boolean(s.isGrand),
+      rarity: s.rarity,
+      sliceId: s.id,
+    }));
+  }, [poolProgress.claimedSlices, isDispensing, pendingSlice, animPhase]);
 
   const physicsBodiesRef = useRef<TankCapsuleBody[]>([]);
   const capsuleDomRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -465,7 +445,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
     rafRef.current = window.requestAnimationFrame(tick);
   }, [stepPhysicsFrame, syncDomTransforms]);
 
-  // Initialize / Re-pack tank capsules cleanly whenever pool or descriptors change
+  // Initialize / Re-pack 6 big prize capsules cleanly whenever pool or descriptors change
   useEffect(() => {
     const prevById = new Map(physicsBodiesRef.current.map((b) => [b.id, b]));
     physicsBodiesRef.current = tankDescriptors.map((desc, idx) => {
@@ -475,25 +455,26 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
           ...existing,
           color: desc.color,
           isGrand: desc.isGrand,
-          isFiller: desc.isFiller,
+          rarity: desc.rarity,
+          r: CAPSULE_RADIUS,
           vy: existing.vy - 35,
         };
       }
-      const cols = 4;
+      const cols = 3;
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       return {
         id: desc.id,
-        x: 38 + col * 54 + (row % 2 === 1 ? 18 : 0) + (Math.random() - 0.5) * 8,
-        y: TANK_H - 26 - row * 38,
-        vx: (Math.random() - 0.5) * 70,
-        vy: -40 - Math.random() * 80,
-        rot: (Math.random() - 0.5) * 60,
-        omega: (Math.random() - 0.5) * 90,
+        x: (row % 2 === 1 ? 58 : 48) + col * 72 + (Math.random() - 0.5) * 6,
+        y: TANK_H - 36 - row * 62,
+        vx: (Math.random() - 0.5) * 60,
+        vy: -30 - Math.random() * 60,
+        rot: (Math.random() - 0.5) * 45,
+        omega: (Math.random() - 0.5) * 70,
         r: CAPSULE_RADIUS,
         color: desc.color,
         isGrand: desc.isGrand,
-        isFiller: desc.isFiller,
+        rarity: desc.rarity,
         sliceId: desc.sliceId,
       };
     });
@@ -667,7 +648,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
           src="/themes/gacha-machine-bg.webp"
           alt=""
           decoding="async"
-          className="hidden md:block absolute inset-0 w-full h-full object-cover object-center opacity-95"
+          className="hidden md:block absolute inset-0 w-full h-full object-cover object-center opacity-95 animate-backdrop-drift-slow"
         />
         <div
           className="md:hidden absolute inset-x-0 bottom-0 h-[56dvh] flex items-end justify-center overflow-hidden"
@@ -682,7 +663,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
             src="/themes/gacha-machine-bg.webp"
             alt=""
             decoding="async"
-            className="w-[120%] max-w-none h-auto object-contain object-bottom opacity-95"
+            className="w-[120%] max-w-none h-auto object-contain object-bottom opacity-95 animate-backdrop-mobile-breathe"
           />
         </div>
         <div
@@ -693,6 +674,22 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
               : 'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.44), rgba(255,248,252,0.20))',
           }}
         />
+        {/* Celebratory Festive Starlight Sparkles for Gachapon Hall */}
+        <svg viewBox="0 0 24 24" className="animate-backdrop-twinkle absolute top-[10%] left-[8%] w-5 h-5 opacity-80">
+          <path d="M12 2l2.1 6.7L21 11l-6.9 2.3L12 20l-2.1-6.7L3 11l6.9-2.3z" fill="#F472B6" />
+        </svg>
+        <svg viewBox="0 0 24 24" className="animate-backdrop-twinkle absolute top-[14%] right-[10%] w-4 h-4 opacity-85" style={{ animationDelay: '1.1s' }}>
+          <path d="M12 2l2.1 6.7L21 11l-6.9 2.3L12 20l-2.1-6.7L3 11l6.9-2.3z" fill="#FACC15" />
+        </svg>
+        <svg viewBox="0 0 24 24" className="animate-backdrop-float-up absolute bottom-[22%] left-[7%] w-5 h-5 opacity-75">
+          <path d="M12 2l2.1 6.7L21 11l-6.9 2.3L12 20l-2.1-6.7L3 11l6.9-2.3z" fill="#38BDF8" />
+        </svg>
+        <svg viewBox="0 0 24 24" className="animate-backdrop-twinkle absolute top-[28%] left-[18%] w-3.5 h-3.5 opacity-70" style={{ animationDelay: '2.1s' }}>
+          <path d="M12 2l2.1 6.7L21 11l-6.9 2.3L12 20l-2.1-6.7L3 11l6.9-2.3z" fill="#A855F7" />
+        </svg>
+        <svg viewBox="0 0 24 24" className="animate-backdrop-float-up absolute bottom-[24%] right-[8%] w-5 h-5 opacity-75" style={{ animationDelay: '1.6s' }}>
+          <path d="M12 2l2.1 6.7L21 11l-6.9 2.3L12 20l-2.1-6.7L3 11l6.9-2.3z" fill="#F9A8D4" />
+        </svg>
       </div>
 
       {/* Foreground Content Workspace */}
@@ -913,7 +910,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 text-[10px] font-black text-rose-500 uppercase tracking-wide">
                           <Crown size={11} className="text-amber-500 fill-amber-400" />
-                          <span>{lang === 'zh' ? '1% SSR 動態典藏池' : '1% SSR COLLECTION'}</span>
+                          <span>{lang === 'zh' ? '1% LR 動態典藏池' : '1% LR COLLECTION'}</span>
                         </div>
                         <div className="text-xs sm:text-sm font-black truncate text-slate-900 dark:text-white">
                           {lang === 'zh'
@@ -930,7 +927,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                           onError={retryImageOnError}
                         />
                         <span className="absolute bottom-0 inset-x-0 bg-black/65 text-[8px] font-black text-amber-300 text-center leading-tight py-0.5">
-                          SSR
+                          LR
                         </span>
                       </div>
                     </div>
@@ -984,7 +981,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                         </div>
                       </div>
 
-                      {/* 14 Physics-Driven 3D Capsules (Direct rAF DOM transforms -> 0 React re-renders) */}
+                      {/* Big Prize-Only Physics Capsules (Direct rAF DOM transforms -> 0 React re-renders) */}
                       {tankDescriptors.map((desc, idx) => (
                         <div
                           key={desc.id}
@@ -997,7 +994,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                             color={desc.color}
                             sizePx={CAPSULE_RADIUS * 2}
                             isGrand={desc.isGrand}
-                            isFiller={desc.isFiller}
+                            rarity={desc.rarity}
                           />
                         </div>
                       ))}
@@ -1078,92 +1075,93 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Console Main Controls: 3D Chrome Butterfly Rotary Crank + Jewel CTA Button */}
-                    <div className="flex items-center gap-3">
-                      {/* Sculpted Chrome Dual-Wing Rotary Crank Assembly */}
+                    {/* Console Main Control: Single Unified Interactive 3D Rotary Crank + Status Readout */}
+                    <div className="flex items-center gap-3.5 px-1">
+                      {/* Sculpted Chrome Dual-Wing Rotary Crank (Sole Spin Trigger!) */}
                       <button
                         type="button"
                         disabled={isDispensing || isPoolComplete || !canAffordSpin}
                         onClick={handleTurnCrank}
-                        className="relative w-[76px] h-[76px] rounded-full shrink-0 p-1.5 border-2 border-slate-300 shadow-[0_6px_14px_rgba(15,23,42,0.22),inset_0_2px_4px_rgba(255,255,255,0.9)] flex items-center justify-center transition-transform hover:scale-105 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                        className={`relative w-[88px] h-[88px] rounded-full shrink-0 p-1.5 border-2 shadow-[0_7px_16px_rgba(15,23,42,0.24),inset_0_2px_4px_rgba(255,255,255,0.92)] flex items-center justify-center transition-all hover:scale-105 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed ${
+                          canAffordSpin && !isDispensing && !isPoolComplete
+                            ? 'ring-4 ring-pink-400/45 border-pink-300'
+                            : 'border-slate-300'
+                        }`}
                         style={{
                           background:
                             'conic-gradient(from 0deg, #E2E8F0, #FFFFFF, #94A3B8, #F8FAFC, #CBD5E1, #E2E8F0)',
                         }}
-                        aria-label={lang === 'zh' ? '轉動精品轉蛋搖桿' : 'Turn Gachapon Crank'}
+                        aria-label={lang === 'zh' ? '旋轉旋鈕轉蛋' : 'Turn Gachapon Crank'}
                       >
-                        {/* Recessed brushed metal ring */}
                         <div className="relative w-full h-full rounded-full bg-gradient-to-b from-slate-200 to-slate-400 border border-slate-500/40 shadow-inner flex items-center justify-center">
-                          {/* Rotating Butterfly Crank Bar */}
                           <div
-                            className={`relative w-full h-5 flex items-center justify-center ${
+                            className={`relative w-full h-6 flex items-center justify-center ${
                               animPhase === 'crank' || animPhase === 'tumble'
                                 ? 'gacha-crank-spin'
                                 : ''
                             }`}
                           >
-                            <div className="w-[62px] h-4 rounded-full bg-gradient-to-b from-white via-slate-200 to-slate-500 border border-slate-500/60 shadow-[0_3px_5px_rgba(15,23,42,0.35)]" />
+                            <div className="w-[72px] h-4.5 rounded-full bg-gradient-to-b from-white via-slate-200 to-slate-500 border border-slate-500/60 shadow-[0_3px_5px_rgba(15,23,42,0.35)]" />
                             <div
-                              className="absolute w-6 h-6 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white"
+                              className="absolute w-7 h-7 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white"
                               style={{ backgroundColor: charMeta.accentHex }}
                             >
-                              <RotateCw size={11} strokeWidth={3} />
+                              <RotateCw size={13} strokeWidth={3} />
                             </div>
                           </div>
                         </div>
                       </button>
 
-                      {/* Primary Spin CTA */}
-                      <button
-                        type="button"
-                        disabled={isDispensing || isPoolComplete || !canAffordSpin}
-                        onClick={handleTurnCrank}
-                        className={`flex-1 min-h-[64px] px-3 py-2 rounded-2xl font-black text-sm flex flex-col items-center justify-center shadow-lg transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${
-                          isPoolComplete
-                            ? 'bg-emerald-600 text-white'
-                            : canAffordSpin
-                            ? 'text-white border-b-4 border-black/25 hover:brightness-110'
-                            : 'bg-slate-400 text-white'
-                        }`}
-                        style={
-                          !isPoolComplete && canAffordSpin
-                            ? { background: `linear-gradient(135deg, ${charMeta.accentHex}, #EC4899)` }
-                            : undefined
-                        }
-                      >
+                      {/* Non-Interactive Mechanical Status Readout Panel */}
+                      <div className="flex-1 min-w-0 rounded-2xl px-3.5 py-2.5 bg-slate-900/92 text-white border border-white/15 shadow-inner flex flex-col justify-center gap-1">
                         {isPoolComplete ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Check size={16} strokeWidth={3} />
-                            {lang === 'zh' ? '本台已制霸' : 'Completed'}
-                          </span>
+                          <div className="flex items-center gap-1.5 text-emerald-300 text-xs font-black">
+                            <Check size={15} strokeWidth={3} />
+                            <span>{lang === 'zh' ? '本台 6 獎已全制霸' : 'All 6 Completed'}</span>
+                          </div>
                         ) : isDispensing ? (
-                          <span className="text-xs sm:text-sm">
+                          <div className="text-xs font-black text-amber-300 animate-pulse">
                             {animPhase === 'crank'
                               ? lang === 'zh'
                                 ? '投幣咬合搖桿中…'
                                 : 'Engaging Gears…'
                               : animPhase === 'tumble'
                               ? lang === 'zh'
-                                ? '轉蛋高速滾動混合中…'
+                                ? '大獎球高速滾動中…'
                                 : 'Capsules Rolling…'
                               : animPhase === 'drop'
                               ? lang === 'zh'
-                                ? '轉蛋落入取物口！'
+                                ? '轉蛋掉入取物口！'
                                 : 'Dropping Down Chute!'
                               : lang === 'zh'
                               ? '閃耀開殼揭曉！！'
                               : 'Capsule Opening!!'}
-                          </span>
+                          </div>
+                        ) : canAffordSpin ? (
+                          <>
+                            <div className="text-xs font-black text-pink-300 flex items-center gap-1">
+                              <span>{lang === 'zh' ? '← 點擊旋鈕轉蛋' : '← Turn Crank'}</span>
+                            </div>
+                            <div className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-amber-300">
+                              <Ticket size={12} />
+                              <span>
+                                {spinCost} {lang === 'zh' ? '星願券開轉' : 'Tickets / Spin'}
+                              </span>
+                            </div>
+                          </>
                         ) : (
                           <>
-                            <span>{lang === 'zh' ? '旋轉開扭！' : 'TURN CRANK!'}</span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-mono bg-black/20 px-2.5 py-0.5 rounded-full mt-1">
-                              <Ticket size={11} /> {spinCost}{' '}
-                              {lang === 'zh' ? '星願券' : 'Tickets'}
-                            </span>
+                            <div className="text-xs font-black text-rose-300">
+                              {lang === 'zh' ? '星願券不足' : 'Low Star Tickets'}
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-300">
+                              {lang === 'zh'
+                                ? `本次需 ${spinCost} 張（持有 ${store.tickets}）`
+                                : `Need ${spinCost} (Have ${store.tickets})`}
+                            </div>
                           </>
                         )}
-                      </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1208,8 +1206,11 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                         <div className="gacha-capsule-drop z-10">
                           <CapsuleBall
                             color={dispensingColor}
-                            sizePx={48}
+                            sizePx={54}
                             isGrand={pendingSlice?.sliceId === 'background'}
+                            rarity={
+                              GACHA_SLICES.find((s) => s.id === pendingSlice?.sliceId)?.rarity
+                            }
                           />
                         </div>
                       )}
@@ -1274,12 +1275,17 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                     {renderSliceThumbnail(lastResult.sliceId)}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 text-xs font-black text-pink-600 dark:text-pink-300">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-black shrink-0 ${RARITY_BADGE_STYLE[resultDef.rarity]}`}
+                        >
+                          {resultDef.rarity}
+                        </span>
                         <Gift size={15} />
                         <span>
                           {resultDef.isGrand
                             ? lang === 'zh'
-                              ? '✨ 恭喜扭出 1% 超級頭獎！！'
-                              : '✨ 1% GRAND PRIZE CAPSULE!!'
+                              ? '✨ 恭喜扭出 1% LR 超級頭獎！！'
+                              : '✨ 1% LR GRAND PRIZE CAPSULE!!'
                             : lang === 'zh'
                             ? '🎉 轉蛋開獎成功！'
                             : '🎉 Capsule Unlocked!'}
@@ -1399,12 +1405,8 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                     <div className="mt-3 space-y-2">
                       {liveProbs.map(({ slice, claimed, livePct }) => {
                         const rarityTag = slice.isGrand
-                          ? 'SSR 1%'
-                          : slice.baseWeight <= 5
-                          ? 'SR'
-                          : slice.baseWeight <= 14
-                          ? 'R'
-                          : 'N';
+                          ? `${slice.rarity} 1%`
+                          : slice.rarity;
                         return (
                           <div
                             key={slice.id}
@@ -1417,8 +1419,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span
-                                    className="px-1.5 py-0.5 rounded text-[9px] font-black text-white shrink-0"
-                                    style={{ backgroundColor: slice.color }}
+                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-black shrink-0 ${RARITY_BADGE_STYLE[slice.rarity]}`}
                                   >
                                     {rarityTag}
                                   </span>

@@ -410,6 +410,57 @@
   0%, 100% { transform: translate3d(0px, 0px, 0) scaleY(1); }
   50% { transform: translate3d(-14px, -6px, 0) scaleY(1.06); }
 }
+@keyframes backdrop-mobile-breathe {
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(0px, -6px, 0) scale(1.028); }
+}
+@keyframes backdrop-cloud-glide {
+  0%, 100% { transform: translate3d(-14px, 0px, 0); }
+  50% { transform: translate3d(18px, -6px, 0); }
+}
+@keyframes backdrop-petal-fall {
+  0% { transform: translate3d(-10px, -18px, 0) rotate(0deg); opacity: 0; }
+  18% { opacity: 0.72; }
+  82% { opacity: 0.68; }
+  100% { transform: translate3d(26px, 86px, 0) rotate(135deg); opacity: 0; }
+}
+@keyframes backdrop-bubble-rise {
+  0% { transform: translate3d(0px, 28px, 0) scale(0.86); opacity: 0; }
+  20% { opacity: 0.68; }
+  55% { transform: translate3d(9px, -24px, 0) scale(1.03); opacity: 0.72; }
+  85% { opacity: 0.45; }
+  100% { transform: translate3d(-7px, -78px, 0) scale(0.95); opacity: 0; }
+}
+@keyframes backdrop-snow-fall {
+  0% { transform: translate3d(6px, -22px, 0) rotate(0deg); opacity: 0; }
+  18% { opacity: 0.72; }
+  82% { opacity: 0.64; }
+  100% { transform: translate3d(-16px, 84px, 0) rotate(90deg); opacity: 0; }
+}
+@keyframes backdrop-shooting-star {
+  0%, 62% { transform: translate3d(0px, 0px, 0) rotate(-32deg) scaleX(0.3); opacity: 0; }
+  68% { opacity: 0.95; }
+  84% { transform: translate3d(-180px, 115px, 0) rotate(-32deg) scaleX(1.1); opacity: 0; }
+  100% { transform: translate3d(-180px, 115px, 0) rotate(-32deg) scaleX(0.3); opacity: 0; }
+}
+@keyframes backdrop-neon-pulse {
+  0%, 100% { transform: scale(0.9) rotate(-4deg); opacity: 0.36; }
+  45% { transform: scale(1.14) rotate(3deg); opacity: 0.92; }
+}
+@keyframes backdrop-caustic-sway {
+  0%, 100% { transform: translate3d(-10px, 0px, 0) skewX(-12deg) scaleY(1); opacity: 0.24; }
+  50% { transform: translate3d(14px, -6px, 0) skewX(-6deg) scaleY(1.05); opacity: 0.42; }
+}
+@keyframes backdrop-steam-rise {
+  0% { transform: translate3d(-4px, 18px, 0) scaleY(0.85); opacity: 0; }
+  30% { opacity: 0.46; }
+  75% { transform: translate3d(8px, -22px, 0) scaleY(1.1); opacity: 0.32; }
+  100% { transform: translate3d(-3px, -46px, 0) scaleY(1.2); opacity: 0; }
+}
+@keyframes backdrop-aurora-sweep {
+  0%, 100% { transform: translate3d(-4%, 0px, 0) scaleX(1); opacity: 0.36; }
+  50% { transform: translate3d(4%, -8px, 0) scaleX(1.08); opacity: 0.62; }
+}
 
 @keyframes pet-hover {
   0%, 100% { transform: translate3d(0px, 0px, 0) rotate(-1.5deg); }
@@ -445,6 +496,16 @@
 .animate-backdrop-float-up { animation: backdrop-float-up 9s ease-in-out infinite; }
 .animate-backdrop-twinkle { animation: backdrop-twinkle 4.2s ease-in-out infinite; }
 .animate-backdrop-wave { animation: backdrop-wave 10s ease-in-out infinite; }
+.animate-backdrop-mobile-breathe { animation: backdrop-mobile-breathe 11s ease-in-out infinite; }
+.animate-backdrop-cloud-glide { animation: backdrop-cloud-glide 15s ease-in-out infinite; }
+.animate-backdrop-petal-fall { animation: backdrop-petal-fall 9.5s ease-in-out infinite; }
+.animate-backdrop-bubble-rise { animation: backdrop-bubble-rise 7.8s ease-in-out infinite; }
+.animate-backdrop-snow-fall { animation: backdrop-snow-fall 10.5s ease-in-out infinite; }
+.animate-backdrop-shooting-star { animation: backdrop-shooting-star 8.5s ease-out infinite; }
+.animate-backdrop-neon-pulse { animation: backdrop-neon-pulse 2.8s ease-in-out infinite; }
+.animate-backdrop-caustic-sway { animation: backdrop-caustic-sway 9s ease-in-out infinite; }
+.animate-backdrop-steam-rise { animation: backdrop-steam-rise 8s ease-in-out infinite; }
+.animate-backdrop-aurora-sweep { animation: backdrop-aurora-sweep 12s ease-in-out infinite; }
 
 .animate-pet-float { animation: pet-hover 3.5s ease-in-out infinite; }
 .animate-pet-hop { animation: pet-bounce 2.2s ease-in-out infinite; }
@@ -882,6 +943,16 @@ html.app-paused *::after {
   .animate-backdrop-float-up,
   .animate-backdrop-twinkle,
   .animate-backdrop-wave,
+  .animate-backdrop-mobile-breathe,
+  .animate-backdrop-cloud-glide,
+  .animate-backdrop-petal-fall,
+  .animate-backdrop-bubble-rise,
+  .animate-backdrop-snow-fall,
+  .animate-backdrop-shooting-star,
+  .animate-backdrop-neon-pulse,
+  .animate-backdrop-caustic-sway,
+  .animate-backdrop-steam-rise,
+  .animate-backdrop-aurora-sweep,
   .animate-pet-float,
   .animate-pet-hop,
   .animate-pet-squish,

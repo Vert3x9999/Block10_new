@@ -43,56 +43,56 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
-      icon: Crown,
+      icon: Sparkles,
       accent: 'text-pink-500',
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '全新獨立「陪伴角色造型館」× 支援未來更多角色＆各別換裝'
-          : 'Dedicated Companion Costume Studio · Built for Future Drops',
+          ? '2026 典藏寵物自然動態校準 × 酷洛米雙版本睫毛／酷企鵝右看回正'
+          : '2026 Pet Expressions Fixed · Kuromi Eyelashes & Badtz-Maru Eye Glance',
       desc:
         lang === 'zh'
-          ? '將陪伴寵物從衣櫃獨立升級為專屬造型館：支援每位角色分開配對造型、現場測試「自然動態 / 單邊眨眼 / 開心慶祝」表情，並預留系列分類與未來角色擴充欄位（造型不影響技能）。'
-          : 'Brand-new dedicated Companion Studio featuring per-character skin selection, a live expression tester, and extensible series roster built for upcoming companion drops!',
+          ? '大耳狗、布丁狗、帕恰狗、酷洛米、Hello Kitty 改為「雙圓眼待機 → 自然切入官網單邊笑眼 → 對稱閉眼眨眼」；酷洛米經典與 2026 閉眼／笑眼皆補齊精緻雙睫毛並徹底消除遮蓋黑點；酷企鵝改為自然往右偷看一眼後回正，造型館同步移除測試按鈕。'
+          : 'Single-wink 2026 pets now rest with open eyes before winking naturally; Classic & 2026 Kuromi feature crisp eyelashes cleanly without smudges; Badtz-Maru glances right smoothly; expression test controls removed.',
     },
     {
-      icon: Sparkles,
-      accent: 'text-violet-500',
-      bg: 'bg-violet-500/15 border-violet-400/35',
-      title:
-        lang === 'zh'
-          ? '2026 典藏表情 100% 官網還原「單邊眨眼」× 人魚漢頓／酷企鵝徹底重製'
-          : '100% Website-Faithful Single-Eye Winks · Rebuilt Hangyodon & Badtz-Maru',
-      desc:
-        lang === 'zh'
-          ? '大耳狗、布丁狗、帕恰狗、酷洛米、Hello Kitty 完整採用官網一睜一眨原畫並以單邊眨眼取代假笑眼；人魚漢頓徹底重製保留白眼球原版微笑弧線；酷企鵝修正白邊並新增酷帥單邊眨眼！'
-          : 'Cinnamoroll, Purin, Pochacco, Kuromi & Hello Kitty keep official website winking poses with natural single-eye blinks; Hangyodon keeps glossy white eyeballs with authentic smile arcs; Badtz-Maru gains a sleek single-eye wink!',
-    },
-    {
-      icon: Compass,
-      accent: 'text-sky-500',
-      bg: 'bg-sky-500/15 border-sky-400/35',
-      title:
-        lang === 'zh'
-          ? '承襲 v0.7.2：全明星方塊 1/8 均等機率 × 無限每 10 萬分進階'
-          : 'Includes v0.7.2: Equal 1/8 Collector Blocks & 100k Infinite Scaling',
-      desc:
-        lang === 'zh'
-          ? '裝備全明星典藏方塊即享 8 位角色精準 1/8 均等出塊機率；無限模式移除賽季與 Tier 分階標籤，在 10 萬分前純粹衝高分，自 10 萬分起每 10 萬分逐步加入特殊元素。'
-          : 'All-Stars Collector Blocks deal every character at an exact uniform 1/8 rate, while Infinite Mode escalates every 100,000 points with a clean Tier-free HUD.',
-    },
-    {
-      icon: Palette,
+      icon: Crown,
       accent: 'text-amber-500',
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '精簡優化細節：修正桌機／手機「★2026」標籤裁切＆實境扭蛋機'
-          : 'UI Polish: Unclipped ★2026 Badge · Luxury Gachapon Cabinet',
+          ? '豪華 6 顆實境大扭蛋球 × 單一旋鈕操控 × 稱號 SR 起跳分級'
+          : '6 Big Real Prize Capsules · Single Crank Control · SR-Up Rarity',
       desc:
         lang === 'zh'
-          ? '微調遊戲角落與大廳寵物的「★2026」典藏徽章定位避免邊緣裁切，完整保留 14 顆實體物理滾動扭蛋機、官方信箱與主線 100 關獨立幾何陣型。'
-          : 'Fixes ★2026 badge framing across mobile/desktop perches while keeping the 14-capsule Gachapon machine, Mailbox & 100 unique stages.',
+          ? '扭蛋艙改採純粹 6 顆大尺寸實體獎球（零填充廢球）、整合為單一鍍鉻轉蛋旋鈕消除重複按鈕，並自「應援典藏稱號」起依序分級為 SR → SSR → UR → 1% LR！'
+          : 'Capsule chamber now tumbles only the remaining large real prize spheres, unified into a single rotary crank console with clear N / R / SR (Title) / SSR / UR / 1% LR tiers.',
+    },
+    {
+      icon: Palette,
+      accent: 'text-sky-500',
+      bg: 'bg-sky-500/15 border-sky-400/35',
+      title:
+        lang === 'zh'
+          ? '14 款全主題專屬動態背景特效實裝 × 電腦／手機雙端活現'
+          : 'Bespoke Live Backdrop Effects Upgraded Across All 14 Themes',
+      desc:
+        lang === 'zh'
+          ? '全面檢查並升級所有 14 款主題背景（飄雲、落櫻、小蝙蝠與紫光、海底泡泡與水波光束、北極雪花極光、京都茶霧落葉、霓虹閃電、流星星海等），電腦與手機遊玩皆流暢低耗電！'
+          : 'Every single theme now drives lightweight GPU ambient effects visible on both desktop and mobile.',
+    },
+    {
+      icon: Compass,
+      accent: 'text-emerald-500',
+      bg: 'bg-emerald-500/15 border-emerald-400/35',
+      title:
+        lang === 'zh'
+          ? '永久清除重置前雲端舊分數 × 修正後台「最高 X 分」顯示順序'
+          : 'Clean Post-Reset Records Across Accounts & Natural Score Labels',
+      desc:
+        lang === 'zh'
+          ? '開發者 Google 帳號監控、好友榜與編號查詢全面過濾重置前舊紀錄，新增「清除舊紀錄」按鈕並修正中文「最高 X 分」排版語序。'
+          : 'Pre-reset cloud scores are cleanly excluded and purgeable across Admin Accounts, Friends, and Search.',
     },
   ];
 

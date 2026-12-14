@@ -69,6 +69,7 @@ export function preloadAllSanrioAssets(): void {
         warmUrl(cRig.eyesSrc);
         if (cRig.blinkSrc) warmUrl(cRig.blinkSrc);
         if (cRig.winkSrc) warmUrl(cRig.winkSrc);
+        if (cRig.glanceSrc) warmUrl(cRig.glanceSrc);
         if (cRig.happySrc) warmUrl(cRig.happySrc);
       }
     }

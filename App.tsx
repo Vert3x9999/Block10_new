@@ -106,6 +106,7 @@ import {
   isDeveloperUser,
   migrateDeveloperAccountToZero,
   purgeDeveloperScores,
+  purgePreResetScores,
   signInWithGoogle,
   signOutPlayer,
   formatFirebaseAuthError,
@@ -1515,8 +1516,9 @@ const App: React.FC = () => {
         const cloudSave = await loadUserCloudSave(user.uid);
 
         if (isDevAccount) {
-          // Ensure any previously recorded developer scores are purged from the global leaderboard
+          // Ensure any previously recorded developer or pre-reset scores are purged from the global leaderboard
           purgeDeveloperScores(user.uid).catch(() => {});
+          purgePreResetScores().catch(() => {});
 
           // Exclusive Developer Account Mode: All 100 levels 3-crowned, all souvenirs, all items maxed
           const fullProgress = buildDeveloperFullProgress();
@@ -8420,6 +8422,14 @@ const App: React.FC = () => {
             unlockedCosmetics={unlockedCosmetics}
             totalCrowns={totalCrowns}
             merit={merit}
+            activeBestScore={
+              isDeveloper
+                ? 0
+                : Math.max(
+                    cloudBestScore,
+                    localLeaderboard.length > 0 ? localLeaderboard[0].score : 0
+                  )
+            }
             souvenirCount={unlockedSouvenirs.length}
             allSanrioComplete={allSanrioComplete}
             cloudSyncStatus={cloudSyncStatus}

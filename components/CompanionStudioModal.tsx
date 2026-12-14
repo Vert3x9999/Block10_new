@@ -6,7 +6,6 @@ import {
   Crown,
   Lock,
   Ticket,
-  Smile,
   Eye,
   Volume2,
   EyeOff,
@@ -28,9 +27,8 @@ import {
   getCompanionSkinMeta,
   resolveEquippedPetSkin,
 } from '../utils/companionRegistry';
-import { getLive2DRig } from '../utils/hybridRigManifest';
 import { playLevelWinSound, playPetChimeSound } from '../utils/soundEffects';
-import SanrioLive2DChar, { Live2DForceExpression } from './SanrioLive2DChar';
+import SanrioLive2DChar from './SanrioLive2DChar';
 
 interface CompanionStudioModalProps {
   isOpen: boolean;
@@ -73,14 +71,12 @@ const CompanionStudioModal: React.FC<CompanionStudioModalProps> = ({
     initialSkin ??
       resolveEquippedPetSkin(loadout, initialCharId ?? loadout.pet ?? 'cinnamoroll')
   );
-  const [testExpression, setTestExpression] = useState<Live2DForceExpression>('auto');
 
   useEffect(() => {
     if (!isOpen) return;
     const targetChar = initialCharId ?? loadout.pet ?? 'cinnamoroll';
     setSelectedChar(targetChar);
     setSelectedSkin(initialSkin ?? resolveEquippedPetSkin(loadout, targetChar));
-    setTestExpression('auto');
   }, [isOpen, initialCharId, initialSkin]);
 
   const filteredRoster = useMemo(() => {
@@ -96,7 +92,6 @@ const CompanionStudioModal: React.FC<CompanionStudioModalProps> = ({
   const selectedDef = getCompanionDefinition(selectedChar);
   const selectedMeta = SANRIO_CHARACTER_META[selectedChar];
   const selectedSkinMeta = getCompanionSkinMeta(selectedChar, selectedSkin);
-  const selectedRig = getLive2DRig(selectedChar, selectedSkin);
   const isCharOwned = isDeveloper || unlockedCosmetics.pets.includes(selectedChar);
   const isSkinOwned =
     selectedSkin === 'classic' || hasCollectorSkinUnlocked;
@@ -108,7 +103,6 @@ const CompanionStudioModal: React.FC<CompanionStudioModalProps> = ({
   const handleSelectChar = (cid: SanrioCharacterId) => {
     setSelectedChar(cid);
     setSelectedSkin(resolveEquippedPetSkin(loadout, cid));
-    setTestExpression('auto');
   };
 
   const handleApplyCurrentSelection = () => {
@@ -120,23 +114,11 @@ const CompanionStudioModal: React.FC<CompanionStudioModalProps> = ({
 
   const handlePickSkin = (skin: PetSkinMode) => {
     setSelectedSkin(skin);
-    setTestExpression('auto');
     if (skin === 'classic' || hasCollectorSkinUnlocked) {
       onEquipCharSkin(selectedChar, skin);
       playLevelWinSound();
     }
   };
-
-  const exprOptions: { id: Live2DForceExpression; labelZh: string; labelEn: string }[] = [
-    { id: 'auto', labelZh: '自然動態', labelEn: 'Natural' },
-    ...(selectedRig.winkSrc
-      ? ([
-          { id: 'wink' as const, labelZh: '單邊眨眼', labelEn: 'Wink' },
-          { id: 'blink' as const, labelZh: '雙眼閉眼', labelEn: 'Blink' },
-        ])
-      : [{ id: 'blink' as const, labelZh: '眨眼測試', labelEn: 'Blink' }]),
-    { id: 'happy', labelZh: '開心慶祝', labelEn: 'Happy' },
-  ];
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 animate-in fade-in duration-150">
@@ -223,7 +205,6 @@ const CompanionStudioModal: React.FC<CompanionStudioModalProps> = ({
                   <SanrioLive2DChar
                     charId={selectedChar}
                     skin={selectedSkin}
-                    forceExpression={testExpression}
                     animated
                     className="w-36 h-36 sm:w-44 sm:h-44"
                   />
@@ -241,37 +222,6 @@ const CompanionStudioModal: React.FC<CompanionStudioModalProps> = ({
                     {lang === 'zh'
                       ? selectedSkinMeta.costumeNameZh
                       : selectedSkinMeta.costumeNameEn}
-                  </div>
-                </div>
-
-                {/* Expression Inspector Controls */}
-                <div className="w-full space-y-1.5">
-                  <div className="flex items-center justify-center gap-1 text-[10px] font-black opacity-70">
-                    <Smile size={12} />
-                    <span>
-                      {lang === 'zh'
-                        ? '官方還原表情預覽（點擊切換檢視）'
-                        : 'Live Expression Preview'}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    {exprOptions.map((opt) => {
-                      const active = testExpression === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setTestExpression(opt.id)}
-                          className={`px-2.5 py-1 rounded-xl text-[11px] font-black transition-all border ${
-                            active
-                              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm'
-                              : 'bg-white/75 dark:bg-slate-900/60 border-slate-200/80 dark:border-white/10 hover:brightness-95'
-                          }`}
-                        >
-                          {lang === 'zh' ? opt.labelZh : opt.labelEn}
-                        </button>
-                      );
-                    })}
                   </div>
                 </div>
 

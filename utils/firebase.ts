@@ -721,6 +721,32 @@ export async function purgePreResetScores(): Promise<number> {
   }
 }
 
+export async function fetchPostResetBestScoresMap(maxDocs = 300): Promise<Map<string, number>> {
+  const bestByUid = new Map<string, number>();
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'scores'),
+        where('timestampMs', '>=', LEADERBOARD_RESET_MS),
+        orderBy('timestampMs', 'desc'),
+        limit(maxDocs)
+      )
+    );
+    snap.docs.forEach((d) => {
+      const s = d.data() as Omit<GlobalScoreEntry, 'id'>;
+      if (!s.uid || s.playerCode === DEVELOPER_PLAYER_CODE) return;
+      const val = clampInt(s.score ?? 0, 0, 100000000);
+      const prev = bestByUid.get(s.uid) ?? 0;
+      if (val > prev) {
+        bestByUid.set(s.uid, val);
+      }
+    });
+  } catch {
+    // Non-fatal: gracefully return empty map if scores query fails
+  }
+  return bestByUid;
+}
+
 export async function lookupPlayerByCode(
   rawCode: string
 ): Promise<{ profile: PlayerProfile; scores: GlobalScoreEntry[] } | null> {
@@ -752,7 +778,8 @@ export async function lookupPlayerByCode(
           (s.timestampMs || 0) >= LEADERBOARD_RESET_MS
       );
 
-    return { profile, scores };
+    const postResetBest = scores.reduce((m, s) => Math.max(m, s.score), 0);
+    return { profile: { ...profile, bestScore: postResetBest }, scores };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `playerCodes/${code}`);
   }
@@ -1226,6 +1253,7 @@ export async function fetchFriendProfiles(
   friendships: Friendship[]
 ): Promise<FriendProfileEntry[]> {
   if (friendships.length === 0) return [];
+  const postResetBestMap = await fetchPostResetBestScoresMap();
   const entries = await Promise.all(
     friendships.map(async (f) => {
       const otherUid = f.uidA === myUid ? f.uidB : f.uidA;
@@ -1235,9 +1263,13 @@ export async function fetchFriendProfiles(
           fetchPlayerAvatar(otherUid),
         ]);
         if (!profile) return null;
+        const cleanBest =
+          profile.playerCode === DEVELOPER_PLAYER_CODE
+            ? 0
+            : (postResetBestMap.get(otherUid) ?? 0);
         return {
           friendshipId: f.id,
-          profile,
+          profile: { ...profile, bestScore: cleanBest },
           avatarUrl,
         } satisfies FriendProfileEntry;
       } catch {
@@ -1563,18 +1595,24 @@ export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
     return 0;
   };
 
-  // 1. Load ALL public player profiles (works immediately for legacy & new accounts!)
+  // 1. Load post-reset scores + ALL public player profiles (works immediately for legacy & new accounts!)
+  const postResetBestMap = await fetchPostResetBestScoresMap(300);
+
   try {
     const pSnap = await getDocs(
       query(collection(db, 'players'), where('bestScore', '>=', 0), limit(maxCount))
     );
     pSnap.docs.forEach((d) => {
       const p = d.data() as PlayerProfile & { createdAt?: unknown; updatedAt?: unknown };
+      const uid = p.uid || d.id;
+      const pCode = p.playerCode || '-';
       const createdMs = toMs(p.createdAt);
       const updatedMs = toMs(p.updatedAt);
-      byUid.set(p.uid || d.id, {
-        uid: p.uid || d.id,
-        playerCode: p.playerCode || '-',
+      const cleanBest =
+        pCode === DEVELOPER_PLAYER_CODE ? 0 : (postResetBestMap.get(uid) ?? 0);
+      byUid.set(uid, {
+        uid,
+        playerCode: pCode,
         nickname: p.nickname || 'Unknown',
         avatarColor: p.avatarColor || '#4f46e5',
         email: '',
@@ -1585,7 +1623,7 @@ export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
         loginCount: 0,
         platform: '-',
         appVersion: '-',
-        bestScore: p.bestScore || 0,
+        bestScore: cleanBest,
         totalCrowns: p.totalCrowns || 0,
         totalMerit: p.totalMerit || 0,
         hasRegistryRecord: false,
@@ -1618,9 +1656,15 @@ export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
       const existing = byUid.get(uid);
       const lastLoginMs = r.lastLoginAtMs || toMs(r.lastLoginAt) || existing?.lastLoginAtMs || 0;
       const createdMs = r.createdAtMs || existing?.createdAtMs || lastLoginMs;
+      const resolvedCode =
+        existing?.playerCode && existing.playerCode !== '-'
+          ? existing.playerCode
+          : (r.playerCode || 'ONBOARDING');
+      const cleanBest =
+        resolvedCode === DEVELOPER_PLAYER_CODE ? 0 : (postResetBestMap.get(uid) ?? 0);
       byUid.set(uid, {
         uid,
-        playerCode: existing?.playerCode && existing.playerCode !== '-' ? existing.playerCode : (r.playerCode || 'ONBOARDING'),
+        playerCode: resolvedCode,
         nickname: existing?.nickname || r.nickname || r.displayName || 'Unknown',
         avatarColor: existing?.avatarColor || r.avatarColor || '#4f46e5',
         email: r.email || '',
@@ -1631,7 +1675,7 @@ export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
         loginCount: r.loginCount || 1,
         platform: r.platform || 'Web',
         appVersion: r.appVersion || '-',
-        bestScore: existing?.bestScore || 0,
+        bestScore: cleanBest,
         totalCrowns: existing?.totalCrowns || 0,
         totalMerit: existing?.totalMerit || 0,
         hasRegistryRecord: true,

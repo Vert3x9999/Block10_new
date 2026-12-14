@@ -1,12 +1,16 @@
 import { PetSkinMode, SanrioCharacterId } from '../types';
 
+export type Live2DIdleMode = 'blink' | 'wink_and_blink' | 'glance_only';
+
 export interface EyesOnlyPetRig {
   baseSrc: string;
   eyesSrc: string;
   halfBlinkSrc?: string;
   blinkSrc?: string;
   winkSrc?: string;
+  glanceSrc?: string;
   happySrc?: string;
+  idleMode?: Live2DIdleMode;
   eyeBoxes: [number, number, number, number][];
   enclosedEyes?: boolean;
   badtzEyes?: boolean;
@@ -139,7 +143,9 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/cinnamoroll/base.png',
     eyesSrc: '/pets/rig_collector/cinnamoroll/eyes.png',
     blinkSrc: '/pets/rig_collector/cinnamoroll/blink.png',
+    winkSrc: '/pets/rig_collector/cinnamoroll/wink.png',
     happySrc: '/pets/rig_collector/cinnamoroll/happy.png',
+    idleMode: 'wink_and_blink',
     eyeBoxes: [
       [144, 189, 167, 214],
       [218, 208, 245, 231],
@@ -153,6 +159,7 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     eyesSrc: '/pets/rig_collector/mymelody/eyes.png',
     blinkSrc: '/pets/rig_collector/mymelody/blink.png',
     happySrc: '/pets/rig_collector/mymelody/happy.png',
+    idleMode: 'blink',
     eyeBoxes: [
       [136, 172, 168, 196],
       [230, 172, 262, 196],
@@ -165,7 +172,9 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/kuromi/base.png',
     eyesSrc: '/pets/rig_collector/kuromi/eyes.png',
     blinkSrc: '/pets/rig_collector/kuromi/blink.png',
+    winkSrc: '/pets/rig_collector/kuromi/wink.png',
     happySrc: '/pets/rig_collector/kuromi/happy.png',
+    idleMode: 'wink_and_blink',
     eyeBoxes: [
       [154, 187, 184, 226],
       [239, 187, 273, 226],
@@ -178,7 +187,9 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/pompompurin/base.png',
     eyesSrc: '/pets/rig_collector/pompompurin/eyes.png',
     blinkSrc: '/pets/rig_collector/pompompurin/blink.png',
+    winkSrc: '/pets/rig_collector/pompompurin/wink.png',
     happySrc: '/pets/rig_collector/pompompurin/happy.png',
+    idleMode: 'wink_and_blink',
     eyeBoxes: [
       [176, 162, 197, 184],
       [248, 159, 272, 181],
@@ -191,7 +202,9 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/pochacco/base.png',
     eyesSrc: '/pets/rig_collector/pochacco/eyes.png',
     blinkSrc: '/pets/rig_collector/pochacco/blink.png',
+    winkSrc: '/pets/rig_collector/pochacco/wink.png',
     happySrc: '/pets/rig_collector/pochacco/happy.png',
+    idleMode: 'wink_and_blink',
     eyeBoxes: [
       [170, 186, 195, 208],
       [234, 195, 257, 221],
@@ -205,6 +218,7 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     eyesSrc: '/pets/rig_collector/hangyodon/eyes.png',
     blinkSrc: '/pets/rig_collector/hangyodon/blink.png',
     happySrc: '/pets/rig_collector/hangyodon/happy.png',
+    idleMode: 'blink',
     eyeBoxes: [
       [129, 137, 192, 199],
       [206, 134, 273, 202],
@@ -218,7 +232,9 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/hellokitty/base.png',
     eyesSrc: '/pets/rig_collector/hellokitty/eyes.png',
     blinkSrc: '/pets/rig_collector/hellokitty/blink.png',
+    winkSrc: '/pets/rig_collector/hellokitty/wink.png',
     happySrc: '/pets/rig_collector/hellokitty/happy.png',
+    idleMode: 'wink_and_blink',
     eyeBoxes: [
       [126, 153, 150, 182],
       [234, 156, 264, 182],
@@ -231,8 +247,9 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/badtzmaru/base.png',
     eyesSrc: '/pets/rig_collector/badtzmaru/eyes.png',
     blinkSrc: '/pets/rig_collector/badtzmaru/blink.png',
-    winkSrc: '/pets/rig_collector/badtzmaru/wink.png',
+    glanceSrc: '/pets/rig_collector/badtzmaru/glance.png',
     happySrc: '/pets/rig_collector/badtzmaru/happy.png',
+    idleMode: 'glance_only',
     eyeBoxes: [
       [120, 151, 190, 200],
       [202, 151, 269, 199],

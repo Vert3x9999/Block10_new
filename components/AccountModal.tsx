@@ -37,6 +37,7 @@ interface AccountModalProps {
   unlockedCosmetics: UnlockedCosmetics;
   totalCrowns: number;
   merit: number;
+  activeBestScore?: number;
   souvenirCount: number;
   allSanrioComplete: boolean;
   initialTab?: 'profile' | 'titles';
@@ -74,6 +75,7 @@ const AccountModal: React.FC<AccountModalProps> = ({
   unlockedCosmetics,
   totalCrowns,
   merit,
+  activeBestScore,
   souvenirCount,
   allSanrioComplete,
   initialTab = 'profile',
@@ -625,7 +627,7 @@ const AccountModal: React.FC<AccountModalProps> = ({
                 <div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('best', lang)}</div>
                   <div className="text-sm font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                    {profile.bestScore.toLocaleString()}
+                    {(activeBestScore ?? profile.bestScore).toLocaleString()}
                   </div>
                 </div>
                 <div>
