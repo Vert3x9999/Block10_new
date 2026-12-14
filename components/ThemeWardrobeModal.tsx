@@ -31,6 +31,7 @@ import {
   shadeHex,
 } from '../utils/themes';
 import { SANRIO_CHARACTER_META } from '../utils/sanrioGacha';
+import { resolveEquippedPetSkin } from '../utils/companionRegistry';
 import {
   ALLSTARS_PREVIEW_HEAD_URLS,
   getNebulaPreviewTileUrls,
@@ -61,6 +62,7 @@ interface ThemeWardrobeModalProps {
   onEquipSlot: (slot: CosmeticSlot, value: StyleThemeId | SanrioCharacterId | PetSkinMode | null) => void;
   onSetPreviewLoadout: (preview: Partial<CosmeticLoadout> | null) => void;
   onOpenSanrioGacha: (pool?: SanrioCharacterId, tab?: 'machine' | 'missions' | 'collector') => void;
+  onOpenCompanionStudio?: (charId?: SanrioCharacterId, skin?: PetSkinMode) => void;
 }
 
 const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
@@ -82,6 +84,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
   onEquipSlot,
   onSetPreviewLoadout,
   onOpenSanrioGacha,
+  onOpenCompanionStudio,
 }) => {
   const [activeTab, setActiveTab] =
     useState<NonNullable<ThemeWardrobeModalProps['initialTab']>>(initialTab);
@@ -421,6 +424,16 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              {onOpenCompanionStudio && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCompanionStudio()}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-pink-500 to-sky-400 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm hover:brightness-110"
+                >
+                  <Crown size={14} />
+                  <span>{lang === 'zh' ? '陪伴造型館' : 'Companion Studio'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onOpenSanrioGacha(undefined, 'machine')}
@@ -432,7 +445,7 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
             </div>
           </div>
 
-          {/* 5 Clean Cosmetic Tabs ONLY */}
+          {/* Clean Cosmetic Tabs */}
           <div className="flex gap-1.5 overflow-x-auto visible-scrollbar mt-3 pb-1">
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -441,13 +454,25 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    if (tab.id === 'pets' && onOpenCompanionStudio) {
+                      onOpenCompanionStudio();
+                      return;
+                    }
+                    setActiveTab(tab.id);
+                  }}
                   className={`shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all ${
                     active ? themeCls.primaryBtn : themeCls.iconBtn
                   }`}
                 >
                   <Icon size={15} />
-                  <span>{tab.label}</span>
+                  <span>
+                    {tab.id === 'pets' && onOpenCompanionStudio
+                      ? lang === 'zh'
+                        ? '陪伴造型館 ↗'
+                        : 'Companions ↗'
+                      : tab.label}
+                  </span>
                 </button>
               );
             })}
@@ -829,7 +854,14 @@ const ThemeWardrobeModal: React.FC<ThemeWardrobeModalProps> = ({
                           <div className="shrink-0 flex flex-col items-center">
                             <SanrioLive2DChar
                               charId={cid}
-                              skin={effectivePetSkin}
+                              skin={resolveEquippedPetSkin(
+                                {
+                                  petSkin: effectivePetSkin,
+                                  petSkinsByChar:
+                                    previewLoadout?.petSkinsByChar ?? loadout.petSkinsByChar,
+                                },
+                                cid
+                              )}
                               animated
                               className="w-16 h-16"
                             />

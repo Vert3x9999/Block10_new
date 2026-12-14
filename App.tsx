@@ -169,6 +169,12 @@ import {
 } from './utils/sessionStorage';
 import { preloadAllSanrioAssets } from './utils/sanrioPreloader';
 import { resetAllStarsColorBag } from './utils/sanrioBlockIcons';
+import {
+  applyPetSkinToAllChars,
+  compactCosmeticLoadoutForSync,
+  resolveEquippedPetSkin,
+  setCharPetSkinInLoadout,
+} from './utils/companionRegistry';
 import GridCell from './components/GridCell';
 import ShapeTray from './components/ShapeTray';
 import ShapeRenderer from './components/ShapeRenderer';
@@ -191,6 +197,7 @@ const SettingsModal = lazy(() => import('./components/SettingsModal'));
 const SouvenirArt = lazy(() => import('./components/SouvenirArt'));
 const SouvenirsVaultView = lazy(() => import('./components/SouvenirsVaultView'));
 const ThemeWardrobeModal = lazy(() => import('./components/ThemeWardrobeModal'));
+const CompanionStudioModal = lazy(() => import('./components/CompanionStudioModal'));
 const CoinShopModal = lazy(() => import('./components/CoinShopModal'));
 const MailboxModal = lazy(() => import('./components/MailboxModal'));
 const ChangelogModal = lazy(() => import('./components/ChangelogModal'));
@@ -561,6 +568,7 @@ const App: React.FC = () => {
       blocks: previewLoadout?.blocks ?? cosmeticLoadout.blocks,
       pet: previewLoadout?.pet !== undefined ? previewLoadout.pet : cosmeticLoadout.pet,
       petSkin: previewLoadout?.petSkin ?? cosmeticLoadout.petSkin ?? 'classic',
+      petSkinsByChar: previewLoadout?.petSkinsByChar ?? cosmeticLoadout.petSkinsByChar,
       title: previewLoadout?.title !== undefined ? previewLoadout.title : (cosmeticLoadout.title ?? null),
     }),
     [previewLoadout, cosmeticLoadout]
@@ -586,6 +594,9 @@ const App: React.FC = () => {
     'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets'
   >('themes');
   const [showWardrobe, setShowWardrobe] = useState(false);
+  const [showCompanionStudio, setShowCompanionStudio] = useState(false);
+  const [studioInitialChar, setStudioInitialChar] = useState<SanrioCharacterId | undefined>(undefined);
+  const [studioInitialSkin, setStudioInitialSkin] = useState<PetSkinMode | undefined>(undefined);
   const [coinShopTab, setCoinShopTab] = useState<'items' | 'themes'>('items');
   const [showCoinShop, setShowCoinShop] = useState(false);
   const [showMailbox, setShowMailbox] = useState(false);
@@ -676,7 +687,22 @@ const App: React.FC = () => {
     (initialTab: 'themes' | 'backgrounds' | 'boards' | 'blocks' | 'pets' = 'themes') => {
       setWardrobeTab(initialTab);
       setShowCoinShop(false);
+      setShowCompanionStudio(false);
       setShowWardrobe(true);
+    },
+    []
+  );
+
+  const openCompanionStudio = useCallback(
+    (charId?: SanrioCharacterId, skin?: PetSkinMode) => {
+      setStudioInitialChar(charId);
+      setStudioInitialSkin(skin);
+      setShowWardrobe(false);
+      setShowCoinShop(false);
+      setShowMailbox(false);
+      setShowMailAlertPopup(false);
+      setPreviewLoadout(null);
+      setShowCompanionStudio(true);
     },
     []
   );
@@ -684,6 +710,7 @@ const App: React.FC = () => {
   const openCoinShop = useCallback((initialTab: 'items' | 'themes' = 'items') => {
     setCoinShopTab(initialTab);
     setShowWardrobe(false);
+    setShowCompanionStudio(false);
     setShowCoinShop(true);
   }, []);
 
@@ -1752,19 +1779,26 @@ const App: React.FC = () => {
           : isValidPlayerTitleId(parsedLoadout.title)
           ? parsedLoadout.title
           : null;
-        setCosmeticLoadout((prev) => ({
-          background: parsedLoadout.background ? normalizeStyleTheme(parsedLoadout.background) : prev.background,
-          board: parsedLoadout.board ? normalizeStyleTheme(parsedLoadout.board) : prev.board,
-          blocks: parsedLoadout.blocks ? normalizeStyleTheme(parsedLoadout.blocks) : prev.blocks,
-          pet: parsedLoadout.pet !== undefined ? parsedLoadout.pet : prev.pet,
-          petSkin:
+        setCosmeticLoadout((prev) => {
+          const nextPetSkin: PetSkinMode =
             parsedLoadout.petSkin === 'collector'
               ? 'collector'
               : parsedLoadout.petSkin === 'classic'
               ? 'classic'
-              : (prev.petSkin ?? 'classic'),
-          title: remoteTitle,
-        }));
+              : (prev.petSkin ?? 'classic');
+          return compactCosmeticLoadoutForSync({
+            background: parsedLoadout.background ? normalizeStyleTheme(parsedLoadout.background) : prev.background,
+            board: parsedLoadout.board ? normalizeStyleTheme(parsedLoadout.board) : prev.board,
+            blocks: parsedLoadout.blocks ? normalizeStyleTheme(parsedLoadout.blocks) : prev.blocks,
+            pet: parsedLoadout.pet !== undefined ? parsedLoadout.pet : prev.pet,
+            petSkin: nextPetSkin,
+            petSkinsByChar:
+              parsedLoadout.petSkinsByChar && typeof parsedLoadout.petSkinsByChar === 'object'
+                ? parsedLoadout.petSkinsByChar
+                : prev.petSkinsByChar,
+            title: remoteTitle,
+          });
+        });
       }
     } catch {
       // Ignore malformed remote JSON
@@ -1884,7 +1918,7 @@ const App: React.FC = () => {
         updatedAtMs: nowMs,
         uiTheme: theme,
         equippedTitle: cosmeticLoadout.title || '',
-        cosmeticLoadoutJson: JSON.stringify(cosmeticLoadout),
+        cosmeticLoadoutJson: JSON.stringify(compactCosmeticLoadoutForSync(cosmeticLoadout)),
         unlockedCosmeticsJson: JSON.stringify(unlockedCosmetics),
         gachaStoreJson: JSON.stringify(gachaStore),
         dailyStoreJson: JSON.stringify(dailyStore),
@@ -2572,6 +2606,21 @@ const App: React.FC = () => {
     playPlaceSound();
   };
 
+  const handleEquipCharPetSkin = useCallback(
+    (charId: SanrioCharacterId, skin: PetSkinMode) => {
+      setCosmeticLoadout((prev) => setCharPetSkinInLoadout(prev, charId, skin));
+      setPreviewLoadout(null);
+      playPlaceSound();
+    },
+    []
+  );
+
+  const handleApplyPetSkinToAll = useCallback((skin: PetSkinMode) => {
+    setCosmeticLoadout((prev) => applyPetSkinToAllChars(prev, skin));
+    setPreviewLoadout(null);
+    playLevelWinSound();
+  }, []);
+
   const handleOpenSanrioGacha = useCallback(
     (
       pool?: SanrioCharacterId,
@@ -2580,6 +2629,7 @@ const App: React.FC = () => {
       if (pool) setGachaInitialPool(pool);
       setGachaInitialTab(tab);
       setShowWardrobe(false);
+      setShowCompanionStudio(false);
       setShowCoinShop(false);
       setShowAccountModal(false);
       setShowMailbox(false);
@@ -2779,14 +2829,19 @@ const App: React.FC = () => {
   );
 
   const applyAllStarsCollectorSet = useCallback(() => {
-    setCosmeticLoadout((prev) => ({
-      background: 'sanrio_allstars',
-      board: 'sanrio_allstars',
-      blocks: 'sanrio_allstars',
-      pet: prev.pet ?? 'cinnamoroll',
-      petSkin: 'collector',
-      title: prev.title ?? null,
-    }));
+    setCosmeticLoadout((prev) =>
+      applyPetSkinToAllChars(
+        {
+          ...prev,
+          background: 'sanrio_allstars',
+          board: 'sanrio_allstars',
+          blocks: 'sanrio_allstars',
+          pet: prev.pet ?? 'cinnamoroll',
+          title: prev.title ?? null,
+        },
+        'collector'
+      )
+    );
     setTheme('light');
     setPreviewLoadout(null);
     playGrandPrizeFanfare();
@@ -3117,6 +3172,7 @@ const App: React.FC = () => {
     setShowResetConfirm(false);
     setShowDailyReward(false);
     setShowWardrobe(false);
+    setShowCompanionStudio(false);
     setShowCoinShop(false);
     setShowMailbox(false);
     setShowMailAlertPopup(false);
@@ -4829,6 +4885,7 @@ const App: React.FC = () => {
       showSettingsModal ||
       showBugReportModal ||
       showWardrobe ||
+      showCompanionStudio ||
       showCoinShop ||
       showMailbox ||
       showMailAlertPopup ||
@@ -4866,6 +4923,7 @@ const App: React.FC = () => {
     showSettingsModal,
     showBugReportModal,
     showWardrobe,
+    showCompanionStudio,
     showCoinShop,
     showMailbox,
     showMailAlertPopup,
@@ -5187,6 +5245,15 @@ const App: React.FC = () => {
                     {totalCrowns}/300
                   </span>
                   <button
+                    type="button"
+                    onClick={() => openCompanionStudio(effectiveLoadout.pet ?? undefined)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-pink-500/15 via-amber-400/15 to-sky-400/15 border border-pink-400/45 text-pink-700 dark:text-pink-200 font-extrabold active:scale-95 transition-transform"
+                    aria-label={lang === 'zh' ? '陪伴角色造型館' : 'Companion Studio'}
+                  >
+                    <Sparkles size={13} className="text-pink-500" />
+                    <span>{lang === 'zh' ? '造型館' : 'Pets'}</span>
+                  </button>
+                  <button
                     onClick={() => setShowInventory(true)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-700 dark:text-sky-300 font-extrabold active:scale-95 transition-transform"
                     aria-label={t('myInventory', lang)}
@@ -5212,28 +5279,53 @@ const App: React.FC = () => {
                     />
                   </div>
                   {effectiveLoadout.pet ? (
-                    <div className="shrink-0">
+                    <div className="shrink-0 flex flex-col items-center gap-1">
                       <InteractiveCornerPet
                         petId={effectiveLoadout.pet}
-                        petSkin={effectiveLoadout.petSkin ?? 'classic'}
+                        petSkin={resolveEquippedPetSkin(effectiveLoadout, effectiveLoadout.pet)}
                         lang={lang}
                         placement="lobby-shelf"
                         sizeClass="w-20 h-20"
                       />
+                      <button
+                        type="button"
+                        onClick={() => openCompanionStudio(effectiveLoadout.pet ?? undefined)}
+                        className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400/20 via-pink-500/20 to-sky-400/20 border border-pink-400/45 text-[10px] font-black text-pink-700 dark:text-pink-200 hover:brightness-95 transition-all"
+                      >
+                        {lang === 'zh' ? '陪伴造型' : 'Costumes'}
+                      </button>
                     </div>
                   ) : activeStyleThemeConfig.badgeImg ? (
-                    <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-300/60 bg-slate-950 shadow-lg shrink-0">
-                      <img
-                        src={activeStyleThemeConfig.badgeImg}
-                        alt={activeStyleThemeConfig.name[lang]}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="shrink-0 flex flex-col items-center gap-1.5">
+                      <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-300/60 bg-slate-950 shadow-lg">
+                        <img
+                          src={activeStyleThemeConfig.badgeImg}
+                          alt={activeStyleThemeConfig.name[lang]}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openCompanionStudio()}
+                        className="px-2.5 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/40 text-[10px] font-black text-pink-700 dark:text-pink-200 hover:brightness-95"
+                      >
+                        {lang === 'zh' ? '陪伴造型館' : 'Companions'}
+                      </button>
                     </div>
                   ) : (
-                    <div className={`w-16 h-16 rounded-2xl border-2 p-2 grid grid-cols-2 gap-1 shrink-0 ${themeCls.subSurface}`}>
-                      {activeStyleThemeConfig.previewColors.map((hex, i) => (
-                        <span key={i} className="rounded-md" style={{ backgroundColor: hex }} />
-                      ))}
+                    <div className="shrink-0 flex flex-col items-center gap-1.5">
+                      <div className={`w-16 h-16 rounded-2xl border-2 p-2 grid grid-cols-2 gap-1 ${themeCls.subSurface}`}>
+                        {activeStyleThemeConfig.previewColors.map((hex, i) => (
+                          <span key={i} className="rounded-md" style={{ backgroundColor: hex }} />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openCompanionStudio()}
+                        className="px-2.5 py-0.5 rounded-full bg-pink-500/15 border border-pink-400/40 text-[10px] font-black text-pink-700 dark:text-pink-200 hover:brightness-95"
+                      >
+                        {lang === 'zh' ? '陪伴造型館' : 'Companions'}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -5395,9 +5487,24 @@ const App: React.FC = () => {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex -space-x-2 shrink-0">
-                  <SanrioLive2DChar charId="cinnamoroll" animated className="w-10 h-10" />
-                  <SanrioLive2DChar charId="kuromi" animated className="w-10 h-10" />
-                  <SanrioLive2DChar charId="mymelody" animated className="hidden sm:block w-10 h-10" />
+                  <SanrioLive2DChar
+                    charId="cinnamoroll"
+                    skin={resolveEquippedPetSkin(effectiveLoadout, 'cinnamoroll')}
+                    animated
+                    className="w-10 h-10"
+                  />
+                  <SanrioLive2DChar
+                    charId="kuromi"
+                    skin={resolveEquippedPetSkin(effectiveLoadout, 'kuromi')}
+                    animated
+                    className="w-10 h-10"
+                  />
+                  <SanrioLive2DChar
+                    charId="mymelody"
+                    skin={resolveEquippedPetSkin(effectiveLoadout, 'mymelody')}
+                    animated
+                    className="hidden sm:block w-10 h-10"
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -5464,6 +5571,13 @@ const App: React.FC = () => {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        onClick={() => openCompanionStudio(effectiveLoadout.pet ?? undefined)}
+                        className="px-2 py-0.5 rounded-lg bg-pink-500/15 border border-pink-400/35 text-[10px] font-black text-pink-700 dark:text-pink-200 hover:bg-pink-500/25"
+                      >
+                        {lang === 'zh' ? '陪伴造型' : 'Companions'}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => openAccountModal('titles')}
                         className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[10px] font-black text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
                       >
@@ -5502,7 +5616,12 @@ const App: React.FC = () => {
                               : `${themeCls.subSurface} hover:brightness-95`
                           }`}
                         >
-                          <SanrioLive2DChar charId={cid} animated={false} className="w-6 h-6 shrink-0" />
+                          <SanrioLive2DChar
+                            charId={cid}
+                            skin={resolveEquippedPetSkin(effectiveLoadout, cid)}
+                            animated={false}
+                            className="w-6 h-6 shrink-0"
+                          />
                           <span>{lang === 'zh' ? meta.nameZh : meta.nameEn}</span>
                           {isActiveSet && <Check size={12} className="text-pink-500" />}
                         </button>
@@ -7213,7 +7332,7 @@ const App: React.FC = () => {
                 </div>
                 <InteractiveCornerPet
                   petId={effectiveLoadout.pet}
-                  petSkin={effectiveLoadout.petSkin ?? 'classic'}
+                  petSkin={resolveEquippedPetSkin(effectiveLoadout, effectiveLoadout.pet)}
                   lang={lang}
                   reaction={petReaction}
                   gazeContainerRef={petGazeRef}
@@ -7280,7 +7399,7 @@ const App: React.FC = () => {
               {!isDesktop && effectiveLoadout.pet && (
                 <InteractiveCornerPet
                   petId={effectiveLoadout.pet}
-                  petSkin={effectiveLoadout.petSkin ?? 'classic'}
+                  petSkin={resolveEquippedPetSkin(effectiveLoadout, effectiveLoadout.pet)}
                   lang={lang}
                   reaction={petReaction}
                   gazeContainerRef={petGazeRef}
@@ -8065,6 +8184,7 @@ const App: React.FC = () => {
             onExchangeCoinTicket={handleExchangeCoinTicket}
             onEquipCharacterSet={handleEquipSanrioCharacterSet}
             onEquipAllStarsSet={applyAllStarsCollectorSet}
+            onOpenCompanionStudio={openCompanionStudio}
             onOpenCalendar={() => {
               setView('home');
               setShowCalendar(true);
@@ -8129,6 +8249,29 @@ const App: React.FC = () => {
             onBuyBasicTheme={handleBuyBasicTheme}
             onEquipSlot={handleEquipCosmeticSlot}
             onSetPreviewLoadout={setPreviewLoadout}
+            onOpenSanrioGacha={handleOpenSanrioGacha}
+            onOpenCompanionStudio={openCompanionStudio}
+          />
+        </Suspense>
+      )}
+
+      {/* Dedicated Extensible Companion Characters & Costumes Studio */}
+      {showCompanionStudio && (
+        <Suspense fallback={null}>
+          <CompanionStudioModal
+            isOpen={showCompanionStudio}
+            initialCharId={studioInitialChar}
+            initialSkin={studioInitialSkin}
+            onClose={() => setShowCompanionStudio(false)}
+            lang={lang}
+            uiMode={theme}
+            loadout={cosmeticLoadout}
+            unlockedCosmetics={unlockedCosmetics}
+            isDeveloper={isDeveloper}
+            completedSanrioCount={completedSanrioCount}
+            onEquipPet={(petId) => handleEquipCosmeticSlot('pet', petId)}
+            onEquipCharSkin={handleEquipCharPetSkin}
+            onApplySkinToAll={handleApplyPetSkinToAll}
             onOpenSanrioGacha={handleOpenSanrioGacha}
           />
         </Suspense>

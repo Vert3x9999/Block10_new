@@ -4,12 +4,14 @@ import { getLive2DRig } from '../utils/hybridRigManifest';
 import { retryImageOnError } from '../utils/sanrioPreloader';
 
 export type Live2DMood = 'idle' | 'happy' | 'talking';
-type BlinkPhase = 'open' | 'half' | 'closed';
+export type Live2DForceExpression = 'auto' | 'blink' | 'wink' | 'happy';
+type BlinkPhase = 'open' | 'half' | 'closed' | 'wink';
 
 interface SanrioLive2DCharProps {
   charId: SanrioCharacterId;
   skin?: PetSkinMode;
   mood?: Live2DMood;
+  forceExpression?: Live2DForceExpression;
   animated?: boolean;
   interactive?: boolean;
   className?: string;
@@ -19,17 +21,16 @@ const gazeStyle = (): React.CSSProperties => ({});
 
 /**
  * 100% Untouched Original Artwork + Eyes-Only Facial Expression Companion:
- * - Uses native eager HTML <img> elements (zero <svg><image> rendering glitches on Safari/Chrome/Mobile!)
- *   with automatic transient-error retry so pet artwork never appears broken.
+ * - Uses native eager HTML <img> elements with automatic transient-error retry so pet artwork never breaks.
  * - Preserves 100% of every character's exact official illustration & proportions intact.
- * - Animates ONLY the eyes & facial expressions: real-time subtle pupil/eye gaze tracking,
- *   smooth 3-stage blinking (open -> half -> closed ︶ ︶ -> open), and joyful happy smiling
- *   eyes (◠ ◠) + rosy blush on line clears & taps.
+ * - Animates ONLY the eyes & facial expressions: website-faithful resting eyes, natural
+ *   single-eye winks/blinks (`blinkSrc` / `winkSrc`), and joyful happy smiling arcs (`happySrc`).
  */
 const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   charId,
   skin = 'classic',
   mood = 'idle',
+  forceExpression = 'auto',
   animated = true,
   interactive = false,
   className = 'w-20 h-20',
@@ -38,7 +39,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
   const rig = getLive2DRig(charId, skin);
 
   useEffect(() => {
-    if (!animated || mood === 'happy') {
+    if (!animated || mood === 'happy' || forceExpression !== 'auto') {
       setBlink('open');
       return;
     }
@@ -58,13 +59,14 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           return;
         }
         if (rig.blinkSrc) {
-          // Clean direct bitmap blink open -> closed -> open across all 8 pixel-aligned rigs
-          setBlink('closed');
+          // Characters with a dedicated single-eye `winkSrc` mix natural winks (~40%) and blinks (~60%)
+          const useWink = Boolean(rig.winkSrc) && Math.random() < 0.42;
+          setBlink(useWink ? 'wink' : 'closed');
           t3 = window.setTimeout(() => {
             if (cancelled) return;
             setBlink('open');
             scheduleNext();
-          }, 135);
+          }, useWink ? 440 : 145);
           return;
         }
         setBlink('half');
@@ -92,10 +94,18 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
       if (t3) window.clearTimeout(t3);
       if (t4) window.clearTimeout(t4);
     };
-  }, [animated, mood, charId, skin, rig.blinkSrc]);
+  }, [animated, mood, forceExpression, charId, skin, rig.blinkSrc, rig.winkSrc]);
 
-  const isHappy = mood === 'happy';
-  const showOpenEyes = !isHappy && blink !== 'closed';
+  const isHappy = forceExpression === 'happy' || (forceExpression === 'auto' && mood === 'happy');
+  const effectivePhase: BlinkPhase =
+    forceExpression === 'blink'
+      ? 'closed'
+      : forceExpression === 'wink'
+      ? rig.winkSrc
+        ? 'wink'
+        : 'closed'
+      : blink;
+  const showOpenEyes = !isHappy && effectivePhase !== 'closed' && effectivePhase !== 'wink';
   const hasBitmapExpressions = Boolean(rig.blinkSrc && rig.happySrc);
   void interactive;
 
@@ -116,7 +126,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
         className="w-full h-full object-contain pointer-events-none select-none block"
       />
 
-      {/* Exact Official Open Eyes (Calm Fixed Position — Zero Pointer Darting!) */}
+      {/* Exact Official Rest Eyes */}
       {showOpenEyes && (
         <img
           src={rig.eyesSrc}
@@ -131,8 +141,8 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
         />
       )}
 
-      {/* Contour-Fitted Bitmap Expression Overlay (e.g. Badtz-Maru akanbe pose keeps pink pulled-down lower eyelid 100% intact!) */}
-      {hasBitmapExpressions && !isHappy && blink === 'half' && rig.halfBlinkSrc && (
+      {/* Contour-Fitted Bitmap Expression Overlay */}
+      {hasBitmapExpressions && !isHappy && effectivePhase === 'half' && rig.halfBlinkSrc && (
         <img
           src={rig.halfBlinkSrc}
           alt=""
@@ -144,7 +154,19 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
         />
       )}
-      {hasBitmapExpressions && !isHappy && blink === 'closed' && rig.blinkSrc && (
+      {hasBitmapExpressions && !isHappy && effectivePhase === 'wink' && rig.winkSrc && (
+        <img
+          src={rig.winkSrc}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={retryImageOnError}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none block"
+        />
+      )}
+      {hasBitmapExpressions && !isHappy && effectivePhase === 'closed' && rig.blinkSrc && (
         <img
           src={rig.blinkSrc}
           alt=""
@@ -170,14 +192,14 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
       )}
 
       {/* Pure Vector Eyelid / Expression Overlay ONLY for rigs without contour bitmap expressions */}
-      {!hasBitmapExpressions && (isHappy || blink !== 'open') && (
+      {!hasBitmapExpressions && (isHappy || effectivePhase !== 'open') && (
         <svg
           viewBox="0 0 400 400"
           className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
           aria-hidden="true"
         >
           {/* Smooth Half-Blink Upper Eyelid Sweep */}
-          {!isHappy && blink === 'half' && (
+          {!isHappy && effectivePhase === 'half' && (
             <g>
               {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
                 const cx = (x0 + x1) * 0.5;
@@ -209,7 +231,7 @@ const SanrioLive2DChar: React.FC<SanrioLive2DCharProps> = ({
           )}
 
           {/* Full Smooth Closed Blink Eyelids (`︶ ︶`) */}
-          {!isHappy && blink === 'closed' && (
+          {!isHappy && effectivePhase === 'closed' && (
             <g>
               {rig.eyeBoxes.map(([x0, y0, x1, y1], i) => {
                 const cx = (x0 + x1) * 0.5;

@@ -271,7 +271,7 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
           {petSkin === 'collector' && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-1 -right-1 z-20 px-1 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-400 to-sky-400 text-[9px] font-black text-white shadow-sm leading-none"
+              className="pointer-events-none absolute top-0.5 right-0.5 z-20 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-sky-400 text-[8.5px] font-black text-white shadow-sm ring-1 ring-white/80 leading-none"
             >
               ★2026
             </span>

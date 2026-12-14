@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   GachaSliceId,
+  PetSkinMode,
   SanrioCharacterId,
   SanrioGachaStore,
   StyleThemeId,
@@ -72,6 +73,7 @@ interface SanrioGachaViewProps {
   onEquipCharacterSet: (pool: SanrioCharacterId) => void;
   onEquipAllStarsSet: () => void;
   onOpenCalendar?: () => void;
+  onOpenCompanionStudio?: (charId?: SanrioCharacterId, skin?: PetSkinMode) => void;
 }
 
 type GachaAnimPhase = 'idle' | 'crank' | 'tumble' | 'drop' | 'crack';
@@ -196,6 +198,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
   onEquipCharacterSet,
   onEquipAllStarsSet,
   onOpenCalendar,
+  onOpenCompanionStudio,
 }) => {
   const [activeTab, setActiveTab] = useState<'machine' | 'missions' | 'collector'>(initialTab);
   const [animPhase, setAnimPhase] = useState<GachaAnimPhase>('idle');
@@ -1631,15 +1634,28 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                       : '3. 2026 Ranking Collector Edition Companion Costumes (Visual Only, Same Skills)'}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-800 dark:text-amber-200 text-[10px] font-black">
-                  {lang === 'zh' ? '全 8 角色全新造型 + 眨眼動畫' : 'All 8 Animated New Outfits'}
-                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-800 dark:text-amber-200 text-[10px] font-black">
+                    {lang === 'zh' ? '全 8 角色全新造型 + 單邊眨眼' : 'All 8 Animated Outfits'}
+                  </span>
+                  {onOpenCompanionStudio && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCompanionStudio(undefined, 'collector')}
+                      className="px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-sky-400 text-white text-[10px] font-black shadow-sm hover:brightness-110"
+                    >
+                      {lang === 'zh' ? '前往陪伴造型館試穿 →' : 'Open Companion Studio →'}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                 {SANRIO_CHARACTER_IDS.map((cid) => (
-                  <div
+                  <button
                     key={`col-pet-${cid}`}
-                    className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-white/75 dark:bg-slate-900/65 border border-white/60"
+                    type="button"
+                    onClick={() => onOpenCompanionStudio?.(cid, 'collector')}
+                    className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-white/75 dark:bg-slate-900/65 border border-white/60 hover:border-pink-400/70 transition-all active:scale-95"
                   >
                     <SanrioLive2DChar
                       charId={cid}
@@ -1652,7 +1668,7 @@ const SanrioGachaView: React.FC<SanrioGachaViewProps> = ({
                         ? SANRIO_CHARACTER_META[cid].nameZh
                         : SANRIO_CHARACTER_META[cid].nameEn}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>

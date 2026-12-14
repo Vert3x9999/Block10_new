@@ -48,12 +48,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-pink-500/15 border-pink-400/35',
       title:
         lang === 'zh'
-          ? '2026 官方肖像大賞限定！三麗鷗 8 角「典藏陪伴寵物新造型」'
-          : '2026 Sanrio Ranking Collector Edition Companion Pet Costumes',
+          ? '全新獨立「陪伴角色造型館」× 支援未來更多角色＆各別換裝'
+          : 'Dedicated Companion Costume Studio · Built for Future Drops',
       desc:
         lang === 'zh'
-          ? '依據 2026 年三麗鷗肖像大賞與官方網站全新打造全 8 隻陪伴寵物典藏新造型（完整不裁切輪廓 + 眨眼／微笑動畫），技能效果維持不變，可在主題衣櫃自由切換「經典原版 / 2026 典藏造型」！'
-          : 'All 8 companion pets receive official 2026 Sanrio Character Ranking costumes with full uncropped art and natural blink/happy animations (skills unchanged, switchable anytime in Theme Wardrobe)!',
+          ? '將陪伴寵物從衣櫃獨立升級為專屬造型館：支援每位角色分開配對造型、現場測試「自然動態 / 單邊眨眼 / 開心慶祝」表情，並預留系列分類與未來角色擴充欄位（造型不影響技能）。'
+          : 'Brand-new dedicated Companion Studio featuring per-character skin selection, a live expression tester, and extensible series roster built for upcoming companion drops!',
     },
     {
       icon: Sparkles,
@@ -61,12 +61,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-violet-500/15 border-violet-400/35',
       title:
         lang === 'zh'
-          ? '三麗鷗全明星「典藏方塊」全 8 角 1/8 均等機率登場'
-          : 'Equal 1/8 Character Probability for Sanrio All-Stars Collector Blocks',
+          ? '2026 典藏表情 100% 官網還原「單邊眨眼」× 人魚漢頓／酷企鵝徹底重製'
+          : '100% Website-Faithful Single-Eye Winks · Rebuilt Hangyodon & Badtz-Maru',
       desc:
         lang === 'zh'
-          ? '裝備「三麗鷗 8 角典藏方塊」時，改為均等洗牌抽色機制，每位三麗鷗角色皆以精準 1/8 (12.5%) 機率平均出現，手牌不再偏重單一角色！'
-          : 'Equipped All-Stars Collector Blocks now draw from a balanced 8-character shuffle bag so every Sanrio character appears with an exact uniform 1/8 (12.5%) rate!',
+          ? '大耳狗、布丁狗、帕恰狗、酷洛米、Hello Kitty 完整採用官網一睜一眨原畫並以單邊眨眼取代假笑眼；人魚漢頓徹底重製保留白眼球原版微笑弧線；酷企鵝修正白邊並新增酷帥單邊眨眼！'
+          : 'Cinnamoroll, Purin, Pochacco, Kuromi & Hello Kitty keep official website winking poses with natural single-eye blinks; Hangyodon keeps glossy white eyeballs with authentic smile arcs; Badtz-Maru gains a sleek single-eye wink!',
     },
     {
       icon: Compass,
@@ -74,12 +74,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '無限模式每 10 萬分平滑進階 × 零分階標籤的極簡純淨介面'
-          : 'Infinite Mode Escalates Every 100,000 Points · Ultra-Clean HUD',
+          ? '承襲 v0.7.2：全明星方塊 1/8 均等機率 × 無限每 10 萬分進階'
+          : 'Includes v0.7.2: Equal 1/8 Collector Blocks & 100k Infinite Scaling',
       desc:
         lang === 'zh'
-          ? '移除多餘的階級欄位與分階標籤！無限模式在 10 萬分前保持純粹經典節奏讓大家盡情衝高分，自 10 萬分起每突破 10 萬分逐步加入寒冰、稜鏡、虛空、岩柱、破岩彈與重力波（50 萬分封頂保持公平可解）。'
-          : 'Clean HUD with zero tier clutter! Play pure classic rhythm up to 99,999 points, then unlock Frost, Prism, Void, Stone, Bomb & Gravity milestones cleanly every +100,000 points.',
+          ? '裝備全明星典藏方塊即享 8 位角色精準 1/8 均等出塊機率；無限模式移除賽季與 Tier 分階標籤，在 10 萬分前純粹衝高分，自 10 萬分起每 10 萬分逐步加入特殊元素。'
+          : 'All-Stars Collector Blocks deal every character at an exact uniform 1/8 rate, while Infinite Mode escalates every 100,000 points with a clean Tier-free HUD.',
     },
     {
       icon: Palette,
@@ -87,12 +87,12 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
       bg: 'bg-amber-500/15 border-amber-400/35',
       title:
         lang === 'zh'
-          ? '測試期間排行榜全面純淨重置 · 承襲實境扭蛋機與 100 關陣型'
-          : 'Clean Leaderboard Reset · Includes Gachapon Cabinet & 100 Unique Stages',
+          ? '精簡優化細節：修正桌機／手機「★2026」標籤裁切＆實境扭蛋機'
+          : 'UI Polish: Unclipped ★2026 Badge · Luxury Gachapon Cabinet',
       desc:
         lang === 'zh'
-          ? '移除測試期間賽季分頁，全面刷新全服排行榜讓玩家在公平新規則下重新競技；完整保留物理滾動扭蛋機、官方信箱與 100 關獨立幾何陣型！'
-          : 'Strips temporary season tabs and resets the leaderboard cleanly for the new Infinite cadence while keeping the 14-capsule Gachapon machine, Mailbox & 100 unique stage formations!',
+          ? '微調遊戲角落與大廳寵物的「★2026」典藏徽章定位避免邊緣裁切，完整保留 14 顆實體物理滾動扭蛋機、官方信箱與主線 100 關獨立幾何陣型。'
+          : 'Fixes ★2026 badge framing across mobile/desktop perches while keeping the 14-capsule Gachapon machine, Mailbox & 100 unique stages.',
     },
   ];
 

@@ -5,6 +5,7 @@ export interface EyesOnlyPetRig {
   eyesSrc: string;
   halfBlinkSrc?: string;
   blinkSrc?: string;
+  winkSrc?: string;
   happySrc?: string;
   eyeBoxes: [number, number, number, number][];
   enclosedEyes?: boolean;
@@ -205,12 +206,12 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     blinkSrc: '/pets/rig_collector/hangyodon/blink.png',
     happySrc: '/pets/rig_collector/hangyodon/happy.png',
     eyeBoxes: [
-      [120, 134, 196, 208],
-      [202, 134, 275, 208],
+      [129, 137, 192, 199],
+      [206, 134, 273, 202],
     ],
-    enclosedEyes: true,
-    outline: '#165266',
-    lidFill: '#3DBBD0',
+    enclosedEyes: false,
+    outline: '#403C3A',
+    lidFill: '#FFFFFF',
     blush: [],
   },
   hellokitty: {
@@ -230,10 +231,11 @@ export const COLLECTOR_LIVE2D_RIGS: Record<SanrioCharacterId, EyesOnlyPetRig> = 
     baseSrc: '/pets/rig_collector/badtzmaru/base.png',
     eyesSrc: '/pets/rig_collector/badtzmaru/eyes.png',
     blinkSrc: '/pets/rig_collector/badtzmaru/blink.png',
+    winkSrc: '/pets/rig_collector/badtzmaru/wink.png',
     happySrc: '/pets/rig_collector/badtzmaru/happy.png',
     eyeBoxes: [
-      [122, 152, 192, 200],
-      [200, 152, 268, 200],
+      [120, 151, 190, 200],
+      [202, 151, 269, 199],
     ],
     enclosedEyes: true,
     badtzEyes: true,

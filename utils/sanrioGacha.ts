@@ -423,7 +423,24 @@ export function loadCosmeticLoadout(): CosmeticLoadout {
           : null;
       const title = isValidPlayerTitleId(parsed.title) ? parsed.title : null;
       const petSkin = parsed.petSkin === 'collector' ? 'collector' : 'classic';
-      return { background: bg, board, blocks, pet, petSkin, title };
+      const petSkinsByChar: Partial<Record<SanrioCharacterId, 'classic' | 'collector'>> = {};
+      if (parsed.petSkinsByChar && typeof parsed.petSkinsByChar === 'object') {
+        for (const cid of SANRIO_CHARACTER_IDS) {
+          const v = parsed.petSkinsByChar[cid];
+          if ((v === 'classic' || v === 'collector') && v !== petSkin) {
+            petSkinsByChar[cid] = v;
+          }
+        }
+      }
+      return {
+        background: bg,
+        board,
+        blocks,
+        pet,
+        petSkin,
+        ...(Object.keys(petSkinsByChar).length > 0 ? { petSkinsByChar } : {}),
+        title,
+      };
     }
     // Migrate from legacy single styleTheme
     const legacy = localStorage.getItem('blockfit-style-theme');

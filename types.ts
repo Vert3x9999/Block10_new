@@ -38,6 +38,7 @@ export interface CosmeticLoadout {
   blocks: StyleThemeId;
   pet: SanrioCharacterId | null;
   petSkin?: PetSkinMode;
+  petSkinsByChar?: Partial<Record<SanrioCharacterId, PetSkinMode>>;
   title?: string | null;
 }
 

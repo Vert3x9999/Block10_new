@@ -1,5 +1,6 @@
 import { SANRIO_CHARACTER_IDS } from '../constants';
 import { SanrioCharacterId } from '../types';
+import { COLLECTOR_LIVE2D_RIGS } from './hybridRigManifest';
 
 const preloadedUrls = new Set<string>();
 let globalPreloadStarted = false;
@@ -62,10 +63,14 @@ export function preloadAllSanrioAssets(): void {
       warmUrl(`/tiles/${cid}/head_blink.webp`);
       warmUrl(`/tiles/${cid}/head_happy.webp`);
       warmUrl(`/themes/${cid}-bg.webp`);
-      warmUrl(`/pets/rig_collector/${cid}/base.png`);
-      warmUrl(`/pets/rig_collector/${cid}/eyes.png`);
-      warmUrl(`/pets/rig_collector/${cid}/blink.png`);
-      warmUrl(`/pets/rig_collector/${cid}/happy.png`);
+      const cRig = COLLECTOR_LIVE2D_RIGS[cid];
+      if (cRig) {
+        warmUrl(cRig.baseSrc);
+        warmUrl(cRig.eyesSrc);
+        if (cRig.blinkSrc) warmUrl(cRig.blinkSrc);
+        if (cRig.winkSrc) warmUrl(cRig.winkSrc);
+        if (cRig.happySrc) warmUrl(cRig.happySrc);
+      }
     }
     warmUrl('/themes/gacha-machine-bg.webp');
     warmUrl('/themes/sanrio_allstars-bg.webp');
