@@ -4980,7 +4980,7 @@ const App: React.FC = () => {
 
   // --- Render Views ---
 
-  const renderThemeSwitcherPill = (compact = false) => (
+  const renderThemeSwitcherPill = (compact = false, inGame = false) => (
     <button
       onClick={(e) => {
         e.stopPropagation();
@@ -4988,7 +4988,9 @@ const App: React.FC = () => {
       }}
       className={`${
         compact ? 'h-9 w-9 sm:h-11 sm:w-11 px-0 justify-center' : 'h-11 px-3.5 gap-2'
-      } rounded-xl flex items-center text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${themeCls.iconBtn}`}
+      } rounded-xl flex items-center text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
+        inGame ? themeCls.gameIconBtn : themeCls.iconBtn
+      }`}
       title={t('switchThemeBtn', lang)}
       aria-label={t('switchThemeBtn', lang)}
     >
@@ -6883,7 +6885,7 @@ const App: React.FC = () => {
       >
         {/* Top Slim Capsule Header Bar (Desktop full telemetry controls + Mobile compact HUD) */}
         <header
-          className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 rounded-2xl ${themeCls.card}`}
+          className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 rounded-2xl ${themeCls.gameCard}`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Left Controls */}
@@ -6900,14 +6902,14 @@ const App: React.FC = () => {
             )}
             <button
               onClick={() => setShowResetConfirm(true)}
-              className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
+              className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.gameIconBtn}`}
               aria-label={t('quitGame', lang)}
             >
               <Home size={18} />
             </button>
             <button
               onClick={() => setShowSettingsModal(true)}
-              className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.iconBtn}`}
+              className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl transition-transform ${themeCls.gameIconBtn}`}
               title={t('settingsTitle', lang)}
               aria-label={t('settingsTitle', lang)}
             >
@@ -6919,7 +6921,7 @@ const App: React.FC = () => {
                   setBriefingLevel(currentLevel);
                   setShowBriefingModal(true);
                 }}
-                className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-transform ${themeCls.iconBtn}`}
+                className={`w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl text-sky-500 dark:text-sky-400 transition-transform ${themeCls.gameIconBtn}`}
                 title={t('mechanicGuideTitle', lang)}
                 aria-label={t('mechanicGuideTitle', lang)}
               >
@@ -6979,14 +6981,14 @@ const App: React.FC = () => {
                   <GoldCoinIcon size={18} />
                   <span>{formatItemDisplay(inventory.coins)}</span>
                 </button>
-                {renderThemeSwitcherPill(false)}
+                {renderThemeSwitcherPill(false, true)}
               </>
             ) : (
               <>
-                {renderThemeSwitcherPill(true)}
+                {renderThemeSwitcherPill(true, true)}
                 {/* Mobile/Tablet Moves or Best Pill */}
                 <div
-                  className={`flex flex-col items-end px-2 sm:px-3 py-1 rounded-xl min-w-[54px] sm:min-w-[70px] ${themeCls.subSurface}`}
+                  className={`flex flex-col items-end px-2 sm:px-3 py-1 rounded-xl min-w-[54px] sm:min-w-[70px] ${themeCls.gameSubSurface}`}
                 >
                   {isMoveLimited ? (
                     <>
@@ -7091,7 +7093,7 @@ const App: React.FC = () => {
           {isDesktop && (
             <aside className="flex lg:col-span-3 flex-col gap-3.5 self-center">
             {/* Score & Combo Card */}
-            <div className={`p-5 rounded-3xl flex flex-col gap-2.5 ${themeCls.card}`}>
+            <div className={`p-5 rounded-3xl flex flex-col gap-2.5 ${themeCls.gameCard}`}>
               <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
                 <span>{t('score', lang)}</span>
                 {isLevelMode ? (
@@ -7156,7 +7158,7 @@ const App: React.FC = () => {
             </div>
 
             {/* Moves Left / Best Trophy Card */}
-            <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 ${themeCls.card}`}>
+            <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 ${themeCls.gameCard}`}>
               <div className="flex items-center gap-2.5">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center ${
@@ -7201,7 +7203,7 @@ const App: React.FC = () => {
 
             {/* 3-Medal Milestone Progress Card (Daily Challenge Mode) */}
             {isDailyMode && (
-              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.gameCard}`}>
                 <div className="flex items-center justify-between text-xs font-extrabold">
                   <span className="text-slate-800 dark:text-slate-100">{t('dailyChallengeTitle', lang)}</span>
                   <span className="inline-flex items-center gap-1 font-mono text-amber-600 dark:text-amber-300">
@@ -7219,7 +7221,7 @@ const App: React.FC = () => {
                         className={`flex flex-col items-center py-1.5 px-1 rounded-xl border ${
                           reached
                             ? 'bg-amber-500/15 border-amber-400/50 text-amber-600 dark:text-amber-300'
-                            : `${themeCls.subSurface} text-slate-500 dark:text-slate-400`
+                            : `${themeCls.gameSubSurface} text-slate-500 dark:text-slate-400`
                         }`}
                       >
                         <Award
@@ -7253,7 +7255,7 @@ const App: React.FC = () => {
 
             {/* 3-Crown Milestone Progress Card (Level Mode) */}
             {isLevelMode && (
-              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.gameCard}`}>
                 <div className="flex items-center justify-between text-xs font-extrabold">
                   <span className="text-slate-800 dark:text-slate-100">{t('crowns', lang)}</span>
                   <span className="font-mono text-amber-600 dark:text-amber-300">
@@ -7269,7 +7271,7 @@ const App: React.FC = () => {
                         className={`flex flex-col items-center py-1.5 px-1 rounded-xl border ${
                           reached
                             ? 'bg-amber-500/15 border-amber-400/50 text-amber-600 dark:text-amber-300'
-                            : `${themeCls.subSurface} text-slate-500 dark:text-slate-400`
+                            : `${themeCls.gameSubSurface} text-slate-500 dark:text-slate-400`
                         }`}
                       >
                         <Crown
@@ -7301,7 +7303,7 @@ const App: React.FC = () => {
 
             {/* Active Chapter Special Mechanics Live Square Legend */}
             {isLevelMode && (legendSamples.length > 0 || currentLevel.gimmick === 'gravity') && (
-              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.card}`}>
+              <div className={`p-4 rounded-3xl flex flex-col gap-3 ${themeCls.gameCard}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                     {t('chapterMechanicsTitle', lang)}
@@ -7319,7 +7321,7 @@ const App: React.FC = () => {
 
                 {currentLevel.gimmick === 'gravity' ? (
                   <div
-                    className={`flex items-center gap-2.5 p-2.5 rounded-xl ${themeCls.subSurface}`}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl ${themeCls.gameSubSurface}`}
                   >
                     <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-500 flex items-center justify-center shrink-0">
                       <ArrowDown size={16} className="animate-gravity-arrow" />
@@ -7333,7 +7335,7 @@ const App: React.FC = () => {
                     {legendSamples.map((s, idx) => (
                       <div
                         key={idx}
-                        className={`flex items-center gap-2 p-1.5 rounded-xl ${themeCls.subSurface}`}
+                        className={`flex items-center gap-2 p-1.5 rounded-xl ${themeCls.gameSubSurface}`}
                       >
                         <div className="w-7 h-7 shrink-0">
                           <GridCell
@@ -7358,7 +7360,7 @@ const App: React.FC = () => {
             {/* Desktop Dedicated Large Companion Stage (100% outside board & tray — zero placement interference!) */}
             {effectiveLoadout.pet && (
               <div
-                className={`p-4 rounded-3xl flex flex-col items-center gap-1 ${themeCls.card}`}
+                className={`p-4 rounded-3xl flex flex-col items-center gap-1 ${themeCls.gameCard}`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-full flex items-center justify-between text-[11px] font-extrabold text-slate-500 dark:text-slate-400 px-1">
@@ -7897,7 +7899,7 @@ const App: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             {/* Shape Tray (Immediately beneath board on Mobile order-1 + Desktop top right order-1!) */}
-            <div className={`order-1 rounded-2xl lg:rounded-3xl p-0.5 lg:p-3 ${isDesktop ? themeCls.card : ''}`}>
+            <div className={`order-1 rounded-2xl lg:rounded-3xl p-0.5 lg:p-3 ${isDesktop ? themeCls.gameCard : ''}`}>
               {isDesktop && (
                 <div className="flex items-center justify-between px-2 pb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">
                   <span>{lang === 'zh' ? '方塊托盤' : 'Piece Tray'}</span>
@@ -7937,7 +7939,7 @@ const App: React.FC = () => {
             </div>
 
             {/* Tactical Hold (Mobile Only) + 4 Tactical Power-Up Tools */}
-            <div className={`order-2 lg:p-4 lg:rounded-3xl ${isDesktop ? themeCls.card : ''}`}>
+            <div className={`order-2 lg:p-4 lg:rounded-3xl ${isDesktop ? themeCls.gameCard : ''}`}>
               {isDesktop && (
                 <div className="flex items-center justify-between mb-3 text-xs font-extrabold text-slate-700 dark:text-slate-200">
                   <span>{lang === 'zh' ? '戰術道具' : 'Power-Ups'}</span>

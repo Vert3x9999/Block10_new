@@ -637,10 +637,13 @@ export interface ThemeClassRecipe {
   isDark: boolean;
   accentColor: string;
   card: string;
+  gameCard: string;
   cardHover: string;
   modal: string;
   subSurface: string;
+  gameSubSurface: string;
   iconBtn: string;
+  gameIconBtn: string;
   primaryBtn: string;
   boardFrame: string;
   emptyCell: string;
@@ -664,13 +667,19 @@ export function getThemeClasses(
     return {
       isDark: false,
       accentColor: '#F59E0B',
-      card: 'bg-amber-50/66 border border-amber-300/65 shadow-[0_12px_32px_rgba(217,119,6,0.12)] text-slate-900',
+      card: 'bg-amber-50/92 border border-amber-300/65 shadow-[0_12px_32px_rgba(217,119,6,0.14)] text-slate-900',
+      gameCard:
+        'bg-amber-50/66 border border-amber-300/65 shadow-[0_12px_32px_rgba(217,119,6,0.12)] text-slate-900',
       cardHover:
         'hover:border-amber-400 hover:shadow-[0_16px_36px_rgba(245,158,11,0.22)] active:scale-[0.99]',
       modal:
-        'bg-[#FFFDF5]/94 border-2 border-amber-300/75 shadow-[0_24px_64px_rgba(180,83,9,0.22)] text-slate-900',
-      subSurface: 'bg-amber-100/64 border border-amber-300/55 text-amber-950',
+        'bg-[#FFFDF5]/95 border-2 border-amber-300/75 shadow-[0_24px_64px_rgba(180,83,9,0.22)] text-slate-900',
+      subSurface: 'bg-amber-100/90 border border-amber-300/55 text-amber-950',
+      gameSubSurface:
+        'bg-amber-100/64 border border-amber-300/55 text-amber-950',
       iconBtn:
+        'bg-white/95 border border-amber-300/65 text-amber-950 hover:bg-amber-50 shadow-sm active:scale-95',
+      gameIconBtn:
         'bg-white/78 border border-amber-300/65 text-amber-950 hover:bg-amber-50/90 shadow-sm active:scale-95',
       primaryBtn:
         'bg-gradient-to-r from-amber-400 via-orange-500 to-sky-500 text-white border-b-4 border-amber-800 shadow-[0_6px_18px_rgba(245,158,11,0.32)] active:border-b-0 active:translate-y-[2px]',
@@ -683,7 +692,7 @@ export function getThemeClasses(
       traySlotSelected:
         'bg-amber-50/80 border-2 border-amber-500 shadow-[0_0_18px_rgba(245,158,11,0.35)] rounded-[22px]',
       dockBar:
-        'bg-[#FFFDF5]/76 md:backdrop-blur-md border-t border-amber-300/60 shadow-[0_-8px_24px_rgba(217,119,6,0.12)]',
+        'bg-[#FFFDF5]/95 md:backdrop-blur-md border-t border-amber-300/60 shadow-[0_-8px_24px_rgba(217,119,6,0.12)]',
       adventureCard:
         'bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-white border border-amber-200/60 border-b-4 border-b-orange-800 shadow-[0_14px_34px_rgba(245,158,11,0.32)]',
       infiniteCard:
@@ -700,13 +709,17 @@ export function getThemeClasses(
     return {
       ...base,
       isDark: true,
-      card: 'bg-slate-900/64 border border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.48)] text-slate-100',
-      modal: 'bg-[#0F1526]/94 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.78)] text-slate-100',
-      subSurface: 'bg-slate-800/64 border border-white/12 text-slate-200',
-      iconBtn: 'bg-slate-800/76 border border-white/15 text-slate-100 hover:bg-slate-700/85 shadow-sm active:scale-95',
+      card: 'bg-slate-900/92 border border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.52)] text-slate-100',
+      gameCard:
+        'bg-slate-900/64 border border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.48)] text-slate-100',
+      modal: 'bg-[#0F1526]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.78)] text-slate-100',
+      subSurface: 'bg-slate-800/85 border border-white/12 text-slate-200',
+      gameSubSurface: 'bg-slate-800/64 border border-white/12 text-slate-200',
+      iconBtn: 'bg-slate-800/95 border border-white/15 text-slate-100 hover:bg-slate-700 shadow-sm active:scale-95',
+      gameIconBtn: 'bg-slate-800/76 border border-white/15 text-slate-100 hover:bg-slate-700/85 shadow-sm active:scale-95',
       traySlot: 'bg-slate-900/56 border border-white/15 shadow-sm rounded-[22px]',
       traySlotSelected: 'bg-slate-800/78 border-2 border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.32)] rounded-[22px]',
-      dockBar: 'bg-[#0D1322]/76 md:backdrop-blur-md border-t border-white/15 shadow-[0_-8px_24px_rgba(0,0,0,0.5)]',
+      dockBar: 'bg-[#0D1322]/95 md:backdrop-blur-md border-t border-white/15 shadow-[0_-8px_24px_rgba(0,0,0,0.5)]',
     };
   }
 
@@ -714,13 +727,17 @@ export function getThemeClasses(
     return {
       ...base,
       isDark: false,
-      card: 'bg-white/66 border border-slate-200/85 shadow-[0_12px_30px_rgba(15,23,42,0.1)] text-slate-900',
-      modal: 'bg-white/94 border border-slate-200 shadow-[0_24px_60px_rgba(15,23,42,0.2)] text-slate-900',
-      subSurface: 'bg-slate-100/66 border border-slate-200/80 text-slate-800',
-      iconBtn: 'bg-white/78 border border-slate-200 text-slate-800 hover:bg-slate-50/90 shadow-sm active:scale-95',
+      card: 'bg-white/94 border border-slate-200/90 shadow-[0_12px_30px_rgba(15,23,42,0.12)] text-slate-900',
+      gameCard:
+        'bg-white/66 border border-slate-200/85 shadow-[0_12px_30px_rgba(15,23,42,0.1)] text-slate-900',
+      modal: 'bg-white/96 border border-slate-200 shadow-[0_24px_60px_rgba(15,23,42,0.2)] text-slate-900',
+      subSurface: 'bg-slate-100/92 border border-slate-200 text-slate-800',
+      gameSubSurface: 'bg-slate-100/66 border border-slate-200/80 text-slate-800',
+      iconBtn: 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 shadow-sm active:scale-95',
+      gameIconBtn: 'bg-white/78 border border-slate-200 text-slate-800 hover:bg-slate-50/90 shadow-sm active:scale-95',
       traySlot: 'bg-white/56 border border-slate-200/85 shadow-sm rounded-[22px]',
       traySlotSelected: 'bg-amber-50/80 border-2 border-amber-500 shadow-[0_0_18px_rgba(245,158,11,0.28)] rounded-[22px]',
-      dockBar: 'bg-white/76 md:backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
+      dockBar: 'bg-white/95 md:backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
     };
   }
 
@@ -733,13 +750,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#3A86C8',
-        card: 'bg-white/66 border border-[#D4DEE9]/85 shadow-[0_10px_26px_rgba(30,41,59,0.08)] text-slate-900',
+        card: 'bg-white/95 border border-[#D4DEE9] shadow-[0_10px_26px_rgba(30,41,59,0.08)] text-slate-900',
+        gameCard:
+          'bg-white/66 border border-[#D4DEE9]/85 shadow-[0_10px_26px_rgba(30,41,59,0.08)] text-slate-900',
         cardHover:
           'hover:border-sky-300 hover:shadow-[0_14px_30px_rgba(58,134,200,0.14)] active:scale-[0.99]',
         modal:
-          'bg-[#F9FBFE]/94 border border-[#CBD5E1] shadow-[0_24px_60px_rgba(15,23,42,0.22)] text-slate-900',
-        subSurface: 'bg-[#EBF0F6]/66 border border-[#D5DFE9]/80 text-slate-800',
+          'bg-[#F9FBFE]/95 border border-[#CBD5E1] shadow-[0_24px_60px_rgba(15,23,42,0.22)] text-slate-900',
+        subSurface: 'bg-[#EBF0F6] border border-[#D5DFE9] text-slate-800',
+        gameSubSurface:
+          'bg-[#EBF0F6]/66 border border-[#D5DFE9]/80 text-slate-800',
         iconBtn:
+          'bg-white border border-[#CBD5E1] text-slate-700 hover:bg-slate-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border border-[#CBD5E1] text-slate-700 hover:bg-slate-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-sky-500 to-blue-600 text-white border-b-4 border-blue-800 shadow-[0_6px_16px_rgba(37,99,235,0.26)] active:border-b-0 active:translate-y-[2px]',
@@ -753,7 +776,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-sky-50/80 border-2 border-sky-500 shadow-[0_0_16px_rgba(56,189,248,0.28)] rounded-2xl',
         dockBar:
-          'bg-white/76 md:backdrop-blur-md border-t border-[#CBD5E1] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]',
+          'bg-white/95 md:backdrop-blur-md border-t border-[#CBD5E1] shadow-[0_-8px_24px_rgba(15,23,42,0.08)]',
         adventureCard:
           'bg-gradient-to-br from-[#3B73A8] via-[#2C5B8F] to-[#1E3F6B] text-white border border-[#93C5FD]/35 border-b-4 border-b-[#132947] shadow-[0_14px_30px_rgba(30,63,107,0.26)]',
         infiniteCard:
@@ -765,13 +788,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#4C8C4A',
-        card: 'bg-[#FAFDF6]/68 border border-[#C4D7B2]/85 shadow-[0_12px_28px_rgba(30,53,36,0.09)] text-[#1E3524]',
+        card: 'bg-[#FAFDF6]/95 border border-[#C4D7B2] shadow-[0_12px_28px_rgba(30,53,36,0.09)] text-[#1E3524]',
+        gameCard:
+          'bg-[#FAFDF6]/68 border border-[#C4D7B2]/85 shadow-[0_12px_28px_rgba(30,53,36,0.09)] text-[#1E3524]',
         cardHover:
           'hover:border-emerald-400 hover:shadow-[0_14px_30px_rgba(34,84,61,0.14)] active:scale-[0.99]',
         modal:
-          'bg-[#FAFDF6]/94 border border-[#B7CCA3] shadow-[0_24px_60px_rgba(20,40,24,0.24)] text-[#1E3524]',
-        subSurface: 'bg-[#E9F1DF]/66 border border-[#C4D7B2]/80 text-[#1E3524]',
+          'bg-[#FAFDF6]/95 border border-[#B7CCA3] shadow-[0_24px_60px_rgba(20,40,24,0.24)] text-[#1E3524]',
+        subSurface: 'bg-[#E9F1DF] border border-[#C4D7B2] text-[#1E3524]',
+        gameSubSurface:
+          'bg-[#E9F1DF]/66 border border-[#C4D7B2]/80 text-[#1E3524]',
         iconBtn:
+          'bg-[#FAFDF6] border border-[#B7CCA3] text-[#284730] hover:bg-[#EEF5E5] shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-[#FAFDF6]/78 border border-[#B7CCA3] text-[#284730] hover:bg-[#EEF5E5]/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-emerald-600 to-green-700 text-white border-b-4 border-green-900 shadow-[0_6px_16px_rgba(21,128,61,0.28)] active:border-b-0 active:translate-y-[2px]',
@@ -785,7 +814,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-emerald-50/80 border-2 border-emerald-600 shadow-[0_0_16px_rgba(16,185,129,0.28)] rounded-[20px]',
         dockBar:
-          'bg-[#FAFDF6]/76 md:backdrop-blur-md border-t border-[#B7CCA3] shadow-[0_-8px_24px_rgba(20,40,24,0.08)]',
+          'bg-[#FAFDF6]/95 md:backdrop-blur-md border-t border-[#B7CCA3] shadow-[0_-8px_24px_rgba(20,40,24,0.08)]',
         adventureCard:
           'bg-gradient-to-br from-[#3E7A45] via-[#2F633B] to-[#1E462C] text-white border border-[#BBF7D0]/35 border-b-4 border-b-[#122D1C] shadow-[0_14px_30px_rgba(30,70,44,0.28)]',
         infiniteCard:
@@ -797,13 +826,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#F97316',
-        card: 'bg-white/66 border border-[#FED7AA]/85 shadow-[0_12px_30px_rgba(234,88,12,0.11)] text-[#431407]',
+        card: 'bg-white/95 border border-[#FED7AA] shadow-[0_12px_30px_rgba(234,88,12,0.12)] text-[#431407]',
+        gameCard:
+          'bg-white/66 border border-[#FED7AA]/85 shadow-[0_12px_30px_rgba(234,88,12,0.11)] text-[#431407]',
         cardHover:
           'hover:border-orange-400 hover:shadow-[0_16px_34px_rgba(249,115,22,0.18)] active:scale-[0.99]',
         modal:
-          'bg-[#FFFBF7]/94 border border-[#FDBA74] shadow-[0_24px_60px_rgba(124,45,18,0.25)] text-[#431407]',
-        subSurface: 'bg-[#FFEBDD]/66 border border-[#FED7AA]/80 text-[#7C2D12]',
+          'bg-[#FFFBF7]/95 border border-[#FDBA74] shadow-[0_24px_60px_rgba(124,45,18,0.25)] text-[#431407]',
+        subSurface: 'bg-[#FFEBDD] border border-[#FED7AA] text-[#7C2D12]',
+        gameSubSurface:
+          'bg-[#FFEBDD]/66 border border-[#FED7AA]/80 text-[#7C2D12]',
         iconBtn:
+          'bg-white border border-[#FED7AA] text-[#9A3412] hover:bg-orange-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border border-[#FED7AA] text-[#9A3412] hover:bg-orange-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-r from-orange-500 via-rose-500 to-pink-500 text-white border-b-4 border-rose-700 shadow-[0_6px_18px_rgba(244,63,94,0.32)] active:border-b-0 active:translate-y-[2px]',
@@ -817,7 +852,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-orange-50/80 border-2 border-orange-500 shadow-[0_0_16px_rgba(249,115,22,0.3)] rounded-[22px]',
         dockBar:
-          'bg-[#FFFBF7]/76 md:backdrop-blur-md border-t border-[#FED7AA] shadow-[0_-8px_24px_rgba(234,88,12,0.12)]',
+          'bg-[#FFFBF7]/95 md:backdrop-blur-md border-t border-[#FED7AA] shadow-[0_-8px_24px_rgba(234,88,12,0.12)]',
         adventureCard:
           'bg-gradient-to-br from-orange-500 via-rose-500 to-pink-600 text-white border border-orange-200/45 border-b-4 border-b-rose-800 shadow-[0_14px_30px_rgba(244,63,94,0.3)]',
         infiniteCard:
@@ -829,14 +864,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: true,
         accentColor: '#38BDF8',
-        card: 'bg-[#0F1733]/62 border border-indigo-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.52)] text-slate-50',
+        card: 'bg-[#0F1733]/95 border border-indigo-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.58)] text-slate-50',
+        gameCard:
+          'bg-[#0F1733]/62 border border-indigo-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.52)] text-slate-50',
         cardHover:
           'hover:border-sky-400/65 hover:shadow-[0_16px_38px_rgba(56,189,248,0.22)] active:scale-[0.99]',
         modal:
-          'bg-[#0D132B]/94 border border-indigo-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.8)] text-slate-50',
+          'bg-[#0D132B]/95 border border-indigo-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.8)] text-slate-50',
         subSurface:
+          'bg-[#172147]/90 border border-indigo-400/30 text-sky-100',
+        gameSubSurface:
           'bg-[#172147]/64 border border-indigo-400/30 text-sky-100',
         iconBtn:
+          'bg-[#172247] border border-indigo-400/40 text-sky-100 hover:bg-[#1E2C5C] shadow-md active:scale-95',
+        gameIconBtn:
           'bg-[#172247]/76 border border-indigo-400/40 text-sky-100 hover:bg-[#1E2C5C]/88 shadow-md active:scale-95',
         primaryBtn:
           'bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white border-b-4 border-indigo-900 shadow-[0_6px_20px_rgba(56,189,248,0.35)] active:border-b-0 active:translate-y-[2px]',
@@ -850,7 +891,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-[#18244D]/78 border-2 border-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.35)] rounded-[22px]',
         dockBar:
-          'bg-[#0D132B]/76 md:backdrop-blur-md border-t border-indigo-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.55)]',
+          'bg-[#0D132B]/95 md:backdrop-blur-md border-t border-indigo-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.55)]',
         adventureCard:
           'bg-gradient-to-br from-sky-500 via-indigo-600 to-violet-700 text-white border border-sky-300/40 border-b-4 border-b-indigo-950 shadow-[0_14px_34px_rgba(56,189,248,0.32)]',
         infiniteCard:
@@ -862,13 +903,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#38BDF8',
-        card: 'bg-white/66 border border-sky-200/85 shadow-[0_12px_32px_rgba(56,189,248,0.13)] text-sky-950',
+        card: 'bg-white/95 border border-sky-200 shadow-[0_12px_32px_rgba(56,189,248,0.14)] text-sky-950',
+        gameCard:
+          'bg-white/66 border border-sky-200/85 shadow-[0_12px_32px_rgba(56,189,248,0.13)] text-sky-950',
         cardHover:
           'hover:border-sky-400 hover:shadow-[0_16px_34px_rgba(56,189,248,0.22)] active:scale-[0.99]',
         modal:
-          'bg-[#F8FCFF]/94 border-2 border-sky-200 shadow-[0_24px_60px_rgba(14,165,233,0.24)] text-sky-950',
-        subSurface: 'bg-sky-50/66 border border-sky-200/80 text-sky-900',
+          'bg-[#F8FCFF]/95 border-2 border-sky-200 shadow-[0_24px_60px_rgba(14,165,233,0.24)] text-sky-950',
+        subSurface: 'bg-sky-50/95 border border-sky-200 text-sky-900',
+        gameSubSurface:
+          'bg-sky-50/66 border border-sky-200/80 text-sky-900',
         iconBtn:
+          'bg-white border-2 border-sky-200 text-sky-800 hover:bg-sky-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-sky-200 text-sky-800 hover:bg-sky-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-sky-400 to-sky-600 text-white border-b-4 border-sky-800 shadow-[0_6px_16px_rgba(14,165,233,0.32)] active:border-b-0 active:translate-y-[2px]',
@@ -881,7 +928,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-sky-50/80 border-2 border-sky-400 shadow-[0_0_18px_rgba(56,189,248,0.34)] rounded-[24px]',
         dockBar:
-          'bg-[#F8FCFF]/76 md:backdrop-blur-md border-t border-sky-200 shadow-[0_-8px_24px_rgba(56,189,248,0.14)]',
+          'bg-[#F8FCFF]/95 md:backdrop-blur-md border-t border-sky-200 shadow-[0_-8px_24px_rgba(56,189,248,0.14)]',
         adventureCard:
           'bg-gradient-to-br from-[#38BDF8] via-[#259EEB] to-[#1D7AD8] text-white border border-white/55 border-b-4 border-b-[#1458A6] shadow-[0_14px_30px_rgba(29,122,216,0.32)]',
         infiniteCard:
@@ -893,13 +940,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#F472B6',
-        card: 'bg-white/66 border border-pink-200/85 shadow-[0_12px_32px_rgba(244,114,182,0.14)] text-[#6B1D45]',
+        card: 'bg-white/95 border border-pink-200 shadow-[0_12px_32px_rgba(244,114,182,0.15)] text-[#6B1D45]',
+        gameCard:
+          'bg-white/66 border border-pink-200/85 shadow-[0_12px_32px_rgba(244,114,182,0.14)] text-[#6B1D45]',
         cardHover:
           'hover:border-pink-400 hover:shadow-[0_16px_34px_rgba(244,114,182,0.24)] active:scale-[0.99]',
         modal:
-          'bg-[#FFF9FB]/94 border-2 border-pink-200 shadow-[0_24px_60px_rgba(219,39,119,0.24)] text-[#6B1D45]',
-        subSurface: 'bg-pink-50/66 border border-pink-200/80 text-[#831843]',
+          'bg-[#FFF9FB]/95 border-2 border-pink-200 shadow-[0_24px_60px_rgba(219,39,119,0.24)] text-[#6B1D45]',
+        subSurface: 'bg-pink-50/95 border border-pink-200 text-[#831843]',
+        gameSubSurface:
+          'bg-pink-50/66 border border-pink-200/80 text-[#831843]',
         iconBtn:
+          'bg-white border-2 border-pink-200 text-[#9D174D] hover:bg-pink-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-pink-200 text-[#9D174D] hover:bg-pink-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-pink-400 to-rose-500 text-white border-b-4 border-rose-700 shadow-[0_6px_16px_rgba(244,63,94,0.32)] active:border-b-0 active:translate-y-[2px]',
@@ -912,7 +965,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-pink-50/80 border-2 border-pink-400 shadow-[0_0_18px_rgba(244,114,182,0.35)] rounded-[24px]',
         dockBar:
-          'bg-[#FFF9FB]/76 md:backdrop-blur-md border-t border-pink-200 shadow-[0_-8px_24px_rgba(244,114,182,0.14)]',
+          'bg-[#FFF9FB]/95 md:backdrop-blur-md border-t border-pink-200 shadow-[0_-8px_24px_rgba(244,114,182,0.14)]',
         adventureCard:
           'bg-gradient-to-br from-[#F472B6] via-[#EC4899] to-[#DB2777] text-white border border-white/55 border-b-4 border-b-[#9D174D] shadow-[0_14px_30px_rgba(219,39,119,0.3)]',
         infiniteCard:
@@ -924,14 +977,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: true,
         accentColor: '#EC4899',
-        card: 'bg-[#1A1329]/62 border border-pink-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.58)] text-pink-50',
+        card: 'bg-[#1A1329]/95 border border-pink-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.65)] text-pink-50',
+        gameCard:
+          'bg-[#1A1329]/62 border border-pink-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.58)] text-pink-50',
         cardHover:
           'hover:border-pink-400/70 hover:shadow-[0_16px_38px_rgba(236,72,153,0.25)] active:scale-[0.99]',
         modal:
-          'bg-[#171124]/94 border border-pink-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.85)] text-pink-50',
+          'bg-[#171124]/95 border border-pink-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.85)] text-pink-50',
         subSurface:
+          'bg-[#251C3A]/90 border border-purple-400/30 text-pink-100',
+        gameSubSurface:
           'bg-[#251C3A]/64 border border-purple-400/30 text-pink-100',
         iconBtn:
+          'bg-[#261D3B] border border-pink-400/40 text-pink-100 hover:bg-[#31254D] shadow-md active:scale-95',
+        gameIconBtn:
           'bg-[#261D3B]/76 border border-pink-400/40 text-pink-100 hover:bg-[#31254D]/88 shadow-md active:scale-95',
         primaryBtn:
           'bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white border-b-4 border-purple-900 shadow-[0_6px_20px_rgba(236,72,153,0.4)] active:border-b-0 active:translate-y-[2px]',
@@ -945,7 +1004,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-[#2A1D42]/78 border-2 border-pink-400 shadow-[0_0_20px_rgba(236,72,153,0.38)] rounded-[22px]',
         dockBar:
-          'bg-[#171124]/76 md:backdrop-blur-md border-t border-pink-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.6)]',
+          'bg-[#171124]/95 md:backdrop-blur-md border-t border-pink-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.6)]',
         adventureCard:
           'bg-gradient-to-br from-[#DB2777] via-[#A21CAF] to-[#581C87] text-white border border-pink-300/45 border-b-4 border-b-[#3B0764] shadow-[0_14px_34px_rgba(219,39,119,0.34)]',
         infiniteCard:
@@ -957,14 +1016,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#D97706',
-        card: 'bg-[#FFFEF7]/68 border border-[#D97706]/35 shadow-[0_12px_30px_rgba(146,64,14,0.12)] text-[#5C2D0C]',
+        card: 'bg-[#FFFEF7]/95 border border-[#D97706]/35 shadow-[0_12px_30px_rgba(146,64,14,0.13)] text-[#5C2D0C]',
+        gameCard:
+          'bg-[#FFFEF7]/68 border border-[#D97706]/35 shadow-[0_12px_30px_rgba(146,64,14,0.12)] text-[#5C2D0C]',
         cardHover:
           'hover:border-amber-500 hover:shadow-[0_16px_34px_rgba(217,119,6,0.2)] active:scale-[0.99]',
         modal:
-          'bg-[#FFFDF5]/94 border-2 border-[#D97706]/45 shadow-[0_24px_60px_rgba(120,53,15,0.25)] text-[#5C2D0C]',
+          'bg-[#FFFDF5]/95 border-2 border-[#D97706]/45 shadow-[0_24px_60px_rgba(120,53,15,0.25)] text-[#5C2D0C]',
         subSurface:
+          'bg-[#FEF3C7]/90 border border-[#F59E0B]/40 text-[#78350F]',
+        gameSubSurface:
           'bg-[#FEF3C7]/64 border border-[#F59E0B]/40 text-[#78350F]',
         iconBtn:
+          'bg-white border-2 border-[#D97706]/35 text-[#78350F] hover:bg-amber-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-[#D97706]/35 text-[#78350F] hover:bg-amber-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-amber-500 to-amber-700 text-white border-b-4 border-amber-950 shadow-[0_6px_16px_rgba(180,83,9,0.34)] active:border-b-0 active:translate-y-[2px]',
@@ -978,7 +1043,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-amber-50/80 border-2 border-amber-600 shadow-[0_0_18px_rgba(245,158,11,0.34)] rounded-[24px]',
         dockBar:
-          'bg-[#FFFDF5]/76 md:backdrop-blur-md border-t border-amber-300 shadow-[0_-8px_24px_rgba(146,64,14,0.12)]',
+          'bg-[#FFFDF5]/95 md:backdrop-blur-md border-t border-amber-300 shadow-[0_-8px_24px_rgba(146,64,14,0.12)]',
         adventureCard:
           'bg-gradient-to-br from-[#E5980B] via-[#C9710A] to-[#9A4B0C] text-white border border-amber-200/50 border-b-4 border-b-[#693007] shadow-[0_14px_30px_rgba(201,113,10,0.32)]',
         infiniteCard:
@@ -990,13 +1055,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#EF4444',
-        card: 'bg-white/66 border border-slate-300/85 shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900',
+        card: 'bg-white/95 border border-slate-300 shadow-[0_12px_28px_rgba(15,23,42,0.1)] text-slate-900',
+        gameCard:
+          'bg-white/66 border border-slate-300/85 shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900',
         cardHover:
           'hover:border-red-400 hover:shadow-[0_16px_32px_rgba(239,68,68,0.16)] active:scale-[0.99]',
         modal:
-          'bg-white/94 border-2 border-slate-800 shadow-[0_24px_60px_rgba(15,23,42,0.26)] text-slate-900',
-        subSurface: 'bg-slate-100/66 border border-slate-300/80 text-slate-800',
+          'bg-white/95 border-2 border-slate-800 shadow-[0_24px_60px_rgba(15,23,42,0.26)] text-slate-900',
+        subSurface: 'bg-slate-100 border border-slate-300 text-slate-800',
+        gameSubSurface:
+          'bg-slate-100/66 border border-slate-300/80 text-slate-800',
         iconBtn:
+          'bg-white border-2 border-slate-800 text-slate-900 hover:bg-slate-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-slate-800/80 text-slate-900 hover:bg-slate-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-red-500 to-red-600 text-white border-b-4 border-red-800 shadow-[0_6px_16px_rgba(239,68,68,0.32)] active:border-b-0 active:translate-y-[2px]',
@@ -1010,7 +1081,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-red-50/80 border-2 border-red-500 shadow-[0_0_18px_rgba(239,68,68,0.32)] rounded-[20px]',
         dockBar:
-          'bg-white/76 md:backdrop-blur-md border-t-2 border-slate-800 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
+          'bg-white/95 md:backdrop-blur-md border-t-2 border-slate-800 shadow-[0_-8px_24px_rgba(15,23,42,0.1)]',
         adventureCard:
           'bg-gradient-to-br from-[#EF4444] via-[#DC2626] to-[#B91C1C] text-white border border-white/45 border-b-4 border-b-[#7F1D1D] shadow-[0_14px_30px_rgba(220,38,38,0.3)]',
         infiniteCard:
@@ -1022,14 +1093,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#06B6D4',
-        card: 'bg-white/66 border border-[#5EEAD4]/85 shadow-[0_12px_30px_rgba(13,148,136,0.13)] text-[#0F4C5C]',
+        card: 'bg-white/95 border border-[#5EEAD4] shadow-[0_12px_30px_rgba(13,148,136,0.14)] text-[#0F4C5C]',
+        gameCard:
+          'bg-white/66 border border-[#5EEAD4]/85 shadow-[0_12px_30px_rgba(13,148,136,0.13)] text-[#0F4C5C]',
         cardHover:
           'hover:border-cyan-500 hover:shadow-[0_16px_34px_rgba(6,182,212,0.22)] active:scale-[0.99]',
         modal:
-          'bg-[#F5FFFD]/94 border-2 border-[#2DD4BF] shadow-[0_24px_60px_rgba(8,145,178,0.25)] text-[#0F4C5C]',
+          'bg-[#F5FFFD]/95 border-2 border-[#2DD4BF] shadow-[0_24px_60px_rgba(8,145,178,0.25)] text-[#0F4C5C]',
         subSurface:
+          'bg-[#CCFBF1]/90 border border-[#5EEAD4] text-[#0F4C5C]',
+        gameSubSurface:
           'bg-[#CCFBF1]/64 border border-[#5EEAD4]/80 text-[#0F4C5C]',
         iconBtn:
+          'bg-white border-2 border-[#5EEAD4] text-[#0F4C5C] hover:bg-teal-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-[#5EEAD4] text-[#0F4C5C] hover:bg-teal-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-cyan-500 to-teal-600 text-white border-b-4 border-teal-800 shadow-[0_6px_16px_rgba(6,182,212,0.34)] active:border-b-0 active:translate-y-[2px]',
@@ -1043,7 +1120,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-cyan-50/80 border-2 border-cyan-500 shadow-[0_0_18px_rgba(6,182,212,0.34)] rounded-[24px]',
         dockBar:
-          'bg-[#F5FFFD]/76 md:backdrop-blur-md border-t border-[#5EEAD4] shadow-[0_-8px_24px_rgba(8,145,178,0.14)]',
+          'bg-[#F5FFFD]/95 md:backdrop-blur-md border-t border-[#5EEAD4] shadow-[0_-8px_24px_rgba(8,145,178,0.14)]',
         adventureCard:
           'bg-gradient-to-br from-[#0891B2] via-[#0D9488] to-[#0F766E] text-white border border-white/45 border-b-4 border-b-[#115E59] shadow-[0_14px_30px_rgba(13,148,136,0.3)]',
         infiniteCard:
@@ -1055,13 +1132,19 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#EF4444',
-        card: 'bg-white/66 border border-red-200/85 shadow-[0_12px_30px_rgba(239,68,68,0.12)] text-slate-900',
+        card: 'bg-white/95 border border-red-200 shadow-[0_12px_30px_rgba(239,68,68,0.13)] text-slate-900',
+        gameCard:
+          'bg-white/66 border border-red-200/85 shadow-[0_12px_30px_rgba(239,68,68,0.12)] text-slate-900',
         cardHover:
           'hover:border-red-400 hover:shadow-[0_16px_34px_rgba(239,68,68,0.22)] active:scale-[0.99]',
         modal:
-          'bg-[#FFF9FA]/94 border-2 border-red-300 shadow-[0_24px_60px_rgba(220,38,38,0.24)] text-slate-900',
-        subSurface: 'bg-red-50/64 border border-red-200/80 text-red-950',
+          'bg-[#FFF9FA]/95 border-2 border-red-300 shadow-[0_24px_60px_rgba(220,38,38,0.24)] text-slate-900',
+        subSurface: 'bg-red-50/90 border border-red-200 text-red-950',
+        gameSubSurface:
+          'bg-red-50/64 border border-red-200/80 text-red-950',
         iconBtn:
+          'bg-white border-2 border-red-200 text-red-900 hover:bg-red-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-red-200 text-red-900 hover:bg-red-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-red-500 to-rose-600 text-white border-b-4 border-red-800 shadow-[0_6px_16px_rgba(239,68,68,0.35)] active:border-b-0 active:translate-y-[2px]',
@@ -1075,7 +1158,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-red-50/80 border-2 border-red-500 shadow-[0_0_18px_rgba(239,68,68,0.34)] rounded-[24px]',
         dockBar:
-          'bg-[#FFF9FA]/76 md:backdrop-blur-md border-t border-red-200 shadow-[0_-8px_24px_rgba(239,68,68,0.12)]',
+          'bg-[#FFF9FA]/95 md:backdrop-blur-md border-t border-red-200 shadow-[0_-8px_24px_rgba(239,68,68,0.12)]',
         adventureCard:
           'bg-gradient-to-br from-[#EF4444] via-[#DC2626] to-[#BE123C] text-white border border-white/50 border-b-4 border-b-[#881337] shadow-[0_14px_30px_rgba(220,38,38,0.32)]',
         infiniteCard:
@@ -1087,14 +1170,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: true,
         accentColor: '#FACC15',
-        card: 'bg-[#151821]/62 border border-yellow-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.62)] text-zinc-50',
+        card: 'bg-[#151821]/95 border border-yellow-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.7)] text-zinc-50',
+        gameCard:
+          'bg-[#151821]/62 border border-yellow-400/35 shadow-[0_14px_34px_rgba(0,0,0,0.62)] text-zinc-50',
         cardHover:
           'hover:border-yellow-400/70 hover:shadow-[0_16px_38px_rgba(250,204,21,0.2)] active:scale-[0.99]',
         modal:
-          'bg-[#13161E]/94 border border-yellow-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.85)] text-zinc-50',
+          'bg-[#13161E]/95 border border-yellow-400/45 shadow-[0_24px_70px_rgba(0,0,0,0.85)] text-zinc-50',
         subSurface:
+          'bg-[#1F2330]/90 border border-zinc-700 text-yellow-100',
+        gameSubSurface:
           'bg-[#1F2330]/64 border border-zinc-700/80 text-yellow-100',
         iconBtn:
+          'bg-[#222634] border border-zinc-600 text-zinc-100 hover:bg-[#2C3142] shadow-md active:scale-95',
+        gameIconBtn:
           'bg-[#222634]/76 border border-zinc-600 text-zinc-100 hover:bg-[#2C3142]/88 shadow-md active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-yellow-400 to-amber-500 text-zinc-950 font-black border-b-4 border-amber-700 shadow-[0_6px_18px_rgba(250,204,21,0.34)] active:border-b-0 active:translate-y-[2px]',
@@ -1108,7 +1197,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-[#232736]/78 border-2 border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.34)] rounded-[20px]',
         dockBar:
-          'bg-[#13161E]/76 md:backdrop-blur-md border-t border-yellow-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.65)]',
+          'bg-[#13161E]/95 md:backdrop-blur-md border-t border-yellow-400/35 shadow-[0_-8px_28px_rgba(0,0,0,0.65)]',
         adventureCard:
           'bg-gradient-to-br from-[#1F2430] via-[#141720] to-[#090B10] text-yellow-300 border border-yellow-400/55 border-b-4 border-b-yellow-600 shadow-[0_14px_34px_rgba(250,204,21,0.22)]',
         infiniteCard:
@@ -1120,14 +1209,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#EC4899',
-        card: 'bg-white/64 border border-pink-200/80 shadow-[0_14px_34px_rgba(236,72,153,0.13),0_0_20px_rgba(56,189,248,0.1)] text-slate-900',
+        card: 'bg-white/95 border border-pink-200/85 shadow-[0_14px_36px_rgba(236,72,153,0.16),0_0_22px_rgba(56,189,248,0.12)] text-slate-900',
+        gameCard:
+          'bg-white/64 border border-pink-200/80 shadow-[0_14px_34px_rgba(236,72,153,0.13),0_0_20px_rgba(56,189,248,0.1)] text-slate-900',
         cardHover:
           'hover:border-pink-400 hover:shadow-[0_18px_40px_rgba(236,72,153,0.24)] active:scale-[0.99]',
         modal:
-          'bg-[#FFFDF9]/94 border-2 border-amber-300/85 shadow-[0_24px_70px_rgba(236,72,153,0.24),0_0_32px_rgba(56,189,248,0.18)] text-slate-900',
+          'bg-[#FFFDF9]/96 border-2 border-amber-300/85 shadow-[0_24px_70px_rgba(236,72,153,0.24),0_0_32px_rgba(56,189,248,0.18)] text-slate-900',
         subSurface:
+          'bg-gradient-to-r from-sky-50/90 via-pink-50/90 to-amber-50/90 border border-pink-200/75 text-slate-800',
+        gameSubSurface:
           'bg-gradient-to-r from-sky-50/64 via-pink-50/64 to-amber-50/64 border border-pink-200/75 text-slate-800',
         iconBtn:
+          'bg-white border-2 border-pink-200/85 text-rose-900 hover:bg-pink-50/80 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/76 border-2 border-pink-200/85 text-rose-900 hover:bg-pink-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-r from-sky-400 via-pink-500 to-amber-400 text-white font-black border-b-4 border-rose-700 shadow-[0_6px_18px_rgba(236,72,153,0.34)] active:border-b-0 active:translate-y-[2px]',
@@ -1141,7 +1236,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-gradient-to-br from-sky-50/82 via-pink-50/82 to-amber-50/82 border-2 border-pink-400 shadow-[0_0_20px_rgba(236,72,153,0.34)] rounded-[24px]',
         dockBar:
-          'bg-[#FFFDF9]/76 md:backdrop-blur-md border-t border-pink-200/80 shadow-[0_-8px_26px_rgba(236,72,153,0.14)]',
+          'bg-[#FFFDF9]/95 md:backdrop-blur-md border-t border-pink-200/80 shadow-[0_-8px_26px_rgba(236,72,153,0.14)]',
         adventureCard:
           'bg-gradient-to-br from-[#F472B6] via-[#EC4899] to-[#D946EF] text-white border border-amber-200/65 border-b-4 border-b-[#9D174D] shadow-[0_14px_34px_rgba(236,72,153,0.32)]',
         infiniteCard:
@@ -1154,14 +1249,20 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
       return {
         isDark: false,
         accentColor: '#EF4444',
-        card: 'bg-white/66 border border-[#E2D4BC]/85 shadow-[0_12px_30px_rgba(78,52,25,0.09)] text-slate-900',
+        card: 'bg-white/95 border border-[#E2D4BC] shadow-[0_12px_30px_rgba(78,52,25,0.1)] text-slate-900',
+        gameCard:
+          'bg-white/66 border border-[#E2D4BC]/85 shadow-[0_12px_30px_rgba(78,52,25,0.09)] text-slate-900',
         cardHover:
           'hover:border-amber-400 hover:shadow-[0_16px_34px_rgba(245,158,11,0.16)] active:scale-[0.99]',
         modal:
-          'bg-[#FFFDF9]/94 border-2 border-[#DFCFAF] shadow-[0_24px_60px_rgba(78,52,25,0.24)] text-slate-900',
+          'bg-[#FFFDF9]/95 border-2 border-[#DFCFAF] shadow-[0_24px_60px_rgba(78,52,25,0.24)] text-slate-900',
         subSurface:
+          'bg-[#F5EDE0]/95 border border-[#DFCFAF] text-amber-950',
+        gameSubSurface:
           'bg-[#F5EDE0]/66 border border-[#DFCFAF]/80 text-amber-950',
         iconBtn:
+          'bg-white border-2 border-[#DFCFAF] text-amber-950 hover:bg-amber-50 shadow-sm active:scale-95',
+        gameIconBtn:
           'bg-white/78 border-2 border-[#DFCFAF] text-amber-950 hover:bg-amber-50/90 shadow-sm active:scale-95',
         primaryBtn:
           'bg-gradient-to-b from-amber-400 to-orange-500 text-amber-950 font-black border-b-4 border-orange-700 shadow-[0_6px_16px_rgba(245,158,11,0.32)] active:border-b-0 active:translate-y-[2px]',
@@ -1175,7 +1276,7 @@ function getBaseThemeClasses(id: StyleThemeId): ThemeClassRecipe {
         traySlotSelected:
           'bg-amber-50/80 border-2 border-amber-500 shadow-[0_0_18px_rgba(245,158,11,0.32)] rounded-[22px]',
         dockBar:
-          'bg-[#FFFDF9]/76 md:backdrop-blur-md border-t border-[#DFCFAF] shadow-[0_-8px_24px_rgba(78,52,25,0.1)]',
+          'bg-[#FFFDF9]/95 md:backdrop-blur-md border-t border-[#DFCFAF] shadow-[0_-8px_24px_rgba(78,52,25,0.1)]',
         adventureCard:
           'bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 text-white border border-white/40 border-b-4 border-b-orange-800 shadow-[0_14px_30px_rgba(249,115,22,0.3)]',
         infiniteCard:
