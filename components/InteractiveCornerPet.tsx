@@ -171,16 +171,16 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
     (placement === 'desktop-stage'
       ? 'w-[136px] h-[136px] xl:w-[148px] xl:h-[148px]'
       : placement === 'mobile-perch'
-      ? 'w-[66px] h-[66px] sm:w-[82px] sm:h-[82px]'
+      ? 'w-[88px] h-[88px] sm:w-[100px] sm:h-[100px]'
       : placement === 'lobby-shelf'
-      ? 'w-[76px] h-[76px] sm:w-[86px] sm:h-[86px]'
-      : 'w-[84px] h-[84px] sm:w-[96px] sm:h-[96px] lg:w-[120px] lg:h-[120px]');
+      ? 'w-[82px] h-[82px] sm:w-[92px] sm:h-[92px]'
+      : 'w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] lg:w-[120px] lg:h-[120px]');
 
   const isInlineBubble = placement === 'desktop-stage';
   // Non-clipping right-aligned bubbles for lobby-shelf & mobile-perch!
   const floatingBubblePos =
     placement === 'mobile-perch'
-      ? 'bottom-4 right-[72px] sm:right-[90px]'
+      ? 'bottom-6 right-[92px] sm:right-[106px]'
       : '-top-11 right-0';
 
   return (
@@ -271,7 +271,7 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
           {petSkin === 'collector' && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0.5 right-0.5 z-20 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-sky-400 text-[8.5px] font-black text-white shadow-sm ring-1 ring-white/80 leading-none"
+              className="pointer-events-none absolute -top-1.5 -right-1 z-20 px-1.5 py-[2px] rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-sky-400 text-[8px] font-black text-white shadow-sm ring-1 ring-white/80 leading-none"
             >
               ★2026
             </span>
@@ -305,4 +305,4 @@ const InteractiveCornerPet: React.FC<InteractiveCornerPetProps> = ({
   );
 };
 
-export default InteractiveCornerPet;
+export default React.memo(InteractiveCornerPet);

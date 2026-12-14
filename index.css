@@ -73,13 +73,13 @@
 
 /* Responsive 10x10 Square Board Sizing across Phone / Tablet / PC (generous airy balance on phones!) */
 .board-grid-size {
-  width: min(92vw, 46dvh, 376px);
-  height: min(92vw, 46dvh, 376px);
+  width: min(94vw, 50dvh, 392px);
+  height: min(94vw, 50dvh, 392px);
 }
 @media (min-width: 640px) {
   .board-grid-size {
-    width: min(84vw, 55dvh, 450px);
-    height: min(84vw, 55dvh, 450px);
+    width: min(86vw, 56dvh, 456px);
+    height: min(86vw, 56dvh, 456px);
   }
 }
 @media (min-width: 1024px) {
@@ -502,7 +502,8 @@
 .animate-backdrop-twinkle { animation: backdrop-twinkle 4.2s ease-in-out infinite; }
 .animate-backdrop-wave { animation: backdrop-wave 10s ease-in-out infinite; }
 .animate-backdrop-mobile-breathe { animation: backdrop-mobile-breathe 11s ease-in-out infinite; }
-.animate-backdrop-responsive { animation: backdrop-mobile-breathe 11s ease-in-out infinite; }
+/* Keep mobile full-screen 1080x1920 wallpaper bitmap static for 60-120fps touch scrolling; gentle drift on desktop */
+.animate-backdrop-responsive { animation: none; }
 @media (min-width: 768px) {
   .animate-backdrop-responsive { animation: backdrop-drift-slow 13s ease-in-out infinite; }
 }
@@ -786,7 +787,6 @@
   opacity: 0;
   animation: tile-head-blink 4.8s steps(1, end) infinite;
   animation-delay: var(--tile-blink-delay, 0s);
-  will-change: opacity;
 }
 .sanrio-head-cell-happy::after {
   display: none;
@@ -794,7 +794,6 @@
 .sanrio-tray-blink {
   opacity: 0;
   animation: tile-head-blink 4.8s steps(1, end) infinite;
-  will-change: opacity;
 }
 
 /* --- v0.7.0 Framed Titles & All-Stars Collector Shimmer (100% Pure GPU!) --- */
@@ -821,16 +820,9 @@
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
   animation: title-sheen-sweep 4.4s ease-in-out infinite;
 }
-@keyframes allstars-board-pulse {
-  0%, 100% {
-    box-shadow: 0 20px 46px rgba(236, 72, 153, 0.22), 0 0 28px rgba(56, 189, 248, 0.22), 0 7px 0 #d99b38;
-  }
-  50% {
-    box-shadow: 0 20px 48px rgba(56, 189, 248, 0.28), 0 0 34px rgba(244, 114, 182, 0.28), 0 7px 0 #d99b38;
-  }
-}
+/* Static luminous collector frame (zero 60fps box-shadow CPU repaint stalls on mobile!) */
 .allstars-board-frame {
-  animation: allstars-board-pulse 4.8s ease-in-out infinite;
+  contain: layout style;
 }
 
 /* --- v0.7.1 Luxury Japanese Gachapon Machine Keyframes --- */
@@ -910,6 +902,27 @@
 html.app-paused *,
 html.app-paused *::before,
 html.app-paused *::after {
+  animation-play-state: paused !important;
+}
+
+/* Freeze ambient backdrop & idle tile animations during active touch/mouse drag so 100% GPU goes to 1:1 tracking */
+html.is-dragging .animate-backdrop-drift-slow,
+html.is-dragging .animate-backdrop-mobile-breathe,
+html.is-dragging .animate-backdrop-responsive,
+html.is-dragging .animate-backdrop-cloud-glide,
+html.is-dragging .animate-backdrop-petal-fall,
+html.is-dragging .animate-backdrop-bubble-rise,
+html.is-dragging .animate-backdrop-snow-fall,
+html.is-dragging .animate-backdrop-twinkle,
+html.is-dragging .animate-backdrop-float-up,
+html.is-dragging .animate-backdrop-aurora-sweep,
+html.is-dragging .animate-backdrop-caustic-sway,
+html.is-dragging .animate-backdrop-shooting-star,
+html.is-dragging .animate-backdrop-neon-pulse,
+html.is-dragging .animate-backdrop-steam-rise,
+html.is-dragging .sanrio-head-cell::after,
+html.is-dragging .sanrio-tray-blink,
+html.is-dragging .animate-prism-shimmer {
   animation-play-state: paused !important;
 }
 

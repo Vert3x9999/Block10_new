@@ -410,8 +410,8 @@ const GridCell: React.FC<GridCellProps> = ({
   const anticipatedGlow =
     willClear && !isGhost && !isHint
       ? isDieCutIconBlock
-        ? 'brightness-110 scale-[1.06] z-10 drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]'
-        : 'ring-2 ring-amber-300 brightness-110 z-10 shadow-[0_0_14px_rgba(251,191,36,0.55)]'
+        ? 'ring-2 ring-amber-300/95 scale-[1.05] z-10'
+        : 'ring-2 ring-amber-300 z-10 shadow-[0_0_12px_rgba(251,191,36,0.5)]'
       : '';
 
   const presetGoldHighlight = isPresetGold ? 'ring-1 ring-yellow-200/70' : '';
@@ -446,7 +446,7 @@ const GridCell: React.FC<GridCellProps> = ({
       style={cellStyle}
       className={`
         grid-cell-opt w-full h-full ${radiusClass} border select-none cursor-pointer relative ${overflowCls}
-        flex items-center justify-center transition-opacity duration-75
+        flex items-center justify-center
         ${tailwindBgClass}
         ${sanrioHeadAnimClass}
         ${frostGlow}

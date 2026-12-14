@@ -1,4 +1,13 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+  lazy,
+  Suspense,
+  startTransition,
+} from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   GridType,
@@ -1327,6 +1336,7 @@ const App: React.FC = () => {
   const lockedCellRef = useRef<{ r: number; c: number; enteredAt: number } | null>(null);
   const pointerSamplesRef = useRef<PointerSample[]>([]);
   const lastDragEndTimeRef = useRef<number>(0);
+  const lastSnapTickTimeRef = useRef<number>(0);
   const lastHoverPosRef = useRef<Position | null>(null);
   const lastCancelHoverRef = useRef<boolean>(false);
   const lastDragStyleRef = useRef<{ x: number; y: number; scale: number; opacity: string } | null>(
@@ -1352,6 +1362,7 @@ const App: React.FC = () => {
   // Clean up any pending animation/toast/save timeouts and drag rAF on unmount
   useEffect(() => {
     return () => {
+      document.documentElement.classList.remove('is-dragging');
       if (dragRafRef.current !== null) cancelAnimationFrame(dragRafRef.current);
       if (sessionSaveTimerRef.current !== null) window.clearTimeout(sessionSaveTimerRef.current);
       if (specialToastTimerRef.current !== null) window.clearTimeout(specialToastTimerRef.current);
@@ -4352,7 +4363,7 @@ const App: React.FC = () => {
     handleMouseEnterCellRef.current(r, c);
   }, []);
 
-  // rAF-coalesced GPU transform scheduler for ultra-silky 60-120fps 1:1 pointer tracking
+  // Direct synchronous GPU transform updates for zero-latency 60-120fps mobile pointer tracking
   const scheduleFloatingStyle = useCallback(
     (x: number, y: number, scale: number, opacity: string) => {
       const rx = Math.round(x * 2) / 2;
@@ -4362,17 +4373,13 @@ const App: React.FC = () => {
       if (prev && prev.x === rx && prev.y === ry && prev.scale === rs && prev.opacity === opacity) {
         return;
       }
-      pendingDragStyleRef.current = { x: rx, y: ry, scale: rs, opacity };
-      if (dragRafRef.current !== null) return;
-
-      dragRafRef.current = requestAnimationFrame(() => {
-        dragRafRef.current = null;
-        const next = pendingDragStyleRef.current;
-        if (!next || !floatingShapeRef.current) return;
-        lastDragStyleRef.current = next;
-        floatingShapeRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0) scale(${next.scale})`;
-        floatingShapeRef.current.style.opacity = next.opacity;
-      });
+      const next = { x: rx, y: ry, scale: rs, opacity };
+      lastDragStyleRef.current = next;
+      pendingDragStyleRef.current = next;
+      if (floatingShapeRef.current) {
+        floatingShapeRef.current.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${rs})`;
+        floatingShapeRef.current.style.opacity = opacity;
+      }
     },
     []
   );
@@ -4442,6 +4449,7 @@ const App: React.FC = () => {
       lastCancelHoverRef.current = false;
       pendingDragStyleRef.current = null;
 
+      document.documentElement.classList.add('is-dragging');
       setIsDragging(true);
       setIsCancelHover(false);
       setHint(null);
@@ -4561,8 +4569,11 @@ const App: React.FC = () => {
                 lockedCellRef.current.c !== targetC;
               if (changedCell) {
                 lockedCellRef.current = { r: targetR, c: targetC, enteredAt: now };
-                playSnapTickSound();
-                if (dragInfo.isTouch) vibrateIfEnabled(6);
+                if (now - lastSnapTickTimeRef.current >= 28) {
+                  lastSnapTickTimeRef.current = now;
+                  playSnapTickSound();
+                  if (dragInfo.isTouch) vibrateIfEnabled(6);
+                }
               }
               scheduleFloatingStyle(visualX, visualY, 1.02, '1');
             } else {
@@ -4573,7 +4584,7 @@ const App: React.FC = () => {
             if (lastHoverPosRef.current?.r !== targetR || lastHoverPosRef.current?.c !== targetC) {
               const nextHover = { r: targetR, c: targetC };
               lastHoverPosRef.current = nextHover;
-              setHoverPos(nextHover);
+              startTransition(() => setHoverPos(nextHover));
             }
             return;
           }
@@ -4584,7 +4595,7 @@ const App: React.FC = () => {
       scheduleFloatingStyle(visualX, visualY, inCancelZone ? 0.76 : 0.98, inCancelZone ? '0.45' : '1');
       if (lastHoverPosRef.current !== null) {
         lastHoverPosRef.current = null;
-        setHoverPos(null);
+        startTransition(() => setHoverPos(null));
       }
     },
     [availableShapes, grid, placementSettings.magneticSnap, vibrateIfEnabled, scheduleFloatingStyle]
@@ -4723,6 +4734,7 @@ const App: React.FC = () => {
       pointerSamplesRef.current = [];
       lastHoverPosRef.current = null;
       lastCancelHoverRef.current = false;
+      document.documentElement.classList.remove('is-dragging');
       setIsDragging(false);
       setIsCancelHover(false);
       setHoverPos(null);
@@ -7373,9 +7385,9 @@ const App: React.FC = () => {
           <main className="lg:col-span-6 flex flex-col items-center justify-center w-full">
             {/* Mobile Dedicated Status + Sleek Non-Blocking Companion Perch ABOVE Board (Zero board/tray squeeze!) */}
             <div
-              className={`w-full max-w-[384px] sm:max-w-[464px] lg:max-w-none flex items-end ${
+              className={`w-full max-w-[396px] sm:max-w-[468px] lg:max-w-none flex items-end ${
                 !isDesktop && effectiveLoadout.pet
-                  ? 'justify-between min-h-[64px] sm:min-h-[80px] px-1 mb-0.5'
+                  ? 'justify-between min-h-[84px] sm:min-h-[96px] px-1.5 mb-1.5'
                   : 'justify-center h-6 sm:h-7 mb-0.5'
               }`}
               onClick={(e) => e.stopPropagation()}
@@ -7405,7 +7417,7 @@ const App: React.FC = () => {
                   </span>
                 ) : !isDesktop && effectiveLoadout.pet ? (
                   <span
-                    className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border inline-flex items-center gap-1 bg-white/80 dark:bg-slate-900/75"
+                    className="px-2.5 py-1 rounded-full text-[10px] font-extrabold border inline-flex items-center gap-1 bg-white/70 dark:bg-slate-900/70"
                     style={{
                       borderColor: `${SANRIO_CHARACTER_META[effectiveLoadout.pet].accentHex}55`,
                       color: SANRIO_CHARACTER_META[effectiveLoadout.pet].accentHex,
@@ -7958,7 +7970,7 @@ const App: React.FC = () => {
                       showResetConfirm ||
                       (selectedShapeIdx === null && !heldShape)
                     }
-                    className={`relative h-9 sm:h-11 px-1.5 rounded-xl border-b-[3px] active:border-b-0 active:translate-y-[2px] disabled:opacity-40 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-extrabold transition-all shadow-sm ${
+                    className={`relative h-10 sm:h-11 px-1.5 rounded-xl border-b-[3px] active:border-b-0 active:translate-y-[2px] disabled:opacity-40 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-extrabold transition-all shadow-sm ${
                       heldShape
                         ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 border-amber-700'
                         : 'bg-slate-800/85 dark:bg-slate-800 text-amber-300 border-slate-950'
@@ -8009,7 +8021,7 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 hover:brightness-105 text-white border-b-[3px] border-blue-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('undo', lang)}
                 >
                   <RotateCcw size={15} />
@@ -8032,7 +8044,7 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-violet-500 to-purple-600 hover:brightness-105 text-white border-b-[3px] border-purple-900 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('rotate', lang)}
                 >
                   <RotateCw size={15} />
@@ -8054,7 +8066,7 @@ const App: React.FC = () => {
                     !!dailyResult ||
                     showRevivePrompt
                   }
-                  className="relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
+                  className="relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:brightness-105 text-white border-b-[3px] border-emerald-800 active:border-b-0 active:translate-y-[2px] disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all shadow-sm"
                   title={t('shuffle', lang)}
                 >
                   <Shuffle size={15} />
@@ -8077,7 +8089,7 @@ const App: React.FC = () => {
                     showRevivePrompt ||
                     (!hasCurrentItem('hints') && !hasKittyFreeHint)
                   }
-                  className="gold-btn relative h-9 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
+                  className="gold-btn relative h-10 sm:h-11 lg:h-12 px-2 sm:px-2.5 rounded-xl disabled:opacity-35 disabled:grayscale flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold transition-all"
                   title={
                     hasKittyFreeHint
                       ? lang === 'zh'
@@ -8144,6 +8156,7 @@ const App: React.FC = () => {
             transformOrigin: 'center center',
             transform: 'translate3d(0,0,0)',
             willChange: isDragging ? 'transform' : 'auto',
+            contain: 'layout style',
             pointerEvents: 'none',
             zIndex: 50,
             opacity: 0,
@@ -8158,6 +8171,7 @@ const App: React.FC = () => {
                 cellSize={dragInfoRef.current.gridCellSize}
                 styleTheme={effectiveLoadout.blocks}
                 uiMode={theme}
+                isDraggingFloating={true}
               />
             )}
         </div>

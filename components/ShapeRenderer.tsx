@@ -23,14 +23,15 @@ interface ShapeRendererProps {
   className?: string;
   styleTheme?: StyleThemeId;
   uiMode?: 'light' | 'dark';
+  isDraggingFloating?: boolean;
 }
 
 /**
  * Renders 100% crisp polyomino tiles unified with GridCell's 13-Theme material system:
  * - Basic themes render precision sculpted SVG bricks/gems/ceramics.
  * - Sanrio collaboration themes render native eager HTML <img> die-cut heads & 2D items
- *   (ZERO <svg><image> rendering bugs!) — with live pointer-tracking & blinking eyes
- *   on character-head pieces right inside the tray and while dragging!
+ *   (ZERO <svg><image> rendering bugs!) — with live blinking eyes inside the tray and
+ *   ultra-lean single-layer GPU tracking while dragging (`isDraggingFloating`).
  */
 const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   matrix,
@@ -39,6 +40,7 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
   className = '',
   styleTheme = 'toybox',
   uiMode = 'dark',
+  isDraggingFloating = false,
 }) => {
   const uid = useId().replace(/:/g, '');
   const id = normalizeStyleTheme(styleTheme);
@@ -69,7 +71,7 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
             return (
               <div
                 key={`${r}-${c}`}
-                className="relative w-full h-full drop-shadow-[0_1px_2px_rgba(236,72,153,0.18)]"
+                className="relative w-full h-full"
               >
                 <img
                   src={layers.head}
@@ -80,16 +82,18 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                   onError={retryImageOnError}
                   className="w-full h-full object-contain block select-none"
                 />
-                <img
-                  src={layers.blink}
-                  alt=""
-                  loading="eager"
-                  decoding="async"
-                  draggable={false}
-                  onError={retryImageOnError}
-                  style={{ animationDelay: `-${delaySec.toFixed(2)}s` }}
-                  className="sanrio-tray-blink absolute inset-0 w-full h-full object-contain block select-none"
-                />
+                {!isDraggingFloating && (
+                  <img
+                    src={layers.blink}
+                    alt=""
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    onError={retryImageOnError}
+                    style={{ animationDelay: `-${delaySec.toFixed(2)}s` }}
+                    className="sanrio-tray-blink absolute inset-0 w-full h-full object-contain block select-none"
+                  />
+                )}
               </div>
             );
           })
@@ -130,16 +134,18 @@ const ShapeRenderer: React.FC<ShapeRendererProps> = ({
                     onError={retryImageOnError}
                     className="w-full h-full object-contain block select-none"
                   />
-                  <img
-                    src={layers.blink}
-                    alt=""
-                    loading="eager"
-                    decoding="async"
-                    draggable={false}
-                    onError={retryImageOnError}
-                    style={{ animationDelay: `-${delaySec.toFixed(2)}s` }}
-                    className="sanrio-tray-blink absolute inset-0 w-full h-full object-contain block select-none"
-                  />
+                  {!isDraggingFloating && (
+                    <img
+                      src={layers.blink}
+                      alt=""
+                      loading="eager"
+                      decoding="async"
+                      draggable={false}
+                      onError={retryImageOnError}
+                      style={{ animationDelay: `-${delaySec.toFixed(2)}s` }}
+                      className="sanrio-tray-blink absolute inset-0 w-full h-full object-contain block select-none"
+                    />
+                  )}
                 </div>
               );
             }

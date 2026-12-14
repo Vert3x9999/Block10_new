@@ -45,56 +45,56 @@ const ChangelogModal: React.FC<ChangelogModalProps> = ({
 
   const highlights = [
     {
-      icon: Trophy,
-      accent: 'text-amber-500',
-      bg: 'bg-amber-500/15 border-amber-400/35',
-      title:
-        lang === 'zh'
-          ? '全服排行榜「單一 ID 僅留最高紀錄」× 重複低分自動清理'
-          : 'Leaderboard 1 Best Record Per Player ID · Auto Cloud Deduplication',
-      desc:
-        lang === 'zh'
-          ? '每位玩家於各排行榜與雲端紀錄僅保留最高成績的一筆（不會重複洗版），僅於刷新個人新高時取代舊紀錄，開發者端亦會自動清理既有重複低分。'
-          : 'Global Top, Recent, and Cloud submissions now strictly keep only each player ID’s single highest score record and automatically prune older duplicate lower runs.',
-    },
-    {
-      icon: Smartphone,
-      accent: 'text-pink-500',
-      bg: 'bg-pink-500/15 border-pink-400/35',
-      title:
-        lang === 'zh'
-          ? '15 款手機版原生 9:16 直式動態背景全面重製 × 告別分層與底部堆積'
-          : '15 Dedicated Native 9:16 Portrait Mobile Backdrops · Zero Seams',
-      desc:
-        lang === 'zh'
-          ? '針對手機直螢幕重新構圖全 15 款主題與典藏全明星背景（上中下視覺均衡、典藏角色上下環繞無任何斷層線），並修復手機版最後一行拖曳誤判取消及將暫存獨立移至底部道具列以防誤觸。'
-          : 'Rebuilt all 15 mobile wallpapers natively at 1080×1920 portrait via `<picture>`, fixed mobile bottom-row drag cancellation, and isolated the Hold button below the piece tray.',
-    },
-    {
-      icon: Compass,
+      icon: Sparkles,
       accent: 'text-sky-500',
       bg: 'bg-sky-500/15 border-sky-400/35',
       title:
         lang === 'zh'
-          ? '無限模式節奏溫和提速（1.22× → 1.52×）× 破岩彈精準支援'
-          : 'Infinite Mode Brisker Score Pacing (1.22×–1.52×) & Stone-Adjacent Bombs',
+          ? '手機滑動與拖曳極致流暢化 × 60–120fps 零延遲跟手體驗'
+          : 'Ultra-Smooth 60-120fps Mobile Drag & GPU Frame Optimization',
       desc:
         lang === 'zh'
-          ? '僅針對無限模式微調得分節奏（依階段 1.22× 至 1.52×，不影響主線皇冠基準），且 30 萬分後岩柱出現時，破岩彈會優先鎖定岩柱 3×3 爆破範圍生成！'
-          : 'Gentle Infinite-only pace boost (1.22× scaling to 1.52× by 500k) plus smart Bomb placement inside existing Stone Pillars’ 3×3 blast range.',
+          ? '移除典藏棋盤全區高耗能陰影重繪與過多離屏濾鏡、拖曳途中自動暫停背景與眨眼動畫將 GPU 全力讓給方塊跟手，並改採零延遲同步更新座標與非阻塞預覽。'
+          : 'Removed expensive 60fps box-shadow repaints and drop-shadow filters, auto-pauses ambient animations during drags, and switches floating pieces to zero-lag synchronous transforms.',
     },
     {
-      icon: Sparkles,
+      icon: Palette,
+      accent: 'text-pink-500',
+      bg: 'bg-pink-500/15 border-pink-400/35',
+      title:
+        lang === 'zh'
+          ? '消除典藏與極光橫向分線 × 雙端面板與棋盤升級清透玻璃質感'
+          : 'Seamless All-Stars Sky · Translucent Frosted UI on Mobile & PC',
+      desc:
+        lang === 'zh'
+          ? '徹底修正典藏全明星與北歐極光頂部漸層遮罩斷線問題，並將全 14 款主題的棋盤、卡片與托盤框調整為高辨識度的半透明清透質感，完整呈現精美動態背景！'
+          : 'Replaced abrupt linear aurora cutoffs with seamless radial washes and calibrated all 14 themes to airy translucent panels and boards so backdrop art shines cleanly underneath.',
+    },
+    {
+      icon: Smartphone,
+      accent: 'text-amber-500',
+      bg: 'bg-amber-500/15 border-amber-400/35',
+      title:
+        lang === 'zh'
+          ? '手機版棋盤、陪伴寵物（88px）與托盤方塊全面放大重排'
+          : 'Bigger Mobile Board, 88px Companion Pet & Plump Tray Pieces',
+      desc:
+        lang === 'zh'
+          ? '放大手機棋盤上限、陪伴寵物（88px 起且微章不再遮臉）與托盤方塊比例（最高 30px 格寬），並保留最後一行順暢擺放與底部獨立「暫存」防誤觸設計。'
+          : 'Enlarged mobile board footprint, companion perch (88px+ with clean ★2026 badge positioning), and chunky tray pieces alongside smooth Row-9 placement and isolated mobile Hold.',
+    },
+    {
+      icon: Trophy,
       accent: 'text-emerald-500',
       bg: 'bg-emerald-500/15 border-emerald-400/35',
       title:
         lang === 'zh'
-          ? '承襲 v0.7.5：3 塊連續可解發牌引擎、平緩寒冰曲線與緊湊順手手機排版'
-          : 'Includes v0.7.5: 3-Piece Solvable Dealer, Fair Frost & Airy Mobile UI',
+          ? '承襲 v0.7.6：單一 ID 最高分排行、無限提速與 15 款原生直式背景'
+          : 'Includes v0.7.6: 1-Record-Per-ID Leaderboard, Brisker Infinite & 15 Mobile 9:16 BGs',
       desc:
         lang === 'zh'
-          ? '保留真實 3 塊可解模擬發牌、寬鬆的雙消寒冰成長節奏，以及手機大廳雙層頂欄與緊貼棋盤的順手拖曳托盤設計。'
-          : 'Preserves full 3-piece sequential solvability verification, calm Frost intervals, two-row mobile home bar, and precision tray ergonomics.',
+          ? '全服排行每位玩家僅保留單筆最高紀錄、無限模式溫和提速（1.22× → 1.52×）與破岩彈鎖定岩柱 3×3 範圍，搭配全 15 款 1080×1920 直式背景與 3 塊可解發牌。'
+          : 'Keeps single-record-per-UID leaderboards, 1.22×–1.52× Infinite pacing, stone-adjacent Bombs, all 15 9:16 mobile backdrops, and 3-piece sequential solvability.',
     },
   ];
 

@@ -281,10 +281,10 @@ function renderThemeAmbientLayer(
       return (
         <>
           <div
-            className="animate-backdrop-aurora-sweep absolute inset-x-[-10%] top-0 h-[36vh]"
+            className="animate-backdrop-aurora-sweep absolute inset-x-[-10%] top-0 h-[48vh]"
             style={{
               background:
-                'linear-gradient(125deg, rgba(56,189,248,0.18) 0%, rgba(244,114,182,0.22) 48%, rgba(250,204,21,0.16) 100%)',
+                'radial-gradient(ellipse 85% 88% at 50% 0%, rgba(244,114,182,0.18) 0%, rgba(56,189,248,0.14) 36%, rgba(250,204,21,0.08) 58%, transparent 78%)',
             }}
           />
           <PetalSvg fill="#38BDF8" className="absolute top-[7%] left-[15%] w-4 h-4" />
@@ -387,10 +387,10 @@ function renderThemeAmbientLayer(
         <>
           {/* Arctic Aurora Veil + Gently Falling Snow Crystals */}
           <div
-            className="animate-backdrop-aurora-sweep absolute inset-x-[-10%] top-0 h-[34vh]"
+            className="animate-backdrop-aurora-sweep absolute inset-x-[-10%] top-0 h-[46vh]"
             style={{
               background:
-                'linear-gradient(120deg, rgba(56,189,248,0.16) 0%, rgba(45,212,191,0.16) 52%, rgba(191,219,254,0.14) 100%)',
+                'radial-gradient(ellipse 85% 88% at 50% 0%, rgba(56,189,248,0.14) 0%, rgba(45,212,191,0.12) 40%, rgba(191,219,254,0.06) 62%, transparent 78%)',
             }}
           />
           {[
@@ -495,4 +495,4 @@ const AnimatedSceneBackdrop: React.FC<AnimatedSceneBackdropProps> = ({
   );
 };
 
-export default AnimatedSceneBackdrop;
+export default React.memo(AnimatedSceneBackdrop);
