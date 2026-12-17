@@ -123,6 +123,7 @@ import {
   signOutPlayer,
   formatAuthError,
   fetchPlayerProfile,
+  claimLegacyFirebaseAccount,
   createPlayerProfile,
   updatePlayerDisplay,
   syncPlayerStats,
@@ -1490,6 +1491,9 @@ const App: React.FC = () => {
       try {
         let profile = await fetchPlayerProfile(user.uid);
         if (!profile) {
+          profile = await claimLegacyFirebaseAccount();
+        }
+        if (!profile) {
           setPlayerProfile(null);
           setMyAvatarUrl(null);
           setIsOnboardingProfile(true);
@@ -1690,6 +1694,8 @@ const App: React.FC = () => {
         crossSyncLoadedRef.current = true;
       } catch (err) {
         console.error('Auth/profile load error:', err);
+        const friendly = formatAuthError(err, lang);
+        if (friendly) setAuthError(friendly);
       }
     });
     return () => unsubscribe();

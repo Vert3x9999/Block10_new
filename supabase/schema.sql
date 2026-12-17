@@ -561,7 +561,11 @@ begin
     loop
       v_seq := nextval('public.player_code_seq');
       v_code := 'B10-' || lpad(v_seq::text, 6, '0');
-      exit when not exists (select 1 from public.players where player_code = v_code);
+      exit when not exists (select 1 from public.players where player_code = v_code)
+            and not exists (
+              select 1 from public.legacy_firebase_migrations
+              where player_code = v_code and claimed_uid is null
+            );
     end loop;
     v_best := greatest(0, least(100000000, coalesce(p_best_score, 0)));
     v_merit := greatest(0, least(100000000, coalesce(p_total_merit, 0)));
@@ -672,7 +676,352 @@ $$;
 grant execute on function public.accept_friend_request(text) to authenticated;
 
 -- ============================================================================
--- 12. Realtime Publication & Replica Identity (Leaderboard, Sync & Friends)
+-- 11d. Private Legacy Firebase Migration Staging Table & Auto-Claim RPCs
+-- ============================================================================
+-- Zero direct client access (RLS enabled with no client policies & no table grants).
+create table if not exists public.legacy_firebase_migrations (
+  email text primary key check (email = lower(email)),
+  legacy_firebase_uid text not null unique,
+  player_code text not null unique check (player_code ~ '^B10-[A-Z0-9]{6}$'),
+  nickname text not null check (char_length(nickname) between 1 and 20),
+  avatar_color text not null check (avatar_color ~ '^#[0-9a-fA-F]{6}$'),
+  best_score integer not null default 0,
+  total_merit integer not null default 0,
+  total_crowns integer not null default 0,
+  legacy_created_at timestamptz not null default now(),
+  avatar_data_url text null,
+  user_save jsonb null,
+  user_sync jsonb null,
+  scores jsonb not null default '[]'::jsonb,
+  friend_emails text[] not null default '{}',
+  account_meta jsonb null,
+  claimed_uid uuid null references auth.users(id) on delete set null,
+  claimed_at timestamptz null
+);
+
+alter table public.legacy_firebase_migrations enable row level security;
+
+-- Internal helper (NOT granted to anon/authenticated) to apply one legacy row to a Supabase auth uid
+create or replace function public._apply_legacy_firebase_migration(
+  p_email text,
+  p_uid uuid
+)
+returns public.players
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_mig public.legacy_firebase_migrations;
+  v_player public.players;
+  v_save jsonb;
+  v_sync jsonb;
+  v_score jsonb;
+  v_meta jsonb;
+  v_femail text;
+  v_friend_uid uuid;
+  v_uid_a uuid;
+  v_uid_b uuid;
+  v_is_dev boolean;
+  v_score_id text;
+begin
+  select * into v_mig
+  from public.legacy_firebase_migrations
+  where email = lower(btrim(p_email))
+    and claimed_uid is null
+  for update;
+
+  if not found then
+    return null;
+  end if;
+
+  v_is_dev := (lower(btrim(p_email)) = 'henry80717630@gmail.com');
+
+  insert into public.players (
+    uid, player_code, nickname, avatar_color,
+    best_score, total_merit, total_crowns, created_at, updated_at
+  )
+  values (
+    p_uid,
+    case when v_is_dev then 'B10-000000' else v_mig.player_code end,
+    v_mig.nickname,
+    v_mig.avatar_color,
+    case when v_is_dev then 0 else greatest(0, least(100000000, coalesce(v_mig.best_score, 0))) end,
+    greatest(0, least(100000000, coalesce(v_mig.total_merit, 0))),
+    case when v_is_dev then greatest(300, coalesce(v_mig.total_crowns, 300)) else greatest(0, least(450, coalesce(v_mig.total_crowns, 0))) end,
+    coalesce(v_mig.legacy_created_at, now()),
+    now()
+  )
+  on conflict (uid) do nothing;
+
+  if v_mig.avatar_data_url is not null
+     and char_length(v_mig.avatar_data_url) between 30 and 24000
+     and v_mig.avatar_data_url ~ '^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$' then
+    insert into public.player_avatars (uid, avatar_data_url, updated_at)
+    values (p_uid, v_mig.avatar_data_url, now())
+    on conflict (uid) do update
+      set avatar_data_url = excluded.avatar_data_url,
+          updated_at = now();
+  end if;
+
+  if v_mig.user_save is not null then
+    v_save := v_mig.user_save;
+    insert into public.user_saves (
+      uid, coins, hints, undos, refreshes, rotators, revives,
+      online_active_seconds, online_claimed_milestones, online_reward_date,
+      total_merit, level_progress, unlocked_souvenirs, claimed_level_rewards,
+      check_in_history, last_check_in, updated_at
+    )
+    values (
+      p_uid,
+      greatest(0, least(100000000, coalesce((v_save ->> 'coins')::integer, 0))),
+      greatest(0, least(9999, coalesce((v_save ->> 'hints')::integer, 0))),
+      greatest(0, least(9999, coalesce((v_save ->> 'undos')::integer, 0))),
+      greatest(0, least(9999, coalesce((v_save ->> 'refreshes')::integer, 0))),
+      greatest(0, least(9999, coalesce((v_save ->> 'rotators')::integer, 0))),
+      greatest(0, least(9999, coalesce((v_save ->> 'revives')::integer, 0))),
+      greatest(0, least(7200, coalesce((v_save ->> 'onlineActiveSeconds')::integer, 0))),
+      coalesce(
+        (select array_agg(x::integer) from jsonb_array_elements_text(coalesce(v_save -> 'onlineClaimedMilestones', '[]'::jsonb)) as x),
+        '{}'::integer[]
+      ),
+      left(coalesce(v_save ->> 'onlineRewardDate', ''), 40),
+      greatest(0, least(100000000, coalesce((v_save ->> 'totalMerit')::integer, v_mig.total_merit, 0))),
+      coalesce(v_save -> 'levelProgress', '{}'::jsonb),
+      coalesce(
+        (select array_agg(left(x, 40)) from jsonb_array_elements_text(coalesce(v_save -> 'unlockedSouvenirs', '[]'::jsonb)) as x),
+        '{}'::text[]
+      ),
+      coalesce(
+        (select array_agg(left(x, 40)) from jsonb_array_elements_text(coalesce(v_save -> 'claimedLevelRewards', '[]'::jsonb)) as x),
+        '{}'::text[]
+      ),
+      coalesce(
+        (select array_agg(left(x, 40)) from jsonb_array_elements_text(coalesce(v_save -> 'checkInHistory', '[]'::jsonb)) as x),
+        '{}'::text[]
+      ),
+      left(coalesce(v_save ->> 'lastCheckIn', ''), 40),
+      now()
+    )
+    on conflict (uid) do nothing;
+  end if;
+
+  if v_mig.user_sync is not null then
+    v_sync := v_mig.user_sync;
+    insert into public.user_sync (
+      uid, device_id, updated_at_ms, ui_theme, equipped_title,
+      cosmetic_loadout_json, unlocked_cosmetics_json, gacha_store_json,
+      daily_store_json, active_session_json, updated_at
+    )
+    values (
+      p_uid,
+      left(coalesce(nullif(v_sync ->> 'deviceId', ''), 'migrated'), 64),
+      greatest(0, least(4102444800000, coalesce((v_sync ->> 'updatedAtMs')::bigint, (extract(epoch from now()) * 1000)::bigint))),
+      case when (v_sync ->> 'uiTheme') = 'dark' then 'dark' else 'light' end,
+      left(coalesce(v_sync ->> 'equippedTitle', ''), 40),
+      left(coalesce(v_sync ->> 'cosmeticLoadoutJson', '{}'), 2000),
+      left(coalesce(v_sync ->> 'unlockedCosmeticsJson', '{}'), 8000),
+      left(coalesce(v_sync ->> 'gachaStoreJson', '{}'), 12000),
+      left(coalesce(v_sync ->> 'dailyStoreJson', '{}'), 32000),
+      left(coalesce(v_sync ->> 'activeSessionJson', ''), 64000),
+      now()
+    )
+    on conflict (uid) do nothing;
+  end if;
+
+  if not v_is_dev and v_mig.scores is not null and jsonb_typeof(v_mig.scores) = 'array' then
+    for v_score in select * from jsonb_array_elements(v_mig.scores)
+    loop
+      v_score_id := left(coalesce(nullif(v_score ->> 'id', ''), 'mig_' || replace(p_uid::text, '-', '')), 128);
+      insert into public.scores (
+        id, uid, player_code, nickname, avatar_color, score, mode,
+        lines_cleared, max_combo, max_single_clear, moves_played,
+        blocks_placed, duration_sec, style_theme, timestamp_ms, created_at
+      )
+      values (
+        v_score_id,
+        p_uid,
+        v_mig.player_code,
+        left(coalesce(nullif(v_score ->> 'nickname', ''), v_mig.nickname), 20),
+        case when coalesce(v_score ->> 'avatarColor', '') ~ '^#[0-9a-fA-F]{6}$' then v_score ->> 'avatarColor' else v_mig.avatar_color end,
+        greatest(0, least(100000000, coalesce((v_score ->> 'score')::integer, 0))),
+        case when (v_score ->> 'mode') = 'level' then 'level' else 'infinite' end,
+        greatest(0, least(100000, coalesce((v_score ->> 'linesCleared')::integer, 0))),
+        greatest(0, least(9999, coalesce((v_score ->> 'maxCombo')::integer, 0))),
+        greatest(0, least(20, coalesce((v_score ->> 'maxSingleClear')::integer, 0))),
+        greatest(0, least(100000, coalesce((v_score ->> 'movesPlayed')::integer, 0))),
+        greatest(0, least(500000, coalesce((v_score ->> 'blocksPlaced')::integer, 0))),
+        greatest(0, least(86400, coalesce((v_score ->> 'durationSec')::integer, 0))),
+        nullif(left(coalesce(v_score ->> 'styleTheme', ''), 40), ''),
+        greatest(0, least(4102444800000, coalesce((v_score ->> 'timestampMs')::bigint, (extract(epoch from now()) * 1000)::bigint))),
+        coalesce(v_mig.legacy_created_at, now())
+      )
+      on conflict (id) do nothing;
+    end loop;
+  end if;
+
+  if v_mig.account_meta is not null then
+    v_meta := v_mig.account_meta;
+    insert into public.account_registry (
+      uid, email, display_name, nickname, player_code, avatar_color,
+      provider, platform, app_version, created_at_ms, last_login_at_ms, login_count, last_login_at
+    )
+    values (
+      p_uid,
+      left(v_mig.email, 160),
+      left(coalesce(v_meta ->> 'displayName', v_mig.nickname), 80),
+      left(v_mig.nickname, 30),
+      left(case when v_is_dev then 'B10-000000' else v_mig.player_code end, 16),
+      v_mig.avatar_color,
+      left(coalesce(v_meta ->> 'provider', 'google'), 40),
+      left(coalesce(v_meta ->> 'platform', 'Web'), 60),
+      left(coalesce(v_meta ->> 'appVersion', 'v0.7.7-alpha'), 32),
+      greatest(0, coalesce((v_meta ->> 'createdAtMs')::bigint, (extract(epoch from v_mig.legacy_created_at) * 1000)::bigint)),
+      greatest(0, coalesce((v_meta ->> 'lastLoginAtMs')::bigint, (extract(epoch from now()) * 1000)::bigint)),
+      greatest(1, coalesce((v_meta ->> 'loginCount')::integer, 1)),
+      now()
+    )
+    on conflict (uid) do nothing;
+  end if;
+
+  if v_mig.friend_emails is not null and array_length(v_mig.friend_emails, 1) > 0 then
+    foreach v_femail in array v_mig.friend_emails
+    loop
+      select claimed_uid into v_friend_uid
+      from public.legacy_firebase_migrations
+      where email = lower(btrim(v_femail))
+        and claimed_uid is not null;
+
+      if v_friend_uid is not null and v_friend_uid <> p_uid then
+        if p_uid::text < v_friend_uid::text then
+          v_uid_a := p_uid;
+          v_uid_b := v_friend_uid;
+        else
+          v_uid_a := v_friend_uid;
+          v_uid_b := p_uid;
+        end if;
+        insert into public.friendships (id, uid_a, uid_b, members, created_at)
+        values (v_uid_a::text || '_' || v_uid_b::text, v_uid_a, v_uid_b, array[v_uid_a, v_uid_b], now())
+        on conflict (id) do nothing;
+      end if;
+    end loop;
+  end if;
+
+  update public.legacy_firebase_migrations
+  set claimed_uid = p_uid,
+      claimed_at = now()
+  where email = v_mig.email;
+
+  select * into v_player from public.players where uid = p_uid;
+  return v_player;
+end;
+$$;
+
+revoke all on function public._apply_legacy_firebase_migration(text, uuid) from public, anon, authenticated;
+
+-- Publicly callable by signed-in user on first Supabase login to claim their migrated Firebase account
+create or replace function public.claim_legacy_firebase_account()
+returns public.players
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_email text;
+begin
+  if v_uid is null or not public.is_verified_user() then
+    return null;
+  end if;
+
+  select lower(coalesce(email, '')) into v_email
+  from auth.users
+  where id = v_uid;
+
+  if v_email is null or v_email = '' then
+    return null;
+  end if;
+
+  return public._apply_legacy_firebase_migration(v_email, v_uid);
+end;
+$$;
+
+grant execute on function public.claim_legacy_firebase_account() to authenticated;
+
+-- Non-PII preview of unclaimed legacy leaderboard scores (seamlessly replaced once player claims)
+create or replace function public.get_unclaimed_legacy_scores()
+returns table (
+  id text,
+  uid text,
+  player_code text,
+  nickname text,
+  avatar_color text,
+  score integer,
+  mode text,
+  lines_cleared integer,
+  max_combo integer,
+  max_single_clear integer,
+  moves_played integer,
+  blocks_placed integer,
+  duration_sec integer,
+  style_theme text,
+  timestamp_ms bigint
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    coalesce(nullif(s ->> 'id', ''), 'legacy_' || m.legacy_firebase_uid) as id,
+    m.legacy_firebase_uid as uid,
+    m.player_code,
+    coalesce(nullif(s ->> 'nickname', ''), m.nickname) as nickname,
+    coalesce(nullif(s ->> 'avatarColor', ''), m.avatar_color) as avatar_color,
+    coalesce((s ->> 'score')::integer, 0) as score,
+    case when (s ->> 'mode') = 'level' then 'level' else 'infinite' end as mode,
+    coalesce((s ->> 'linesCleared')::integer, 0) as lines_cleared,
+    coalesce((s ->> 'maxCombo')::integer, 0) as max_combo,
+    coalesce((s ->> 'maxSingleClear')::integer, 0) as max_single_clear,
+    coalesce((s ->> 'movesPlayed')::integer, 0) as moves_played,
+    coalesce((s ->> 'blocksPlaced')::integer, 0) as blocks_placed,
+    coalesce((s ->> 'durationSec')::integer, 0) as duration_sec,
+    nullif(s ->> 'styleTheme', '') as style_theme,
+    coalesce((s ->> 'timestampMs')::bigint, 0) as timestamp_ms
+  from public.legacy_firebase_migrations m,
+       lateral jsonb_array_elements(coalesce(m.scores, '[]'::jsonb)) as s
+  where m.claimed_uid is null
+    and m.player_code <> 'B10-000000';
+$$;
+
+grant execute on function public.get_unclaimed_legacy_scores() to anon, authenticated;
+
+-- ============================================================================
+-- 12. Explicit PostgreSQL Role Grants (Required for Supabase PostgREST + RLS)
+-- ============================================================================
+grant usage on schema public to anon, authenticated;
+
+grant select on public.players to anon, authenticated;
+grant update on public.players to authenticated;
+
+grant select on public.scores to anon, authenticated;
+grant insert, update, delete on public.scores to authenticated;
+
+grant select on public.player_avatars to anon, authenticated;
+grant insert, update, delete on public.player_avatars to authenticated;
+
+grant select, insert, update on public.user_saves to authenticated;
+grant select, insert, update on public.user_sync to authenticated;
+grant select, insert, update on public.account_registry to authenticated;
+
+grant select, insert, delete on public.friend_requests to authenticated;
+grant select, delete on public.friendships to authenticated;
+
+grant insert on public.bug_reports to anon, authenticated;
+grant select, update, delete on public.bug_reports to authenticated;
+
+-- ============================================================================
+-- 13. Realtime Publication & Replica Identity (Leaderboard, Sync & Friends)
 -- ============================================================================
 alter table public.scores replica identity full;
 alter table public.user_saves replica identity full;
@@ -703,3 +1052,6 @@ begin
   exception when duplicate_object then null;
   end;
 end $$;
+
+-- Immediately reload PostgREST schema cache so new tables, grants & RPCs are live
+notify pgrst, 'reload schema';

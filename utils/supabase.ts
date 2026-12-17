@@ -147,7 +147,9 @@ function handleSupabaseError(
     },
   };
   console.error('Supabase Error: ', JSON.stringify(errInfo));
-  throw new Error(message || JSON.stringify(errInfo));
+  const err = new Error(message || JSON.stringify(errInfo)) as Error & { code?: string };
+  if (code) err.code = code;
+  throw err;
 }
 
 function requireClient(path: string): SupabaseClient {
@@ -180,6 +182,11 @@ export function isDeveloperProfileOrUser(
 const NICKNAME_MAX = 20;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 const PLAYER_CODE_REGEX = /^B10-[A-Z0-9]{6}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(val: string | null | undefined): boolean {
+  return typeof val === 'string' && UUID_REGEX.test(val);
+}
 
 export function sanitizeNickname(raw: string): string {
   const cleaned = raw.trim().replace(/\s+/g, ' ');
@@ -572,7 +579,7 @@ export function formatAuthError(error: unknown, lang: 'zh' | 'en'): string | nul
 
 // --- Player Profile & Unique Player ID ---
 export async function fetchPlayerProfile(uid: string): Promise<PlayerProfile | null> {
-  if (!supabase || !uid) return null;
+  if (!supabase || !isUuid(uid)) return null;
   const path = `players/${uid}`;
   const { data, error } = await supabase
     .from('players')
@@ -584,6 +591,19 @@ export async function fetchPlayerProfile(uid: string): Promise<PlayerProfile | n
     handleSupabaseError(error, OperationType.GET, path);
   }
   return data ? mapPlayerRow(data as PlayerRow) : null;
+}
+
+export async function claimLegacyFirebaseAccount(): Promise<PlayerProfile | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.rpc('claim_legacy_firebase_account');
+    if (error || !data) return null;
+    const row = Array.isArray(data) ? (data[0] as PlayerRow | undefined) : (data as PlayerRow);
+    if (!row || !row.uid) return null;
+    return mapPlayerRow(row);
+  } catch {
+    return null;
+  }
 }
 
 export async function createPlayerProfile(
@@ -875,6 +895,23 @@ export async function submitGlobalScore(
   };
 }
 
+async function fetchUnclaimedLegacyScores(): Promise<GlobalScoreEntry[]> {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.rpc('get_unclaimed_legacy_scores');
+    if (error || !Array.isArray(data)) return [];
+    return (data as ScoreRow[])
+      .map(mapScoreRow)
+      .filter(
+        (entry) =>
+          entry.playerCode !== DEVELOPER_PLAYER_CODE &&
+          (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS
+      );
+  } catch {
+    return [];
+  }
+}
+
 export function subscribeGlobalTopScores(
   onData: (entries: GlobalScoreEntry[]) => void,
   onError?: (err: Error) => void,
@@ -891,20 +928,23 @@ export function subscribeGlobalTopScores(
 
   const load = async () => {
     if (disposed || !supabase) return;
-    const { data, error } = await supabase
-      .from('scores')
-      .select('*')
-      .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-      .neq('player_code', DEVELOPER_PLAYER_CODE)
-      .order('score', { ascending: false })
-      .limit(fetchLimit);
+    const [{ data, error }, legacyEntries] = await Promise.all([
+      supabase
+        .from('scores')
+        .select('*')
+        .gte('timestamp_ms', LEADERBOARD_RESET_MS)
+        .neq('player_code', DEVELOPER_PLAYER_CODE)
+        .order('score', { ascending: false })
+        .limit(fetchLimit),
+      fetchUnclaimedLegacyScores(),
+    ]);
 
     if (disposed) return;
     if (error) {
       onError?.(new Error(error.message));
       return;
     }
-    const entries = (data as ScoreRow[]).map(mapScoreRow);
+    const entries = [...(data as ScoreRow[]).map(mapScoreRow), ...legacyEntries];
     onData(deduplicateBestScoresByUid(entries, 'score').slice(0, maxCount));
   };
 
@@ -937,18 +977,21 @@ export function subscribeGlobalTopScores(
 export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScoreEntry[]> {
   if (!supabase) return [];
   const fetchLimit = Math.max(maxCount * 3, 150);
-  const { data, error } = await supabase
-    .from('scores')
-    .select('*')
-    .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-    .neq('player_code', DEVELOPER_PLAYER_CODE)
-    .order('timestamp_ms', { ascending: false })
-    .limit(fetchLimit);
+  const [{ data, error }, legacyEntries] = await Promise.all([
+    supabase
+      .from('scores')
+      .select('*')
+      .gte('timestamp_ms', LEADERBOARD_RESET_MS)
+      .neq('player_code', DEVELOPER_PLAYER_CODE)
+      .order('timestamp_ms', { ascending: false })
+      .limit(fetchLimit),
+    fetchUnclaimedLegacyScores(),
+  ]);
 
   if (error) {
     handleSupabaseError(error, OperationType.LIST, 'scores');
   }
-  const entries = (data as ScoreRow[]).map(mapScoreRow);
+  const entries = [...(data as ScoreRow[]).map(mapScoreRow), ...legacyEntries];
   return deduplicateBestScoresByUid(entries, 'score')
     .sort((a, b) => b.timestampMs - a.timestampMs)
     .slice(0, maxCount);
@@ -1042,13 +1085,16 @@ export async function fetchPostResetBestScoresMap(maxDocs = 300): Promise<Map<st
   const bestByUid = new Map<string, number>();
   if (!supabase) return bestByUid;
   try {
-    const { data, error } = await supabase
-      .from('scores')
-      .select('uid, player_code, score')
-      .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-      .neq('player_code', DEVELOPER_PLAYER_CODE)
-      .order('score', { ascending: false })
-      .limit(maxDocs);
+    const [{ data, error }, legacyEntries] = await Promise.all([
+      supabase
+        .from('scores')
+        .select('uid, player_code, score')
+        .gte('timestamp_ms', LEADERBOARD_RESET_MS)
+        .neq('player_code', DEVELOPER_PLAYER_CODE)
+        .order('score', { ascending: false })
+        .limit(maxDocs),
+      fetchUnclaimedLegacyScores(),
+    ]);
 
     if (!error && Array.isArray(data)) {
       (data as { uid?: string; player_code?: string; score?: number }[]).forEach((s) => {
@@ -1060,6 +1106,12 @@ export async function fetchPostResetBestScoresMap(maxDocs = 300): Promise<Map<st
         }
       });
     }
+    legacyEntries.forEach((s) => {
+      if (!s.uid || s.playerCode === DEVELOPER_PLAYER_CODE) return;
+      const val = clampInt(s.score ?? 0, 0, 100000000);
+      const prev = bestByUid.get(s.uid) ?? 0;
+      if (val > prev) bestByUid.set(s.uid, val);
+    });
   } catch {
     // Non-fatal
   }
@@ -1338,7 +1390,7 @@ export function subscribeAvatarUpdate(
 }
 
 export async function fetchPlayerAvatar(uid: string, forceRefresh = false): Promise<string | null> {
-  if (!uid || !supabase) return null;
+  if (!uid || !supabase || !isUuid(uid)) return null;
   if (!forceRefresh && avatarCache.has(uid)) {
     return getCachedPlayerAvatar(uid) ?? null;
   }
