@@ -41,7 +41,7 @@ import {
   deduplicateGlobalScoresAdmin,
   deduplicateBestScoresByUid,
   DEVELOPER_PLAYER_CODE,
-} from '../utils/firebase';
+} from '../utils/supabase';
 import { t } from '../utils/translations';
 import PlayerAvatar from './PlayerAvatar';
 
@@ -361,8 +361,8 @@ const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     } catch {
       setPurgeNotice(
         lang === 'zh'
-          ? '清除失敗，請先確認 Firebase Console 的 firestore.rules 已更新發布。'
-          : 'Purge failed. Please publish updated firestore.rules in Firebase Console first.'
+          ? '清除失敗，請先確認 Supabase SQL Editor 已執行最新 supabase/schema.sql。'
+          : 'Purge failed. Please ensure supabase/schema.sql has been executed in Supabase SQL Editor.'
       );
     } finally {
       setPurgingPreReset(false);

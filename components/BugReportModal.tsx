@@ -39,7 +39,7 @@ import {
   purgePreResetScores,
   submitBugReport,
   updateBugReportAdmin,
-} from '../utils/firebase';
+} from '../utils/supabase';
 import { getThemeClasses } from '../utils/themes';
 import { LATEST_CHANGELOG_VERSION } from '../constants';
 import PlayerAvatar from './PlayerAvatar';
@@ -540,13 +540,13 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
                     <div>
                       <div className="font-extrabold">
                         {lang === 'zh'
-                          ? '需發布最新 firestore.rules 才會記錄 Google 信箱與精確登入時間'
-                          : 'Publish updated firestore.rules to enable Google email & exact login timestamps'}
+                          ? '需先執行最新 supabase/schema.sql 才會記錄 Google 信箱與精確登入時間'
+                          : 'Run latest supabase/schema.sql to enable Google email & exact login timestamps'}
                       </div>
                       <div className="text-[11px] opacity-85 mt-0.5">
                         {lang === 'zh'
-                          ? '目前已先列出所有既有的 players 玩家帳號；將最新 firestore.rules（含 accountRegistry 規則）發布至 Firebase Console 後，每位登入玩家都會自動記錄信箱、時間與裝置。'
-                          : 'Existing player profiles are already shown below. Deploy firestore.rules with accountRegistry to capture Google emails & login history.'}
+                          ? '目前已先列出所有既有的 players 玩家帳號；至 Supabase SQL Editor 執行最新 supabase/schema.sql 後，每位登入玩家都會自動記錄信箱、時間與裝置。'
+                          : 'Existing player profiles are already shown below. Run supabase/schema.sql in Supabase SQL Editor to capture Google emails & login history.'}
                       </div>
                     </div>
                   </div>
@@ -947,13 +947,13 @@ const BugReportModal: React.FC<BugReportModalProps> = ({
                   <div>
                     <div className="font-extrabold">
                       {lang === 'zh'
-                        ? '尚待發布最新 firestore.rules 至 Firebase Console'
-                        : 'Updated firestore.rules not yet published to Firebase Console'}
+                        ? '尚待於 Supabase SQL Editor 執行 supabase/schema.sql'
+                        : 'supabase/schema.sql not yet executed in Supabase SQL Editor'}
                     </div>
                     <div className="mt-0.5 opacity-90">
                       {lang === 'zh'
-                        ? '目前顯示本機暫存的回報紀錄；將專案根目錄最新 firestore.rules 貼上並發布至 Firebase Firestore 規則頁，即可跨裝置即時讀取所有玩家回報！'
-                        : 'Showing locally cached reports for now. Publish the updated firestore.rules in Firebase Console to read live reports across all players.'}
+                        ? '目前顯示本機暫存的回報紀錄；將專案內的 supabase/schema.sql 貼上並執行於 Supabase SQL Editor，即可跨裝置即時讀取所有玩家回報！'
+                        : 'Showing locally cached reports for now. Run supabase/schema.sql in Supabase SQL Editor to read live reports across all players.'}
                     </div>
                   </div>
                 </div>

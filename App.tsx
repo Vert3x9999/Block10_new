@@ -8,7 +8,6 @@ import React, {
   Suspense,
   startTransition,
 } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   GridType,
   ShapeObj,
@@ -113,7 +112,8 @@ import {
   setSoundMuted,
 } from './utils/soundEffects';
 import {
-  auth,
+  AppAuthUser,
+  subscribeAuthState,
   isDeveloperUser,
   migrateDeveloperAccountToZero,
   purgeDeveloperScores,
@@ -121,7 +121,7 @@ import {
   deduplicateGlobalScoresAdmin,
   signInWithGoogle,
   signOutPlayer,
-  formatFirebaseAuthError,
+  formatAuthError,
   fetchPlayerProfile,
   createPlayerProfile,
   updatePlayerDisplay,
@@ -141,7 +141,7 @@ import {
   subscribeFriendships,
   subscribeIncomingFriendRequests,
   subscribeOutgoingFriendRequests,
-} from './utils/firebase';
+} from './utils/supabase';
 import { t } from './utils/translations';
 import {
   BASIC_THEMES,
@@ -816,9 +816,9 @@ const App: React.FC = () => {
     [placementSettings.hapticsEnabled]
   );
 
-  // --- Firebase Auth & Player Profile ---
+  // --- Supabase Auth & Player Profile ---
   const [authReady, setAuthReady] = useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<AppAuthUser | null>(null);
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const [myAvatarUrl, setMyAvatarUrl] = useState<string | null>(null);
   const [friendships, setFriendships] = useState<Friendship[]>([]);
@@ -830,7 +830,7 @@ const App: React.FC = () => {
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Strictly scoped to the verified developer account (Henry80717630@gmail.com) only
-  const isDeveloper = useMemo(() => isDeveloperUser(firebaseUser), [firebaseUser]);
+  const isDeveloper = useMemo(() => isDeveloperUser(authUser), [authUser]);
 
   // --- Game Board State (Restored seamlessly if browser was closed mid-match) ---
   const [grid, setGrid] = useState<GridType>(() => initialSession?.grid ?? createEmptyGrid());
@@ -1226,7 +1226,7 @@ const App: React.FC = () => {
 
   // Background Auto-Tap Wooden Fish loop (signed-in accounts ONLY; silent accumulation when hidden on mobile gameplay!)
   useEffect(() => {
-    if (!firebaseUser || !woodenFishAutoTap || !isOnlineActive) return;
+    if (!authUser || !woodenFishAutoTap || !isOnlineActive) return;
     const id = window.setInterval(() => {
       if (document.visibilityState !== 'visible' || !navigator.onLine) {
         setIsOnlineActive(false);
@@ -1263,7 +1263,7 @@ const App: React.FC = () => {
         handleAddMerit(pending, false);
       }
     };
-  }, [firebaseUser, woodenFishAutoTap, isOnlineActive, woodenFishBgSound, handleAddMerit]);
+  }, [authUser, woodenFishAutoTap, isOnlineActive, woodenFishBgSound, handleAddMerit]);
 
   const activeMinutes = Math.floor(onlineActiveSeconds / 60);
   const activeRemSeconds = onlineActiveSeconds % 60;
@@ -1448,10 +1448,10 @@ const App: React.FC = () => {
     return { freshStarter, cleanGacha, cleanUnlocked, cleanLoadout, cleanDaily, today };
   }, []);
 
-  // --- Firebase Auth Subscription, Developer Migration, Google Login Registry & Strict Account Isolation ---
+  // --- Supabase Auth Subscription, Developer Migration, Google Login Registry & Strict Account Isolation ---
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
+    const unsubscribe = subscribeAuthState(async (user) => {
+      setAuthUser(user);
       setAuthReady(true);
 
       if (!user) {
@@ -1502,7 +1502,16 @@ const App: React.FC = () => {
           }
           setPlayerProfile(profile);
           setIsOnboardingProfile(false);
-          if (pendingEnterAfterSignInRef.current) {
+          let enterAfterRedirect = false;
+          try {
+            enterAfterRedirect = sessionStorage.getItem('blockfit-enter-lobby-after-auth') === '1';
+            if (enterAfterRedirect) {
+              sessionStorage.removeItem('blockfit-enter-lobby-after-auth');
+            }
+          } catch {
+            enterAfterRedirect = false;
+          }
+          if (pendingEnterAfterSignInRef.current || enterAfterRedirect) {
             pendingEnterAfterSignInRef.current = false;
             setView('home');
           }
@@ -1955,13 +1964,13 @@ const App: React.FC = () => {
   );
 
   const handleForceCloudSync = useCallback(async () => {
-    if (!firebaseUser) return;
+    if (!authUser) return;
     setCloudSyncStatus('syncing');
     try {
       if (!isDeveloper) {
-        const remoteSave = await loadUserCloudSave(firebaseUser.uid);
+        const remoteSave = await loadUserCloudSave(authUser.uid);
         if (remoteSave) applyRemoteCloudSave(remoteSave);
-        await saveUserCloudSave(firebaseUser.uid, {
+        await saveUserCloudSave(authUser.uid, {
           coins: inventory.coins,
           hints: inventory.hints,
           undos: inventory.undos,
@@ -1979,16 +1988,16 @@ const App: React.FC = () => {
           lastCheckIn,
         });
       }
-      const remoteCross = await loadUserCrossDeviceSync(firebaseUser.uid);
+      const remoteCross = await loadUserCrossDeviceSync(authUser.uid);
       if (remoteCross.data) {
         applyRemoteCrossDeviceSync(remoteCross.data);
       }
-      await pushCrossDeviceSync(firebaseUser.uid);
+      await pushCrossDeviceSync(authUser.uid);
     } catch {
       setCloudSyncStatus('idle');
     }
   }, [
-    firebaseUser,
+    authUser,
     isDeveloper,
     inventory,
     onlineClaimedMilestones,
@@ -2006,7 +2015,7 @@ const App: React.FC = () => {
 
   // --- Live Subscriptions for Friends & Friend Requests (Auto-Pauses When Tab Hidden / Offline to Save Radio Battery) ---
   useEffect(() => {
-    if (!firebaseUser || !playerProfile) {
+    if (!authUser || !playerProfile) {
       setFriendships([]);
       setIncomingFriendRequests([]);
       setOutgoingFriendRequests([]);
@@ -2015,25 +2024,25 @@ const App: React.FC = () => {
     if (!isOnlineActive) return;
 
     const unsubFriends = subscribeFriendships(
-      firebaseUser.uid,
+      authUser.uid,
       (list) => setFriendships(list),
       () => {}
     );
     const unsubIncoming = subscribeIncomingFriendRequests(
-      firebaseUser.uid,
+      authUser.uid,
       (list) => setIncomingFriendRequests(list),
       () => {}
     );
     const unsubOutgoing = subscribeOutgoingFriendRequests(
-      firebaseUser.uid,
+      authUser.uid,
       (list) => setOutgoingFriendRequests(list),
       () => {}
     );
     const unsubCloudSave = !isDeveloper
-      ? subscribeUserCloudSave(firebaseUser.uid, (save) => applyRemoteCloudSave(save))
+      ? subscribeUserCloudSave(authUser.uid, (save) => applyRemoteCloudSave(save))
       : () => {};
     const unsubCrossSync = subscribeUserCrossDeviceSync(
-      firebaseUser.uid,
+      authUser.uid,
       (remote) => applyRemoteCrossDeviceSync(remote),
       () => setCloudSyncStatus('rules-pending')
     );
@@ -2046,7 +2055,7 @@ const App: React.FC = () => {
       unsubCrossSync();
     };
   }, [
-    firebaseUser?.uid,
+    authUser?.uid,
     playerProfile?.uid,
     isOnlineActive,
     isDeveloper,
@@ -2056,16 +2065,16 @@ const App: React.FC = () => {
 
   // --- Debounced Cross-Device Sync Push (Cosmetics, Title, Gacha, Daily & Active Match — PC <-> Mobile Unified!) ---
   useEffect(() => {
-    if (!authReady || !firebaseUser || !crossSyncLoadedRef.current) return;
+    if (!authReady || !authUser || !crossSyncLoadedRef.current) return;
     if (Date.now() < suppressCloudPushUntilRef.current) return;
     const timer = window.setTimeout(() => {
       if (Date.now() < suppressCloudPushUntilRef.current) return;
-      pushCrossDeviceSync(firebaseUser.uid).catch(() => {});
+      pushCrossDeviceSync(authUser.uid).catch(() => {});
     }, 2000);
     return () => window.clearTimeout(timer);
   }, [
     authReady,
-    firebaseUser,
+    authUser,
     theme,
     cosmeticLoadout,
     unlockedCosmetics,
@@ -2079,9 +2088,9 @@ const App: React.FC = () => {
 
   // --- Debounced Cloud Save (Quota-Safe; Developer account strictly excluded from all records) ---
   useEffect(() => {
-    if (!authReady || !firebaseUser || !playerProfile || !cloudLoadedRef.current || isDeveloper) return;
+    if (!authReady || !authUser || !playerProfile || !cloudLoadedRef.current || isDeveloper) return;
     const timeout = setTimeout(() => {
-      saveUserCloudSave(firebaseUser.uid, {
+      saveUserCloudSave(authUser.uid, {
         coins: inventory.coins,
         hints: inventory.hints,
         undos: inventory.undos,
@@ -2120,7 +2129,7 @@ const App: React.FC = () => {
     return () => clearTimeout(timeout);
   }, [
     authReady,
-    firebaseUser,
+    authUser,
     isDeveloper,
     playerProfile?.uid,
     inventory,
@@ -2142,12 +2151,22 @@ const App: React.FC = () => {
     setAuthError(null);
     if (enterLobbyAfter) {
       pendingEnterAfterSignInRef.current = true;
+      try {
+        sessionStorage.setItem('blockfit-enter-lobby-after-auth', '1');
+      } catch {
+        // Ignore storage error
+      }
     }
     try {
       await signInWithGoogle();
     } catch (err) {
       pendingEnterAfterSignInRef.current = false;
-      const friendly = formatFirebaseAuthError(err, lang);
+      try {
+        sessionStorage.removeItem('blockfit-enter-lobby-after-auth');
+      } catch {
+        // Ignore storage error
+      }
+      const friendly = formatAuthError(err, lang);
       if (friendly) setAuthError(friendly);
     } finally {
       setAuthBusy(false);
@@ -2177,20 +2196,20 @@ const App: React.FC = () => {
     avatarColor: string,
     avatarChange: string | null | undefined
   ) => {
-    if (!firebaseUser) return;
+    if (!authUser) return;
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const isDevAccount = isDeveloperUser(firebaseUser);
+      const isDevAccount = isDeveloperUser(authUser);
       // Every newly created regular account ALWAYS initializes cleanly at 0 stats & designated starter resources!
-      const created = await createPlayerProfile(firebaseUser.uid, nickname, avatarColor, {
+      const created = await createPlayerProfile(authUser.uid, nickname, avatarColor, {
         bestScore: 0,
         totalMerit: 0,
         totalCrowns: isDevAccount ? 300 : 0,
       });
 
       if (typeof avatarChange === 'string') {
-        const savedUrl = await savePlayerAvatar(firebaseUser.uid, avatarChange);
+        const savedUrl = await savePlayerAvatar(authUser.uid, avatarChange);
         setMyAvatarUrl(savedUrl);
       } else {
         setMyAvatarUrl(null);
@@ -2207,7 +2226,7 @@ const App: React.FC = () => {
         saveUnlockedCosmetics(init.cleanUnlocked);
         saveCosmeticLoadout(init.cleanLoadout);
         saveDailyChallengeStore(init.cleanDaily);
-        await saveUserCloudSave(firebaseUser.uid, {
+        await saveUserCloudSave(authUser.uid, {
           coins: init.freshStarter.coins,
           hints: init.freshStarter.hints,
           undos: init.freshStarter.undos,
@@ -2224,7 +2243,7 @@ const App: React.FC = () => {
           checkInHistory: [],
           lastCheckIn: '',
         }).catch(() => {});
-        await saveUserCrossDeviceSync(firebaseUser.uid, {
+        await saveUserCrossDeviceSync(authUser.uid, {
           deviceId: deviceIdRef.current,
           updatedAtMs: Date.now(),
           uiTheme: 'light',
@@ -2237,7 +2256,7 @@ const App: React.FC = () => {
         }).catch(() => {});
       }
 
-      recordAccountLoginSession(firebaseUser, created, LATEST_CHANGELOG_VERSION, false).catch(
+      recordAccountLoginSession(authUser, created, LATEST_CHANGELOG_VERSION, false).catch(
         () => {}
       );
 
@@ -2250,7 +2269,7 @@ const App: React.FC = () => {
       }
     } catch (err) {
       setAuthError(
-        formatFirebaseAuthError(err, lang) ||
+        formatAuthError(err, lang) ||
           (lang === 'zh' ? '建立檔案失敗，請稍後再試。' : 'Could not create profile.')
       );
     } finally {
@@ -2263,27 +2282,27 @@ const App: React.FC = () => {
     avatarColor: string,
     avatarChange: string | null | undefined
   ) => {
-    if (!firebaseUser || !playerProfile) return;
+    if (!authUser || !playerProfile) return;
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const updated = await updatePlayerDisplay(firebaseUser.uid, nickname, avatarColor);
+      const updated = await updatePlayerDisplay(authUser.uid, nickname, avatarColor);
       if (typeof avatarChange === 'string') {
-        const savedUrl = await savePlayerAvatar(firebaseUser.uid, avatarChange);
+        const savedUrl = await savePlayerAvatar(authUser.uid, avatarChange);
         setMyAvatarUrl(savedUrl);
       } else if (avatarChange === null) {
-        await deletePlayerAvatar(firebaseUser.uid);
+        await deletePlayerAvatar(authUser.uid);
         setMyAvatarUrl(null);
       }
       const nextProfile = { ...playerProfile, ...updated };
       setPlayerProfile(nextProfile);
-      recordAccountLoginSession(firebaseUser, nextProfile, LATEST_CHANGELOG_VERSION, false).catch(
+      recordAccountLoginSession(authUser, nextProfile, LATEST_CHANGELOG_VERSION, false).catch(
         () => {}
       );
       setShowAccountModal(false);
     } catch (err) {
       setAuthError(
-        formatFirebaseAuthError(err, lang) ||
+        formatAuthError(err, lang) ||
           (lang === 'zh' ? '更新檔案失敗，請稍後再試。' : 'Could not update profile.')
       );
     } finally {
@@ -2375,13 +2394,13 @@ const App: React.FC = () => {
     (type: keyof Inventory, amount: number) => {
       setInventory((prev) => {
         const next = { ...prev, [type]: Math.max(0, prev[type] + amount) };
-        if (firebaseUser) {
+        if (authUser) {
           localStorage.setItem('blockfit-inventory', JSON.stringify(next));
         }
         return next;
       });
     },
-    [firebaseUser]
+    [authUser]
   );
 
   const updateClaimedRewards = (levelId: string) => {
@@ -2883,7 +2902,7 @@ const App: React.FC = () => {
   const mailboxItems = useMemo(
     () =>
       computeAccountMailbox({
-        isSignedIn: Boolean(firebaseUser),
+        isSignedIn: Boolean(authUser),
         isDeveloper,
         playerCode: playerProfile?.playerCode,
         levelProgress,
@@ -2891,7 +2910,7 @@ const App: React.FC = () => {
         claimedMails: unlockedCosmetics.claimedMails,
       }),
     [
-      firebaseUser,
+      authUser,
       isDeveloper,
       playerProfile?.playerCode,
       levelProgress,
@@ -2994,7 +3013,7 @@ const App: React.FC = () => {
   // Automatic Unread Mail Reminder Popup (Retroactive & Newly Earned!)
   useEffect(() => {
     if (
-      !firebaseUser ||
+      !authUser ||
       unclaimedMails.length === 0 ||
       view !== 'home' ||
       showChangelog ||
@@ -3011,7 +3030,7 @@ const App: React.FC = () => {
       lastAlertedMailSigRef.current = sig;
       setShowMailAlertPopup(true);
     }
-  }, [firebaseUser, unclaimedMails, view, showChangelog, isOnboardingProfile, showMailbox]);
+  }, [authUser, unclaimedMails, view, showChangelog, isOnboardingProfile, showMailbox]);
 
   // --- Shape Generation (Unified for Infinite / Level / Daily Seeded Challenge) ---
   const generateNewShapes = useCallback(() => {
@@ -3033,8 +3052,8 @@ const App: React.FC = () => {
   const saveScoreToLeaderboard = useCallback(
     (finalScore: number, telemetry: RunTelemetry) => {
       if (finalScore <= 0) return;
-      if (!firebaseUser || !isSignedInRef.current) return;
-      if (isDeveloper || isDeveloperUser(firebaseUser)) return;
+      if (!authUser || !isSignedInRef.current) return;
+      if (isDeveloper || isDeveloperUser(authUser)) return;
 
       const currentBest = localLeaderboard.length > 0 ? localLeaderboard[0].score : 0;
       if (finalScore > Math.max(currentBest, cloudBestScore)) {
@@ -3059,7 +3078,7 @@ const App: React.FC = () => {
       localStorage.setItem(LOCAL_LEADERBOARD_STORAGE_KEY, JSON.stringify(updatedLocal));
       setCloudBestScore((prev) => Math.max(prev, finalScore));
 
-      if (playerProfile && firebaseUser) {
+      if (playerProfile && authUser) {
         submitGlobalScore(playerProfile, finalScore, 'infinite', telemetry).catch(() => {});
         if (finalScore > playerProfile.bestScore) {
           syncPlayerStats(playerProfile, {
@@ -3072,11 +3091,11 @@ const App: React.FC = () => {
         }
       }
     },
-    [localLeaderboard, cloudBestScore, playerProfile, firebaseUser, isDeveloper, merit, totalCrowns]
+    [localLeaderboard, cloudBestScore, playerProfile, authUser, isDeveloper, merit, totalCrowns]
   );
 
   const saveLevelProgress = (levelId: string, crowns: number) => {
-    if (isDeveloper || isDeveloperUser(firebaseUser)) return;
+    if (isDeveloper || isDeveloperUser(authUser)) return;
     const existingCrowns = levelProgress[levelId] || 0;
     if (crowns > existingCrowns) {
       const newProgress = { ...levelProgress, [levelId]: crowns };
@@ -3295,7 +3314,7 @@ const App: React.FC = () => {
     (finalScore: number) => {
       clearActiveGameSession();
       activeSessionRef.current = null;
-      const shouldPersist = Boolean(firebaseUser && isSignedInRef.current);
+      const shouldPersist = Boolean(authUser && isSignedInRef.current);
       const res = recordDailyChallengeResult(dailyDateKey, finalScore, shouldPersist, dailyStore);
       setDailyStore(res.store);
       if (!isDeveloper && res.newlyEarnedCoins > 0) {
@@ -3314,7 +3333,7 @@ const App: React.FC = () => {
         playGameOverSound();
       }
     },
-    [dailyDateKey, dailyStore, firebaseUser, isDeveloper, updateGlobalInventory]
+    [dailyDateKey, dailyStore, authUser, isDeveloper, updateGlobalInventory]
   );
 
   // --- Auto-Resume Feedback, Active Match Clock & Mobile Swipe-Away Persistence ---
@@ -5814,11 +5833,11 @@ const App: React.FC = () => {
                   autoConvert={woodenFishAutoConvert}
                   bgSound={woodenFishBgSound}
                   isOnlineActive={isOnlineActive}
-                  isSignedIn={Boolean(firebaseUser)}
+                  isSignedIn={Boolean(authUser)}
                   lastAutoPulse={lastAutoPulse}
                   lastCoinPulse={lastCoinPulse}
                   onToggleAutoTap={() => {
-                    if (!firebaseUser) {
+                    if (!authUser) {
                       setShowAccountModal(true);
                       return;
                     }
@@ -6024,11 +6043,11 @@ const App: React.FC = () => {
               autoConvert={woodenFishAutoConvert}
               bgSound={woodenFishBgSound}
               isOnlineActive={isOnlineActive}
-              isSignedIn={Boolean(firebaseUser)}
+              isSignedIn={Boolean(authUser)}
               lastAutoPulse={lastAutoPulse}
               lastCoinPulse={lastCoinPulse}
               onToggleAutoTap={() => {
-                if (!firebaseUser) {
+                if (!authUser) {
                   setShowAccountModal(true);
                   return;
                 }
@@ -8123,11 +8142,11 @@ const App: React.FC = () => {
                   autoConvert={woodenFishAutoConvert}
                   bgSound={woodenFishBgSound}
                   isOnlineActive={isOnlineActive}
-                  isSignedIn={Boolean(firebaseUser)}
+                  isSignedIn={Boolean(authUser)}
                   lastAutoPulse={lastAutoPulse}
                   lastCoinPulse={lastCoinPulse}
                   onToggleAutoTap={() => {
-                    if (!firebaseUser) {
+                    if (!authUser) {
                       setShowAccountModal(true);
                       return;
                     }
@@ -8197,7 +8216,7 @@ const App: React.FC = () => {
           styleTheme={effectiveStyleTheme}
           logoPaletteIndex={logoPaletteIndex}
           onCycleLogoPalette={handleCycleLogoPalette}
-          isSignedIn={Boolean(firebaseUser)}
+          isSignedIn={Boolean(authUser)}
           isDeveloper={isDeveloper}
           profile={playerProfile}
           myAvatarUrl={myAvatarUrl}
@@ -8305,11 +8324,11 @@ const App: React.FC = () => {
           autoConvert={woodenFishAutoConvert}
           bgSound={woodenFishBgSound}
           isOnlineActive={isOnlineActive}
-          isSignedIn={Boolean(firebaseUser)}
+          isSignedIn={Boolean(authUser)}
           lastAutoPulse={lastAutoPulse}
           lastCoinPulse={lastCoinPulse}
           onToggleAutoTap={() => {
-            if (!firebaseUser) {
+            if (!authUser) {
               setShowAccountModal(true);
               return;
             }
@@ -8409,7 +8428,7 @@ const App: React.FC = () => {
             lang={lang}
             uiMode={theme}
             styleTheme={effectiveStyleTheme}
-            isSignedIn={Boolean(firebaseUser)}
+            isSignedIn={Boolean(authUser)}
             mails={mailboxItems}
             onClaimMail={handleClaimMail}
             onClaimAll={handleClaimAllMails}
@@ -8514,7 +8533,7 @@ const App: React.FC = () => {
             isOpen={showAccountModal}
             initialTab={accountModalTab}
             isOnboarding={isOnboardingProfile}
-            isSignedIn={Boolean(firebaseUser)}
+            isSignedIn={Boolean(authUser)}
             isDeveloper={isDeveloper}
             profile={playerProfile}
             currentAvatarUrl={myAvatarUrl}

@@ -28,7 +28,7 @@ import {
   declineOrCancelFriendRequest,
   removeFriend,
   fetchFriendProfiles,
-} from '../utils/firebase';
+} from '../utils/supabase';
 import { t } from '../utils/translations';
 import PlayerAvatar from './PlayerAvatar';
 

@@ -3,7 +3,7 @@ import {
   getCachedPlayerAvatar,
   fetchPlayerAvatar,
   subscribeAvatarUpdate,
-} from '../utils/firebase';
+} from '../utils/supabase';
 import { isValidAvatarDataUrl } from '../utils/avatarUtils';
 
 interface PlayerAvatarProps {

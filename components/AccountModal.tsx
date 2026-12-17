@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { PlayerProfile, SanrioCharacterId, UnlockedCosmetics } from '../types';
 import { AVATAR_COLORS } from '../constants';
-import { sanitizeNickname } from '../utils/firebase';
+import { sanitizeNickname } from '../utils/supabase';
 import { processAvatarUpload } from '../utils/avatarUtils';
 import { ALL_PLAYER_TITLES, isPlayerTitleUnlocked } from '../utils/titles';
 import { t } from '../utils/translations';
@@ -584,8 +584,8 @@ const AccountModal: React.FC<AccountModalProps> = ({
                             : 'Syncing progress, cosmetics & match...'
                           : cloudSyncStatus === 'rules-pending'
                           ? lang === 'zh'
-                            ? '基本紀錄已同步；跨裝置外觀／對局需發布最新 firestore.rules'
-                            : 'Base save synced; deploy latest firestore.rules for cosmetics/match sync'
+                            ? '基本紀錄已同步；跨裝置外觀／對局需先執行最新 supabase/schema.sql'
+                            : 'Base save synced; run latest supabase/schema.sql in Supabase SQL Editor for cross-device sync'
                           : lastSyncedAt
                           ? lang === 'zh'
                             ? `已與雲端統一（${new Date(lastSyncedAt).toLocaleTimeString([], {
