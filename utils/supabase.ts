@@ -1,4 +1,3 @@
-import { createClient, SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
 import {
   PlayerProfile,
   GlobalScoreEntry,
@@ -20,14 +19,21 @@ import { LEADERBOARD_RESET_MS } from '../constants';
 import { isValidAvatarDataUrl } from './avatarUtils';
 import { isValidStyleTheme } from './themes';
 
-// --- Safe Env Bootstrap (Works in Vite Browser & Node Test Bundles) ---
+// ============================================================================
+// Zero-Dependency Native Supabase Engine (Web Standard fetch + WebCrypto PKCE)
+// - 0 KB external backend SDK (no @supabase/supabase-js, no Firebase)
+// - Talks directly to official Supabase GoTrue Auth REST & PostgREST HTTP APIs
+// - Preserves standard `sb-<ref>-auth-token` storage for seamless sessions
+// - Battery-friendly visibility-aware sync + instant local pub/sub
+// ============================================================================
+
 const rawEnv: Record<string, string | undefined> =
   typeof import.meta !== 'undefined' &&
   (import.meta as { env?: Record<string, string | undefined> }).env
     ? (import.meta as { env: Record<string, string | undefined> }).env
     : {};
 
-const SUPABASE_URL = (rawEnv.VITE_SUPABASE_URL || '').trim();
+const SUPABASE_URL = (rawEnv.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = (rawEnv.VITE_SUPABASE_ANON_KEY || '').trim();
 
 export const isSupabaseConfigured: boolean = Boolean(
@@ -37,15 +43,18 @@ export const isSupabaseConfigured: boolean = Boolean(
     !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY')
 );
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
-  : null;
+function extractProjectRef(url: string): string {
+  try {
+    const host = new URL(url).hostname;
+    return host.split('.')[0] || 'block10';
+  } catch {
+    return 'block10';
+  }
+}
+
+const PROJECT_REF = extractProjectRef(SUPABASE_URL);
+const AUTH_STORAGE_KEY = `sb-${PROJECT_REF}-auth-token`;
+const PKCE_VERIFIER_KEY = `sb-${PROJECT_REF}-pkce-verifier`;
 
 export type Unsubscribe = () => void;
 
@@ -67,17 +76,129 @@ export enum OperationType {
   WRITE = 'write',
 }
 
+interface RawSupabaseUser {
+  id?: string;
+  email?: string | null;
+  email_confirmed_at?: string | null;
+  confirmed_at?: string | null;
+  created_at?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+  app_metadata?: Record<string, unknown> | null;
+}
+
+interface StoredAuthSession {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number; // Unix seconds
+  token_type?: string;
+  user?: RawSupabaseUser | null;
+}
+
+interface ApiErrorShape extends Error {
+  code?: string;
+  status?: number;
+}
+
+let currentSession: StoredAuthSession | null = null;
 let currentAuthUser: AppAuthUser | null = null;
+let authInitPromise: Promise<AppAuthUser | null> | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
+let refreshTimerId: ReturnType<typeof setTimeout> | null = null;
+let storageBridgeAttached = false;
 let lastLocalCloudSaveAtMs = 0;
 
-function toAppAuthUser(user: SupabaseUser | null | undefined): AppAuthUser | null {
+const authListeners = new Set<(user: AppAuthUser | null) => void>();
+
+// --- Local Topic Pub/Sub for Instant 0ms Same-Tab Updates ---
+type SyncTopic = 'scores' | 'user_saves' | 'user_sync' | 'friend_requests' | 'friendships';
+const topicListeners = new Map<SyncTopic, Set<() => void>>();
+
+function subscribeTopic(topic: SyncTopic, cb: () => void): () => void {
+  let set = topicListeners.get(topic);
+  if (!set) {
+    set = new Set();
+    topicListeners.set(topic, set);
+  }
+  set.add(cb);
+  return () => {
+    set?.delete(cb);
+    if (set && set.size === 0) {
+      topicListeners.delete(topic);
+    }
+  };
+}
+
+function emitTopic(topic: SyncTopic): void {
+  const set = topicListeners.get(topic);
+  if (!set) return;
+  set.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // Ignore individual subscriber errors
+    }
+  });
+}
+
+// --- Base64URL, JWT Decode & WebCrypto PKCE Helpers ---
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function generatePkceVerifier(): string {
+  const bytes = new Uint8Array(48);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return bytesToBase64Url(bytes);
+}
+
+async function computePkceChallenge(
+  verifier: string
+): Promise<{ challenge: string; method: 's256' | 'plain' }> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const data = new TextEncoder().encode(verifier);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return {
+        challenge: bytesToBase64Url(new Uint8Array(digest)),
+        method: 's256',
+      };
+    }
+  } catch {
+    // Fall back to plain method on non-HTTPS LAN environments without WebCrypto subtle
+  }
+  return { challenge: verifier, method: 'plain' };
+}
+
+function decodeJwtExp(token: string): number {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return 0;
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const json = atob(b64 + pad);
+    const payload = JSON.parse(json) as { exp?: unknown };
+    return typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function toAppAuthUser(user: RawSupabaseUser | null | undefined): AppAuthUser | null {
   if (!user || !user.id) return null;
   const meta = (user.user_metadata || {}) as Record<string, unknown>;
   const appMeta = (user.app_metadata || {}) as Record<string, unknown>;
   const emailVerified = Boolean(
-    user.email_confirmed_at ||
-      user.confirmed_at ||
-      meta.email_verified === true
+    user.email_confirmed_at || user.confirmed_at || meta.email_verified === true
   );
   const displayName =
     (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
@@ -85,9 +206,7 @@ function toAppAuthUser(user: SupabaseUser | null | undefined): AppAuthUser | nul
     null;
   const parsedCreated = user.created_at ? Date.parse(user.created_at) : NaN;
   const provider =
-    typeof appMeta.provider === 'string' && appMeta.provider
-      ? appMeta.provider
-      : 'google';
+    typeof appMeta.provider === 'string' && appMeta.provider ? appMeta.provider : 'google';
 
   return {
     uid: user.id,
@@ -103,11 +222,339 @@ export function getCurrentAuthUser(): AppAuthUser | null {
   return currentAuthUser;
 }
 
+function readStoredSession(): StoredAuthSession | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredAuthSession> | null;
+    if (!parsed || typeof parsed.access_token !== 'string' || !parsed.access_token) {
+      return null;
+    }
+    const expiresAt =
+      typeof parsed.expires_at === 'number' && Number.isFinite(parsed.expires_at)
+        ? parsed.expires_at
+        : decodeJwtExp(parsed.access_token);
+    return {
+      access_token: parsed.access_token,
+      refresh_token: typeof parsed.refresh_token === 'string' ? parsed.refresh_token : '',
+      expires_at: expiresAt,
+      token_type: parsed.token_type || 'bearer',
+      user: parsed.user ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function scheduleProactiveRefresh(session: StoredAuthSession | null): void {
+  if (refreshTimerId) {
+    clearTimeout(refreshTimerId);
+    refreshTimerId = null;
+  }
+  if (!session || !session.refresh_token || !session.expires_at) return;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const delaySec = Math.max(15, session.expires_at - nowSec - 60);
+  const delayMs = Math.min(delaySec * 1000, 3_600_000);
+  refreshTimerId = setTimeout(() => {
+    void ensureFreshAccessToken(true);
+  }, delayMs);
+}
+
+function notifyAuthListeners(): void {
+  authListeners.forEach((cb) => {
+    try {
+      cb(currentAuthUser);
+    } catch {
+      // Ignore individual subscriber errors
+    }
+  });
+}
+
+function applySession(session: StoredAuthSession | null, persist = true): AppAuthUser | null {
+  const prevKey = currentAuthUser ? `${currentAuthUser.uid}|${currentAuthUser.emailVerified}` : '';
+  currentSession = session;
+  currentAuthUser = toAppAuthUser(session?.user ?? null);
+  scheduleProactiveRefresh(session);
+
+  if (persist && typeof localStorage !== 'undefined') {
+    try {
+      if (session) {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+      } else {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota error
+    }
+  }
+
+  const nextKey = currentAuthUser ? `${currentAuthUser.uid}|${currentAuthUser.emailVerified}` : '';
+  if (nextKey !== prevKey) {
+    notifyAuthListeners();
+  }
+  return currentAuthUser;
+}
+
+function attachCrossTabStorageBridge(): void {
+  if (storageBridgeAttached || typeof window === 'undefined') return;
+  storageBridgeAttached = true;
+  window.addEventListener('storage', (ev) => {
+    if (ev.key !== AUTH_STORAGE_KEY) return;
+    const next = readStoredSession();
+    applySession(next, false);
+  });
+}
+
+async function fetchAuthUserProfile(accessToken: string): Promise<RawSupabaseUser | null> {
+  if (!isSupabaseConfigured || !accessToken) return null;
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: 'GET',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as RawSupabaseUser;
+}
+
+function parseAuthTokenResponse(payload: Record<string, unknown>): StoredAuthSession | null {
+  const accessToken = typeof payload.access_token === 'string' ? payload.access_token : '';
+  if (!accessToken) return null;
+  const refreshToken = typeof payload.refresh_token === 'string' ? payload.refresh_token : '';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expiresAt =
+    typeof payload.expires_at === 'number' && Number.isFinite(payload.expires_at)
+      ? payload.expires_at
+      : typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in)
+      ? nowSec + Math.floor(payload.expires_in)
+      : decodeJwtExp(accessToken) || nowSec + 3600;
+  return {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_at: expiresAt,
+    token_type: typeof payload.token_type === 'string' ? payload.token_type : 'bearer',
+    user: (payload.user as RawSupabaseUser | null | undefined) ?? null,
+  };
+}
+
+async function ensureFreshAccessToken(forceRefresh = false): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  if (!currentSession) {
+    currentSession = readStoredSession();
+    if (currentSession?.user) {
+      currentAuthUser = toAppAuthUser(currentSession.user);
+    }
+  }
+  if (!currentSession) return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!forceRefresh && currentSession.expires_at > nowSec + 60) {
+    return currentSession.access_token;
+  }
+
+  if (!currentSession.refresh_token) {
+    if (currentSession.expires_at <= nowSec) {
+      applySession(null, true);
+      return null;
+    }
+    return currentSession.access_token;
+  }
+
+  if (refreshInFlight) {
+    return refreshInFlight;
+  }
+
+  const refreshTokenToUse = currentSession.refresh_token;
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ refresh_token: refreshTokenToUse }),
+      });
+
+      if (res.ok) {
+        const json = (await res.json()) as Record<string, unknown>;
+        const nextSession = parseAuthTokenResponse(json);
+        if (nextSession) {
+          if (!nextSession.user) {
+            nextSession.user =
+              (await fetchAuthUserProfile(nextSession.access_token)) ?? currentSession?.user ?? null;
+          }
+          applySession(nextSession, true);
+          return nextSession.access_token;
+        }
+      }
+
+      if (res.status === 400 || res.status === 401) {
+        applySession(null, true);
+        return null;
+      }
+
+      // Transient 5xx/rate-limit: preserve current token if still valid
+      return currentSession && currentSession.expires_at > Math.floor(Date.now() / 1000)
+        ? currentSession.access_token
+        : null;
+    } catch {
+      return currentSession && currentSession.expires_at > Math.floor(Date.now() / 1000)
+        ? currentSession.access_token
+        : null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+function cleanOAuthParamsFromUrl(): void {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('code');
+    url.searchParams.delete('error');
+    url.searchParams.delete('error_code');
+    url.searchParams.delete('error_description');
+    const cleanHash =
+      url.hash &&
+      (url.hash.includes('access_token=') ||
+        url.hash.includes('refresh_token=') ||
+        url.hash.includes('error='))
+        ? ''
+        : url.hash;
+    const clean = `${url.pathname}${url.search}${cleanHash}`;
+    window.history.replaceState({}, document.title, clean || '/');
+  } catch {
+    // Ignore history API errors
+  }
+}
+
+async function initAuthOnce(): Promise<AppAuthUser | null> {
+  if (!isSupabaseConfigured) {
+    currentSession = null;
+    currentAuthUser = null;
+    return null;
+  }
+  if (authInitPromise) return authInitPromise;
+
+  attachCrossTabStorageBridge();
+
+  authInitPromise = (async () => {
+    if (typeof window !== 'undefined') {
+      // 1. Handle PKCE OAuth callback (?code=...)
+      const searchParams = new URLSearchParams(window.location.search);
+      const authCode = searchParams.get('code');
+      if (authCode) {
+        let verifier = '';
+        try {
+          verifier = localStorage.getItem(PKCE_VERIFIER_KEY) || '';
+          localStorage.removeItem(PKCE_VERIFIER_KEY);
+        } catch {
+          verifier = '';
+        }
+        cleanOAuthParamsFromUrl();
+        if (verifier) {
+          try {
+            const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, {
+              method: 'POST',
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+              },
+              body: JSON.stringify({
+                auth_code: authCode,
+                code_verifier: verifier,
+              }),
+            });
+            if (res.ok) {
+              const json = (await res.json()) as Record<string, unknown>;
+              const sess = parseAuthTokenResponse(json);
+              if (sess) {
+                if (!sess.user) {
+                  sess.user = await fetchAuthUserProfile(sess.access_token);
+                }
+                return applySession(sess, true);
+              }
+            }
+          } catch {
+            // Fall through to stored session check
+          }
+        }
+      }
+
+      // 2. Handle Implicit OAuth callback (#access_token=...)
+      if (window.location.hash && window.location.hash.includes('access_token=')) {
+        const hashParams = new URLSearchParams(window.location.hash.slice(1));
+        const accessToken = hashParams.get('access_token') || '';
+        const refreshToken = hashParams.get('refresh_token') || '';
+        const expiresIn = Number(hashParams.get('expires_in') || 3600);
+        const expiresAtRaw = Number(hashParams.get('expires_at') || 0);
+        cleanOAuthParamsFromUrl();
+        if (accessToken) {
+          const user = await fetchAuthUserProfile(accessToken).catch(() => null);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const sess: StoredAuthSession = {
+            access_token: accessToken,
+            refresh_token: refreshToken,
+            expires_at:
+              expiresAtRaw > nowSec
+                ? expiresAtRaw
+                : decodeJwtExp(accessToken) || nowSec + (Number.isFinite(expiresIn) ? expiresIn : 3600),
+            token_type: 'bearer',
+            user,
+          };
+          return applySession(sess, true);
+        }
+      }
+    }
+
+    // 3. Hydrate existing session from localStorage (compatible with existing sb-<ref>-auth-token!)
+    const stored = readStoredSession();
+    if (!stored) {
+      return applySession(null, false);
+    }
+    currentSession = stored;
+    currentAuthUser = toAppAuthUser(stored.user);
+
+    const token = await ensureFreshAccessToken(false);
+    if (!token || !currentSession) {
+      return currentAuthUser;
+    }
+
+    if (!currentSession.user) {
+      const fetched = await fetchAuthUserProfile(token).catch(() => null);
+      if (fetched) {
+        currentSession = { ...currentSession, user: fetched };
+        applySession(currentSession, true);
+      }
+    } else {
+      scheduleProactiveRefresh(currentSession);
+    }
+
+    return currentAuthUser;
+  })();
+
+  return authInitPromise;
+}
+
+// --- Error Handling & Native PostgREST HTTP Engine ---
 function getErrorCodeAndMessage(error: unknown): { code: string; message: string } {
   if (typeof error === 'object' && error !== null) {
-    const rec = error as { code?: unknown; status?: unknown; message?: unknown; details?: unknown };
+    const rec = error as { code?: unknown; status?: unknown; message?: unknown; error_description?: unknown };
     const code = rec.code ? String(rec.code) : rec.status ? String(rec.status) : '';
-    const message = rec.message ? String(rec.message) : String(error);
+    const message = rec.message
+      ? String(rec.message)
+      : rec.error_description
+      ? String(rec.error_description)
+      : String(error);
     return { code, message };
   }
   return { code: '', message: error instanceof Error ? error.message : String(error || '') };
@@ -146,17 +593,182 @@ function handleSupabaseError(
       provider: currentAuthUser?.provider ?? null,
     },
   };
-  console.error('Supabase Error: ', JSON.stringify(errInfo));
-  const err = new Error(message || JSON.stringify(errInfo)) as Error & { code?: string };
+  console.error('Supabase API Error: ', JSON.stringify(errInfo));
+  const err = new Error(message || JSON.stringify(errInfo)) as ApiErrorShape;
   if (code) err.code = code;
   throw err;
 }
 
-function requireClient(path: string): SupabaseClient {
-  if (!supabase) {
+function createApiError(status: number, bodyText: string): ApiErrorShape {
+  let code = String(status);
+  let message = bodyText || `HTTP ${status}`;
+  try {
+    const parsed = JSON.parse(bodyText) as {
+      code?: string;
+      message?: string;
+      details?: string;
+      hint?: string;
+      error_description?: string;
+    };
+    if (parsed.code) code = String(parsed.code);
+    message = parsed.message || parsed.error_description || parsed.details || message;
+  } catch {
+    // Plain text error body
+  }
+  const err = new Error(message) as ApiErrorShape;
+  err.code = code;
+  err.status = status;
+  return err;
+}
+
+interface PostgrestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  prefer?: string;
+}
+
+async function postgrestRequest<T>(path: string, options: PostgrestOptions = {}): Promise<T> {
+  if (!isSupabaseConfigured) {
     throw new Error(`SUPABASE_NOT_CONFIGURED (${path})`);
   }
-  return supabase;
+
+  const method = options.method || 'GET';
+
+  const execute = async (allowRetry: boolean): Promise<T> => {
+    const accessToken = await ensureFreshAccessToken(false);
+    const headers: Record<string, string> = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken || SUPABASE_ANON_KEY}`,
+      Accept: 'application/json',
+    };
+    if (options.prefer) {
+      headers.Prefer = options.prefer;
+    }
+    let bodyStr: string | undefined;
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      bodyStr = JSON.stringify(options.body);
+    }
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      method,
+      headers,
+      body: bodyStr,
+    });
+
+    if (res.status === 401 && allowRetry && currentSession?.refresh_token) {
+      const refreshed = await ensureFreshAccessToken(true);
+      if (refreshed) {
+        return execute(false);
+      }
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw createApiError(res.status, text);
+    }
+
+    if (res.status === 204) {
+      return null as T;
+    }
+
+    const text = await res.text();
+    if (!text) {
+      return null as T;
+    }
+    return JSON.parse(text) as T;
+  };
+
+  return execute(true);
+}
+
+function encodeInList(ids: string[]): string {
+  return `in.(${ids.map((id) => `"${String(id).replace(/"/g, '\\"')}"`).join(',')})`;
+}
+
+// --- Battery-Friendly Smart Subscription Helper (Focus + Online + Pub/Sub + Gentle Visible Poll) ---
+interface SmartSubscriptionConfig<T> {
+  topic: SyncTopic;
+  intervalMs: number;
+  fetcher: () => Promise<T | null>;
+  onData: (data: T) => void;
+  onError?: (err: Error) => void;
+  skipInitialFetch?: boolean;
+  shouldSkipEmission?: () => boolean;
+}
+
+function createSmartSubscription<T>(cfg: SmartSubscriptionConfig<T>): Unsubscribe {
+  if (!isSupabaseConfigured) {
+    return () => {};
+  }
+
+  let disposed = false;
+  let inFlight = false;
+  let lastDigest: string | null = null;
+
+  const runFetch = async (forceEmit = false) => {
+    if (disposed || inFlight) return;
+    if (cfg.shouldSkipEmission?.()) return;
+    inFlight = true;
+    try {
+      const result = await cfg.fetcher();
+      if (disposed || result === null || result === undefined) return;
+      if (cfg.shouldSkipEmission?.()) return;
+      const digest = JSON.stringify(result);
+      if (!forceEmit && digest === lastDigest) return;
+      lastDigest = digest;
+      cfg.onData(result);
+    } catch (err) {
+      if (!disposed && cfg.onError) {
+        cfg.onError(err instanceof Error ? err : new Error(String(err)));
+      }
+    } finally {
+      inFlight = false;
+    }
+  };
+
+  if (!cfg.skipInitialFetch) {
+    void runFetch(true);
+  }
+
+  const unsubTopic = subscribeTopic(cfg.topic, () => {
+    void runFetch(false);
+  });
+
+  const handleVisibilityOrOnline = () => {
+    if (disposed) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    void runFetch(false);
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', handleVisibilityOrOnline);
+    window.addEventListener('focus', handleVisibilityOrOnline);
+  }
+
+  const timer = setInterval(() => {
+    if (disposed) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    void runFetch(false);
+  }, cfg.intervalMs);
+
+  return () => {
+    disposed = true;
+    unsubTopic();
+    clearInterval(timer);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', handleVisibilityOrOnline);
+      window.removeEventListener('focus', handleVisibilityOrOnline);
+    }
+  };
 }
 
 // --- Developer Identity (Strictly Scoped to Verified Developer Email) ---
@@ -458,11 +1070,9 @@ function mapBugReportRow(row: BugReportRow): BugReportEntry {
   };
 }
 
-// --- Authentication ---
-export function subscribeAuthState(
-  callback: (user: AppAuthUser | null) => void
-): Unsubscribe {
-  if (!supabase) {
+// --- Authentication API ---
+export function subscribeAuthState(callback: (user: AppAuthUser | null) => void): Unsubscribe {
+  if (!isSupabaseConfigured) {
     currentAuthUser = null;
     queueMicrotask(() => callback(null));
     return () => {};
@@ -474,7 +1084,6 @@ export function subscribeAuthState(
 
   const emit = (nextUser: AppAuthUser | null) => {
     if (disposed) return;
-    currentAuthUser = nextUser;
     const nextKey = nextUser ? `${nextUser.uid}|${nextUser.emailVerified}` : 'SIGNED_OUT';
     if (initialized && nextKey === lastKey) return;
     initialized = true;
@@ -482,53 +1091,61 @@ export function subscribeAuthState(
     callback(nextUser);
   };
 
-  supabase.auth
-    .getSession()
-    .then(({ data }) => {
-      emit(toAppAuthUser(data.session?.user ?? null));
-    })
-    .catch(() => {
-      emit(null);
-    });
+  authListeners.add(emit);
 
-  const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-    emit(toAppAuthUser(session?.user ?? null));
-  });
+  void initAuthOnce()
+    .then((user) => emit(user))
+    .catch(() => emit(null));
 
   return () => {
     disposed = true;
-    sub.subscription.unsubscribe();
+    authListeners.delete(emit);
   };
 }
 
 export async function signInWithGoogle(): Promise<void> {
-  if (!supabase) {
+  if (!isSupabaseConfigured) {
     throw new Error('SUPABASE_NOT_CONFIGURED');
   }
-  const redirectTo =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}`
-      : undefined;
+  if (typeof window === 'undefined') return;
 
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo,
-      queryParams: {
-        prompt: 'select_account',
-      },
-    },
-  });
-  if (error) {
-    throw error;
+  const verifier = generatePkceVerifier();
+  const { challenge, method } = await computePkceChallenge(verifier);
+  try {
+    localStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+  } catch {
+    // Ignore storage error
   }
+
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams({
+    provider: 'google',
+    redirect_to: redirectTo,
+    code_challenge: challenge,
+    code_challenge_method: method,
+    prompt: 'select_account',
+  });
+
+  window.location.assign(`${SUPABASE_URL}/auth/v1/authorize?${params.toString()}`);
 }
 
 export async function signOutPlayer(): Promise<void> {
-  if (!supabase) return;
-  const { error } = await supabase.auth.signOut();
-  currentAuthUser = null;
-  if (error) throw error;
+  if (!isSupabaseConfigured) return;
+  const token = currentSession?.access_token;
+  applySession(null, true);
+  if (token) {
+    try {
+      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch {
+      // Ignore network logout error once local session is cleared
+    }
+  }
 }
 
 export function formatAuthError(error: unknown, lang: 'zh' | 'en'): string | null {
@@ -579,27 +1196,29 @@ export function formatAuthError(error: unknown, lang: 'zh' | 'en'): string | nul
 
 // --- Player Profile & Unique Player ID ---
 export async function fetchPlayerProfile(uid: string): Promise<PlayerProfile | null> {
-  if (!supabase || !isUuid(uid)) return null;
+  if (!isSupabaseConfigured || !isUuid(uid)) return null;
   const path = `players/${uid}`;
-  const { data, error } = await supabase
-    .from('players')
-    .select('*')
-    .eq('uid', uid)
-    .maybeSingle();
-
-  if (error) {
+  try {
+    const rows = await postgrestRequest<PlayerRow[]>(
+      `players?select=*&uid=eq.${encodeURIComponent(uid)}&limit=1`
+    );
+    return Array.isArray(rows) && rows[0] ? mapPlayerRow(rows[0]) : null;
+  } catch (error) {
     handleSupabaseError(error, OperationType.GET, path);
   }
-  return data ? mapPlayerRow(data as PlayerRow) : null;
 }
 
 export async function claimLegacyFirebaseAccount(): Promise<PlayerProfile | null> {
-  if (!supabase) return null;
+  if (!isSupabaseConfigured) return null;
   try {
-    const { data, error } = await supabase.rpc('claim_legacy_firebase_account');
-    if (error || !data) return null;
-    const row = Array.isArray(data) ? (data[0] as PlayerRow | undefined) : (data as PlayerRow);
+    const data = await postgrestRequest<PlayerRow | PlayerRow[] | null>(
+      'rpc/claim_legacy_firebase_account',
+      { method: 'POST', body: {} }
+    );
+    if (!data) return null;
+    const row = Array.isArray(data) ? data[0] : data;
     if (!row || !row.uid) return null;
+    emitTopic('scores');
     return mapPlayerRow(row);
   } catch {
     return null;
@@ -612,7 +1231,6 @@ export async function createPlayerProfile(
   rawAvatarColor: string,
   initialStats: { bestScore: number; totalMerit: number; totalCrowns: number }
 ): Promise<PlayerProfile> {
-  const client = requireClient(`players/${uid}`);
   const nickname = sanitizeNickname(rawNickname) || 'BlockPlayer';
   const avatarColor = sanitizeHexColor(rawAvatarColor);
   const isDev = isDeveloperUser(currentAuthUser) && currentAuthUser?.uid === uid;
@@ -620,46 +1238,60 @@ export async function createPlayerProfile(
   const safeMerit = isDev ? 0 : clampInt(initialStats.totalMerit, 0, 100000000);
   const safeCrowns = isDev ? 300 : clampInt(initialStats.totalCrowns, 0, 450);
 
-  const { data, error } = await client.rpc('create_player_profile', {
-    p_nickname: nickname,
-    p_avatar_color: avatarColor,
-    p_best_score: safeBest,
-    p_total_merit: safeMerit,
-    p_total_crowns: safeCrowns,
-  });
-
-  if (error || !data) {
-    handleSupabaseError(error || new Error('Empty RPC response'), OperationType.CREATE, `players/${uid}`);
+  try {
+    const data = await postgrestRequest<PlayerRow | PlayerRow[] | null>(
+      'rpc/create_player_profile',
+      {
+        method: 'POST',
+        body: {
+          p_nickname: nickname,
+          p_avatar_color: avatarColor,
+          p_best_score: safeBest,
+          p_total_merit: safeMerit,
+          p_total_crowns: safeCrowns,
+        },
+      }
+    );
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || !row.uid) {
+      throw new Error('Empty RPC response');
+    }
+    return mapPlayerRow(row);
+  } catch (error) {
+    handleSupabaseError(error, OperationType.CREATE, `players/${uid}`);
   }
-  return mapPlayerRow(data as PlayerRow);
 }
 
 export async function purgeDeveloperScores(uid: string): Promise<number> {
-  if (!supabase || !isDeveloperUser(currentAuthUser) || currentAuthUser?.uid !== uid) {
+  if (!isSupabaseConfigured || !isDeveloperUser(currentAuthUser) || currentAuthUser?.uid !== uid) {
     return 0;
   }
   try {
-    const { data, error } = await supabase
-      .from('scores')
-      .delete()
-      .eq('uid', uid)
-      .select('id');
-    if (error) return 0;
-    return Array.isArray(data) ? data.length : 0;
+    const rows = await postgrestRequest<{ id: string }[]>(
+      `scores?uid=eq.${encodeURIComponent(uid)}&select=id`,
+      { method: 'DELETE', prefer: 'return=representation' }
+    );
+    if (Array.isArray(rows) && rows.length > 0) emitTopic('scores');
+    return Array.isArray(rows) ? rows.length : 0;
   } catch {
     return 0;
   }
 }
 
 export async function migrateDeveloperAccountToZero(uid: string): Promise<PlayerProfile | null> {
-  if (!supabase || !isDeveloperUser(currentAuthUser) || currentAuthUser?.uid !== uid) {
+  if (!isSupabaseConfigured || !isDeveloperUser(currentAuthUser) || currentAuthUser?.uid !== uid) {
     return null;
   }
-  const { data, error } = await supabase.rpc('ensure_developer_zero_account');
-  if (error) {
+  try {
+    const data = await postgrestRequest<PlayerRow | PlayerRow[] | null>(
+      'rpc/ensure_developer_zero_account',
+      { method: 'POST', body: {} }
+    );
+    const row = Array.isArray(data) ? data[0] : data;
+    return row && row.uid ? mapPlayerRow(row) : null;
+  } catch (error) {
     handleSupabaseError(error, OperationType.UPDATE, `players/${uid}`);
   }
-  return data ? mapPlayerRow(data as PlayerRow) : null;
 }
 
 export async function updatePlayerDisplay(
@@ -667,31 +1299,31 @@ export async function updatePlayerDisplay(
   rawNickname: string,
   rawAvatarColor: string
 ): Promise<{ nickname: string; avatarColor: string }> {
-  const client = requireClient(`players/${uid}`);
   const nickname = sanitizeNickname(rawNickname);
   if (!nickname) throw new Error('Nickname cannot be empty');
   const avatarColor = sanitizeHexColor(rawAvatarColor);
 
-  const { error } = await client
-    .from('players')
-    .update({
-      nickname,
-      avatar_color: avatarColor,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('uid', uid);
-
-  if (error) {
+  try {
+    await postgrestRequest<null>(`players?uid=eq.${encodeURIComponent(uid)}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: {
+        nickname,
+        avatar_color: avatarColor,
+        updated_at: new Date().toISOString(),
+      },
+    });
+    return { nickname, avatarColor };
+  } catch (error) {
     handleSupabaseError(error, OperationType.UPDATE, `players/${uid}`);
   }
-  return { nickname, avatarColor };
 }
 
 export async function syncPlayerStats(
   profile: PlayerProfile,
   nextStats: { bestScore: number; totalMerit: number; totalCrowns: number }
 ): Promise<PlayerProfile> {
-  if (!supabase || isDeveloperProfileOrUser(profile)) {
+  if (!isSupabaseConfigured || isDeveloperProfileOrUser(profile)) {
     return profile;
   }
 
@@ -707,20 +1339,21 @@ export async function syncPlayerStats(
     return profile;
   }
 
-  const { error } = await supabase
-    .from('players')
-    .update({
-      best_score: bestScore,
-      total_merit: totalMerit,
-      total_crowns: totalCrowns,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('uid', profile.uid);
-
-  if (error) {
+  try {
+    await postgrestRequest<null>(`players?uid=eq.${encodeURIComponent(profile.uid)}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: {
+        best_score: bestScore,
+        total_merit: totalMerit,
+        total_crowns: totalCrowns,
+        updated_at: new Date().toISOString(),
+      },
+    });
+    return { ...profile, bestScore, totalMerit, totalCrowns };
+  } catch (error) {
     handleSupabaseError(error, OperationType.UPDATE, `players/${profile.uid}`);
   }
-  return { ...profile, bestScore, totalMerit, totalCrowns };
 }
 
 // --- Global Cross-Device Scores & Leaderboard ---
@@ -775,13 +1408,33 @@ export function deduplicateBestScoresByUid(
   );
 }
 
+async function fetchUnclaimedLegacyScores(): Promise<GlobalScoreEntry[]> {
+  if (!isSupabaseConfigured) return [];
+  try {
+    const data = await postgrestRequest<ScoreRow[] | null>('rpc/get_unclaimed_legacy_scores', {
+      method: 'POST',
+      body: {},
+    });
+    if (!Array.isArray(data)) return [];
+    return data
+      .map(mapScoreRow)
+      .filter(
+        (entry) =>
+          entry.playerCode !== DEVELOPER_PLAYER_CODE &&
+          (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS
+      );
+  } catch {
+    return [];
+  }
+}
+
 export async function submitGlobalScore(
   profile: PlayerProfile,
   score: number,
   mode: 'infinite' | 'level',
   telemetry: number | RunTelemetry
 ): Promise<GlobalScoreEntry | null> {
-  if (!supabase || isDeveloperProfileOrUser(profile)) {
+  if (!isSupabaseConfigured || isDeveloperProfileOrUser(profile)) {
     return null;
   }
 
@@ -810,17 +1463,11 @@ export async function submitGlobalScore(
 
   let existingPostReset: GlobalScoreEntry[] = [];
   try {
-    const { data } = await supabase
-      .from('scores')
-      .select('*')
-      .eq('uid', profile.uid)
-      .eq('mode', mode)
-      .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-      .order('score', { ascending: false })
-      .limit(50);
-
-    if (Array.isArray(data)) {
-      existingPostReset = (data as ScoreRow[])
+    const rows = await postgrestRequest<ScoreRow[]>(
+      `scores?select=*&uid=eq.${encodeURIComponent(profile.uid)}&mode=eq.${encodeURIComponent(mode)}&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&order=score.desc&limit=50`
+    );
+    if (Array.isArray(rows)) {
+      existingPostReset = rows
         .map(mapScoreRow)
         .sort((a, b) => compareLeaderboardEntries(a, b, 'score'));
     }
@@ -838,7 +1485,10 @@ export async function submitGlobalScore(
   ) {
     if (existingPostReset.length > 1) {
       const redundantIds = existingPostReset.slice(1).map((d) => d.id);
-      await supabase.from('scores').delete().in('id', redundantIds);
+      await postgrestRequest<null>(`scores?id=${encodeInList(redundantIds)}`, {
+        method: 'DELETE',
+        prefer: 'return=minimal',
+      }).catch(() => {});
     }
     return existingBest;
   }
@@ -848,33 +1498,41 @@ export async function submitGlobalScore(
   const nickname = sanitizeNickname(profile.nickname) || 'BlockPlayer';
   const avatarColor = sanitizeHexColor(profile.avatarColor);
 
-  const rowToInsert = {
-    id: scoreId,
-    uid: profile.uid,
-    player_code: profile.playerCode,
-    nickname,
-    avatar_color: avatarColor,
-    score: safeScore,
-    mode,
-    lines_cleared: safeLines,
-    max_combo: safeMaxCombo,
-    max_single_clear: safeMaxSingle,
-    moves_played: safeMoves,
-    blocks_placed: safeBlocks,
-    duration_sec: safeDuration,
-    style_theme: safeTheme ?? null,
-    timestamp_ms: timestampMs,
-  };
-
-  const { error } = await supabase.from('scores').insert(rowToInsert);
-  if (error) {
+  try {
+    await postgrestRequest<null>('scores', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: {
+        id: scoreId,
+        uid: profile.uid,
+        player_code: profile.playerCode,
+        nickname,
+        avatar_color: avatarColor,
+        score: safeScore,
+        mode,
+        lines_cleared: safeLines,
+        max_combo: safeMaxCombo,
+        max_single_clear: safeMaxSingle,
+        moves_played: safeMoves,
+        blocks_placed: safeBlocks,
+        duration_sec: safeDuration,
+        style_theme: safeTheme ?? null,
+        timestamp_ms: timestampMs,
+      },
+    });
+  } catch (error) {
     handleSupabaseError(error, OperationType.CREATE, `scores/${scoreId}`);
   }
 
   if (existingPostReset.length > 0) {
     const oldIds = existingPostReset.map((d) => d.id);
-    await supabase.from('scores').delete().in('id', oldIds);
+    await postgrestRequest<null>(`scores?id=${encodeInList(oldIds)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    }).catch(() => {});
   }
+
+  emitTopic('scores');
 
   return {
     id: scoreId,
@@ -895,215 +1553,152 @@ export async function submitGlobalScore(
   };
 }
 
-async function fetchUnclaimedLegacyScores(): Promise<GlobalScoreEntry[]> {
-  if (!supabase) return [];
-  try {
-    const { data, error } = await supabase.rpc('get_unclaimed_legacy_scores');
-    if (error || !Array.isArray(data)) return [];
-    return (data as ScoreRow[])
-      .map(mapScoreRow)
-      .filter(
-        (entry) =>
-          entry.playerCode !== DEVELOPER_PLAYER_CODE &&
-          (entry.timestampMs || 0) >= LEADERBOARD_RESET_MS
-      );
-  } catch {
-    return [];
-  }
-}
-
 export function subscribeGlobalTopScores(
   onData: (entries: GlobalScoreEntry[]) => void,
   onError?: (err: Error) => void,
   maxCount = 50
 ): Unsubscribe {
-  if (!supabase) {
+  if (!isSupabaseConfigured) {
     queueMicrotask(() => onData([]));
     return () => {};
   }
 
-  let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
   const fetchLimit = Math.max(maxCount * 4, 300);
 
-  const load = async () => {
-    if (disposed || !supabase) return;
-    const [{ data, error }, legacyEntries] = await Promise.all([
-      supabase
-        .from('scores')
-        .select('*')
-        .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-        .neq('player_code', DEVELOPER_PLAYER_CODE)
-        .order('score', { ascending: false })
-        .limit(fetchLimit),
-      fetchUnclaimedLegacyScores(),
-    ]);
-
-    if (disposed) return;
-    if (error) {
-      onError?.(new Error(error.message));
-      return;
-    }
-    const entries = [...(data as ScoreRow[]).map(mapScoreRow), ...legacyEntries];
-    onData(deduplicateBestScoresByUid(entries, 'score').slice(0, maxCount));
-  };
-
-  void load();
-
-  const channel = supabase
-    .channel(`scores-top-${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'scores' },
-      () => {
-        if (disposed) return;
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => {
-          void load();
-        }, 180);
-      }
-    )
-    .subscribe();
-
-  return () => {
-    disposed = true;
-    if (timer) clearTimeout(timer);
-    if (supabase) {
-      void supabase.removeChannel(channel);
-    }
-  };
+  return createSmartSubscription<GlobalScoreEntry[]>({
+    topic: 'scores',
+    intervalMs: 30_000,
+    fetcher: async () => {
+      const [rows, legacyEntries] = await Promise.all([
+        postgrestRequest<ScoreRow[]>(
+          `scores?select=*&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&player_code=neq.${encodeURIComponent(DEVELOPER_PLAYER_CODE)}&order=score.desc&limit=${fetchLimit}`
+        ),
+        fetchUnclaimedLegacyScores(),
+      ]);
+      const entries = [...(Array.isArray(rows) ? rows.map(mapScoreRow) : []), ...legacyEntries];
+      return deduplicateBestScoresByUid(entries, 'score').slice(0, maxCount);
+    },
+    onData,
+    onError,
+  });
 }
 
 export async function fetchRecentGlobalScores(maxCount = 50): Promise<GlobalScoreEntry[]> {
-  if (!supabase) return [];
+  if (!isSupabaseConfigured) return [];
   const fetchLimit = Math.max(maxCount * 3, 150);
-  const [{ data, error }, legacyEntries] = await Promise.all([
-    supabase
-      .from('scores')
-      .select('*')
-      .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-      .neq('player_code', DEVELOPER_PLAYER_CODE)
-      .order('timestamp_ms', { ascending: false })
-      .limit(fetchLimit),
-    fetchUnclaimedLegacyScores(),
-  ]);
-
-  if (error) {
+  try {
+    const [rows, legacyEntries] = await Promise.all([
+      postgrestRequest<ScoreRow[]>(
+        `scores?select=*&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&player_code=neq.${encodeURIComponent(DEVELOPER_PLAYER_CODE)}&order=timestamp_ms.desc&limit=${fetchLimit}`
+      ),
+      fetchUnclaimedLegacyScores(),
+    ]);
+    const entries = [...(Array.isArray(rows) ? rows.map(mapScoreRow) : []), ...legacyEntries];
+    return deduplicateBestScoresByUid(entries, 'score')
+      .sort((a, b) => b.timestampMs - a.timestampMs)
+      .slice(0, maxCount);
+  } catch (error) {
     handleSupabaseError(error, OperationType.LIST, 'scores');
   }
-  const entries = [...(data as ScoreRow[]).map(mapScoreRow), ...legacyEntries];
-  return deduplicateBestScoresByUid(entries, 'score')
-    .sort((a, b) => b.timestampMs - a.timestampMs)
-    .slice(0, maxCount);
 }
 
 export async function fetchMyCloudScores(uid: string): Promise<GlobalScoreEntry[]> {
-  if (!supabase || (isDeveloperUser(currentAuthUser) && currentAuthUser?.uid === uid)) {
+  if (!isSupabaseConfigured || !isUuid(uid) || (isDeveloperUser(currentAuthUser) && currentAuthUser?.uid === uid)) {
     return [];
   }
-  const { data, error } = await supabase
-    .from('scores')
-    .select('*')
-    .eq('uid', uid)
-    .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-    .neq('player_code', DEVELOPER_PLAYER_CODE)
-    .order('score', { ascending: false })
-    .limit(100);
-
-  if (error) {
+  try {
+    const rows = await postgrestRequest<ScoreRow[]>(
+      `scores?select=*&uid=eq.${encodeURIComponent(uid)}&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&player_code=neq.${encodeURIComponent(DEVELOPER_PLAYER_CODE)}&order=score.desc&limit=100`
+    );
+    return deduplicateBestScoresByUid(Array.isArray(rows) ? rows.map(mapScoreRow) : [], 'score');
+  } catch (error) {
     handleSupabaseError(error, OperationType.LIST, 'scores');
   }
-  return deduplicateBestScoresByUid((data as ScoreRow[]).map(mapScoreRow), 'score');
 }
 
 export async function deleteMyCloudScore(scoreId: string): Promise<void> {
-  const client = requireClient(`scores/${scoreId}`);
-  const { error } = await client.from('scores').delete().eq('id', scoreId);
-  if (error) {
+  try {
+    await postgrestRequest<null>(`scores?id=eq.${encodeURIComponent(scoreId)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    });
+    emitTopic('scores');
+  } catch (error) {
     handleSupabaseError(error, OperationType.DELETE, `scores/${scoreId}`);
   }
 }
 
 export async function purgePreResetScores(): Promise<number> {
-  if (!supabase || !isDeveloperUser(currentAuthUser)) {
+  if (!isSupabaseConfigured || !isDeveloperUser(currentAuthUser)) {
     return 0;
   }
-  const { data, error } = await supabase
-    .from('scores')
-    .delete()
-    .lt('timestamp_ms', LEADERBOARD_RESET_MS)
-    .select('id');
-
-  if (error) {
+  try {
+    const rows = await postgrestRequest<{ id: string }[]>(
+      `scores?timestamp_ms=lt.${LEADERBOARD_RESET_MS}&select=id`,
+      { method: 'DELETE', prefer: 'return=representation' }
+    );
+    if (Array.isArray(rows) && rows.length > 0) emitTopic('scores');
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch (error) {
     handleSupabaseError(error, OperationType.DELETE, 'scores');
   }
-  return Array.isArray(data) ? data.length : 0;
 }
 
 export async function deduplicateGlobalScoresAdmin(): Promise<number> {
-  if (!supabase || !isDeveloperUser(currentAuthUser)) {
+  if (!isSupabaseConfigured || !isDeveloperUser(currentAuthUser)) {
     return 0;
   }
-  const { data, error } = await supabase
-    .from('scores')
-    .select('*')
-    .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-    .order('timestamp_ms', { ascending: false })
-    .limit(400);
+  try {
+    const rows = await postgrestRequest<ScoreRow[]>(
+      `scores?select=*&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&order=timestamp_ms.desc&limit=400`
+    );
+    const byPlayerMode = new Map<string, GlobalScoreEntry[]>();
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      const entry = mapScoreRow(row);
+      const groupKey = `${entry.uid || entry.playerCode || entry.id}::${entry.mode || 'infinite'}`;
+      const bucket = byPlayerMode.get(groupKey);
+      if (bucket) bucket.push(entry);
+      else byPlayerMode.set(groupKey, [entry]);
+    });
 
-  if (error) {
-    handleSupabaseError(error, OperationType.LIST, 'scores');
+    const toDelete: string[] = [];
+    byPlayerMode.forEach((group) => {
+      if (group.length <= 1) return;
+      group.sort((a, b) => compareLeaderboardEntries(a, b, 'score'));
+      for (let i = 1; i < group.length; i++) {
+        toDelete.push(group[i].id);
+      }
+    });
+
+    if (toDelete.length === 0) return 0;
+    await postgrestRequest<null>(`scores?id=${encodeInList(toDelete)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    });
+    emitTopic('scores');
+    return toDelete.length;
+  } catch (error) {
+    handleSupabaseError(error, OperationType.DELETE, 'scores');
   }
-
-  const byPlayerMode = new Map<string, GlobalScoreEntry[]>();
-  (data as ScoreRow[]).forEach((row) => {
-    const entry = mapScoreRow(row);
-    const groupKey = `${entry.uid || entry.playerCode || entry.id}::${entry.mode || 'infinite'}`;
-    const bucket = byPlayerMode.get(groupKey);
-    if (bucket) bucket.push(entry);
-    else byPlayerMode.set(groupKey, [entry]);
-  });
-
-  const toDelete: string[] = [];
-  byPlayerMode.forEach((group) => {
-    if (group.length <= 1) return;
-    group.sort((a, b) => compareLeaderboardEntries(a, b, 'score'));
-    for (let i = 1; i < group.length; i++) {
-      toDelete.push(group[i].id);
-    }
-  });
-
-  if (toDelete.length === 0) return 0;
-  const { error: delError } = await supabase.from('scores').delete().in('id', toDelete);
-  if (delError) {
-    handleSupabaseError(delError, OperationType.DELETE, 'scores');
-  }
-  return toDelete.length;
 }
 
 export async function fetchPostResetBestScoresMap(maxDocs = 300): Promise<Map<string, number>> {
   const bestByUid = new Map<string, number>();
-  if (!supabase) return bestByUid;
+  if (!isSupabaseConfigured) return bestByUid;
   try {
-    const [{ data, error }, legacyEntries] = await Promise.all([
-      supabase
-        .from('scores')
-        .select('uid, player_code, score')
-        .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-        .neq('player_code', DEVELOPER_PLAYER_CODE)
-        .order('score', { ascending: false })
-        .limit(maxDocs),
+    const [rows, legacyEntries] = await Promise.all([
+      postgrestRequest<{ uid?: string; player_code?: string; score?: number }[]>(
+        `scores?select=uid,player_code,score&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&player_code=neq.${encodeURIComponent(DEVELOPER_PLAYER_CODE)}&order=score.desc&limit=${maxDocs}`
+      ),
       fetchUnclaimedLegacyScores(),
     ]);
 
-    if (!error && Array.isArray(data)) {
-      (data as { uid?: string; player_code?: string; score?: number }[]).forEach((s) => {
+    if (Array.isArray(rows)) {
+      rows.forEach((s) => {
         if (!s.uid || s.player_code === DEVELOPER_PLAYER_CODE) return;
         const val = clampInt(s.score ?? 0, 0, 100000000);
         const prev = bestByUid.get(s.uid) ?? 0;
-        if (val > prev) {
-          bestByUid.set(s.uid, val);
-        }
+        if (val > prev) bestByUid.set(s.uid, val);
       });
     }
     legacyEntries.forEach((s) => {
@@ -1121,60 +1716,51 @@ export async function fetchPostResetBestScoresMap(maxDocs = 300): Promise<Map<st
 export async function lookupPlayerByCode(
   rawCode: string
 ): Promise<{ profile: PlayerProfile; scores: GlobalScoreEntry[] } | null> {
-  if (!supabase) return null;
+  if (!isSupabaseConfigured) return null;
   const code = rawCode.trim().toUpperCase();
   if (!isValidPlayerCodeFormat(code)) return null;
 
-  const { data: playerData, error } = await supabase
-    .from('players')
-    .select('*')
-    .eq('player_code', code)
-    .maybeSingle();
+  try {
+    const players = await postgrestRequest<PlayerRow[]>(
+      `players?select=*&player_code=eq.${encodeURIComponent(code)}&limit=1`
+    );
+    if (!Array.isArray(players) || !players[0]) return null;
 
-  if (error) {
+    const profile = mapPlayerRow(players[0]);
+    if (profile.playerCode === DEVELOPER_PLAYER_CODE) {
+      return { profile: { ...profile, bestScore: 0 }, scores: [] };
+    }
+
+    const scoreRows = await postgrestRequest<ScoreRow[]>(
+      `scores?select=*&uid=eq.${encodeURIComponent(profile.uid)}&timestamp_ms=gte.${LEADERBOARD_RESET_MS}&player_code=neq.${encodeURIComponent(DEVELOPER_PLAYER_CODE)}&order=score.desc&limit=50`
+    ).catch(() => [] as ScoreRow[]);
+
+    const scores = Array.isArray(scoreRows) ? scoreRows.map(mapScoreRow) : [];
+    const postResetBest = scores.reduce((m, s) => Math.max(m, s.score), 0);
+    return { profile: { ...profile, bestScore: postResetBest }, scores };
+  } catch (error) {
     handleSupabaseError(error, OperationType.GET, `players?player_code=${code}`);
   }
-  if (!playerData) return null;
-
-  const profile = mapPlayerRow(playerData as PlayerRow);
-  if (profile.playerCode === DEVELOPER_PLAYER_CODE) {
-    return { profile: { ...profile, bestScore: 0 }, scores: [] };
-  }
-
-  const { data: scoresData } = await supabase
-    .from('scores')
-    .select('*')
-    .eq('uid', profile.uid)
-    .gte('timestamp_ms', LEADERBOARD_RESET_MS)
-    .neq('player_code', DEVELOPER_PLAYER_CODE)
-    .order('score', { ascending: false })
-    .limit(50);
-
-  const scores = Array.isArray(scoresData) ? (scoresData as ScoreRow[]).map(mapScoreRow) : [];
-  const postResetBest = scores.reduce((m, s) => Math.max(m, s.score), 0);
-  return { profile: { ...profile, bestScore: postResetBest }, scores };
 }
 
 // --- Private Owner-Only Cloud Save ---
 export async function loadUserCloudSave(uid: string): Promise<CloudSavePayload | null> {
-  if (!supabase || !uid) return null;
-  const { data, error } = await supabase
-    .from('user_saves')
-    .select('*')
-    .eq('uid', uid)
-    .maybeSingle();
-
-  if (error) {
+  if (!isSupabaseConfigured || !isUuid(uid)) return null;
+  try {
+    const rows = await postgrestRequest<UserSaveRow[]>(
+      `user_saves?select=*&uid=eq.${encodeURIComponent(uid)}&limit=1`
+    );
+    return Array.isArray(rows) && rows[0] ? mapUserSaveRow(rows[0]) : null;
+  } catch (error) {
     handleSupabaseError(error, OperationType.GET, `user_saves/${uid}`);
   }
-  return data ? mapUserSaveRow(data as UserSaveRow) : null;
 }
 
 export async function saveUserCloudSave(
   uid: string,
   data: Omit<CloudSavePayload, 'uid'>
 ): Promise<void> {
-  if (!supabase || (isDeveloperUser(currentAuthUser) && currentAuthUser?.uid === uid)) {
+  if (!isSupabaseConfigured || (isDeveloperUser(currentAuthUser) && currentAuthUser?.uid === uid)) {
     return;
   }
 
@@ -1207,8 +1793,13 @@ export async function saveUserCloudSave(
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await supabase.from('user_saves').upsert(payload, { onConflict: 'uid' });
-  if (error) {
+  try {
+    await postgrestRequest<null>('user_saves?on_conflict=uid', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: payload,
+    });
+  } catch (error) {
     handleSupabaseError(error, OperationType.WRITE, `user_saves/${uid}`);
   }
 }
@@ -1217,60 +1808,43 @@ export function subscribeUserCloudSave(
   uid: string,
   onData: (save: CloudSavePayload) => void
 ): Unsubscribe {
-  if (!supabase || !uid) return () => {};
+  if (!isSupabaseConfigured || !isUuid(uid)) return () => {};
 
-  let disposed = false;
-  const channel = supabase
-    .channel(`user-save-${uid.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'user_saves',
-        filter: `uid=eq.${uid}`,
-      },
-      (payload) => {
-        if (disposed) return;
-        if (Date.now() - lastLocalCloudSaveAtMs < 1500) return;
-        const nextRow = payload.new as UserSaveRow | undefined;
-        if (nextRow && nextRow.uid === uid) {
-          onData(mapUserSaveRow(nextRow));
-        }
-      }
-    )
-    .subscribe();
-
-  return () => {
-    disposed = true;
-    if (supabase) {
-      void supabase.removeChannel(channel);
-    }
-  };
+  return createSmartSubscription<CloudSavePayload>({
+    topic: 'user_saves',
+    intervalMs: 25_000,
+    skipInitialFetch: true,
+    shouldSkipEmission: () => Date.now() - lastLocalCloudSaveAtMs < 1500,
+    fetcher: async () => {
+      const rows = await postgrestRequest<UserSaveRow[]>(
+        `user_saves?select=*&uid=eq.${encodeURIComponent(uid)}&limit=1`
+      );
+      return Array.isArray(rows) && rows[0] ? mapUserSaveRow(rows[0]) : null;
+    },
+    onData,
+  });
 }
 
 // --- Private Owner-Only Cross-Device Sync (Cosmetics, Titles, Gacha, Daily, Active Match) ---
 export async function loadUserCrossDeviceSync(
   uid: string
 ): Promise<{ data: UserCrossDeviceSyncPayload | null; permissionPending?: boolean }> {
-  if (!supabase || !uid) return { data: null };
-  const { data, error } = await supabase
-    .from('user_sync')
-    .select('*')
-    .eq('uid', uid)
-    .maybeSingle();
-
-  if (error) {
+  if (!isSupabaseConfigured || !isUuid(uid)) return { data: null };
+  try {
+    const rows = await postgrestRequest<UserSyncRow[]>(
+      `user_sync?select=*&uid=eq.${encodeURIComponent(uid)}&limit=1`
+    );
+    return { data: Array.isArray(rows) && rows[0] ? mapUserSyncRow(rows[0]) : null };
+  } catch (error) {
     return { data: null, permissionPending: isSchemaOrPermissionError(error) };
   }
-  return { data: data ? mapUserSyncRow(data as UserSyncRow) : null };
 }
 
 export async function saveUserCrossDeviceSync(
   uid: string,
   data: Omit<UserCrossDeviceSyncPayload, 'uid'>
 ): Promise<{ ok: boolean; permissionPending?: boolean }> {
-  if (!supabase || !uid) return { ok: false };
+  if (!isSupabaseConfigured || !isUuid(uid)) return { ok: false };
   const payload = {
     uid,
     device_id: String(data.deviceId || 'web').slice(0, 64),
@@ -1288,11 +1862,16 @@ export async function saveUserCrossDeviceSync(
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await supabase.from('user_sync').upsert(payload, { onConflict: 'uid' });
-  if (error) {
+  try {
+    await postgrestRequest<null>('user_sync?on_conflict=uid', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: payload,
+    });
+    return { ok: true };
+  } catch (error) {
     return { ok: false, permissionPending: isSchemaOrPermissionError(error) };
   }
-  return { ok: true };
 }
 
 export function subscribeUserCrossDeviceSync(
@@ -1300,39 +1879,25 @@ export function subscribeUserCrossDeviceSync(
   onData: (payload: UserCrossDeviceSyncPayload) => void,
   onPermissionPending?: () => void
 ): Unsubscribe {
-  if (!supabase || !uid) return () => {};
+  if (!isSupabaseConfigured || !isUuid(uid)) return () => {};
 
-  let disposed = false;
-  const channel = supabase
-    .channel(`user-sync-${uid.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'user_sync',
-        filter: `uid=eq.${uid}`,
-      },
-      (payload) => {
-        if (disposed) return;
-        const nextRow = payload.new as UserSyncRow | undefined;
-        if (nextRow && nextRow.uid === uid) {
-          onData(mapUserSyncRow(nextRow));
-        }
-      }
-    )
-    .subscribe((status, err) => {
-      if (status === 'CHANNEL_ERROR' && err && isSchemaOrPermissionError(err)) {
+  return createSmartSubscription<UserCrossDeviceSyncPayload>({
+    topic: 'user_sync',
+    intervalMs: 25_000,
+    skipInitialFetch: true,
+    fetcher: async () => {
+      const rows = await postgrestRequest<UserSyncRow[]>(
+        `user_sync?select=*&uid=eq.${encodeURIComponent(uid)}&limit=1`
+      );
+      return Array.isArray(rows) && rows[0] ? mapUserSyncRow(rows[0]) : null;
+    },
+    onData,
+    onError: (err) => {
+      if (isSchemaOrPermissionError(err)) {
         onPermissionPending?.();
       }
-    });
-
-  return () => {
-    disposed = true;
-    if (supabase) {
-      void supabase.removeChannel(channel);
-    }
-  };
+    },
+  });
 }
 
 // --- Custom Player Avatars (Compact, LRU-Bounded, Reactive) ---
@@ -1390,7 +1955,7 @@ export function subscribeAvatarUpdate(
 }
 
 export async function fetchPlayerAvatar(uid: string, forceRefresh = false): Promise<string | null> {
-  if (!uid || !supabase || !isUuid(uid)) return null;
+  if (!uid || !isSupabaseConfigured || !isUuid(uid)) return null;
   if (!forceRefresh && avatarCache.has(uid)) {
     return getCachedPlayerAvatar(uid) ?? null;
   }
@@ -1400,16 +1965,12 @@ export async function fetchPlayerAvatar(uid: string, forceRefresh = false): Prom
   const promise = (async () => {
     const path = `player_avatars/${uid}`;
     try {
-      const { data, error } = await supabase
-        .from('player_avatars')
-        .select('avatar_data_url')
-        .eq('uid', uid)
-        .maybeSingle();
-
-      if (error) throw error;
+      const rows = await postgrestRequest<{ avatar_data_url?: string }[]>(
+        `player_avatars?select=avatar_data_url&uid=eq.${encodeURIComponent(uid)}&limit=1`
+      );
       const dataUrl =
-        data && typeof (data as { avatar_data_url?: string }).avatar_data_url === 'string'
-          ? (data as { avatar_data_url: string }).avatar_data_url
+        Array.isArray(rows) && rows[0] && typeof rows[0].avatar_data_url === 'string'
+          ? rows[0].avatar_data_url
           : null;
       const safeUrl = isValidAvatarDataUrl(dataUrl) ? dataUrl : null;
       setCachedAvatar(uid, safeUrl);
@@ -1432,32 +1993,35 @@ export async function savePlayerAvatar(uid: string, avatarDataUrl: string): Prom
   if (!isValidAvatarDataUrl(avatarDataUrl)) {
     throw new Error('INVALID_AVATAR_DATA');
   }
-  const client = requireClient(`player_avatars/${uid}`);
-  const { error } = await client.from('player_avatars').upsert(
-    {
-      uid,
-      avatar_data_url: avatarDataUrl,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'uid' }
-  );
-
-  if (error) {
+  try {
+    await postgrestRequest<null>('player_avatars?on_conflict=uid', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: {
+        uid,
+        avatar_data_url: avatarDataUrl,
+        updated_at: new Date().toISOString(),
+      },
+    });
+    setCachedAvatar(uid, avatarDataUrl);
+    notifyAvatarListeners(uid, avatarDataUrl);
+    return avatarDataUrl;
+  } catch (error) {
     handleSupabaseError(error, OperationType.WRITE, `player_avatars/${uid}`);
   }
-  setCachedAvatar(uid, avatarDataUrl);
-  notifyAvatarListeners(uid, avatarDataUrl);
-  return avatarDataUrl;
 }
 
 export async function deletePlayerAvatar(uid: string): Promise<void> {
-  const client = requireClient(`player_avatars/${uid}`);
-  const { error } = await client.from('player_avatars').delete().eq('uid', uid);
-  if (error) {
+  try {
+    await postgrestRequest<null>(`player_avatars?uid=eq.${encodeURIComponent(uid)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    });
+    setCachedAvatar(uid, null);
+    notifyAvatarListeners(uid, null);
+  } catch (error) {
     handleSupabaseError(error, OperationType.DELETE, `player_avatars/${uid}`);
   }
-  setCachedAvatar(uid, null);
-  notifyAvatarListeners(uid, null);
 }
 
 // --- Friend System (Deterministic IDs + Atomic RPC Acceptance) ---
@@ -1477,72 +2041,93 @@ export async function sendFriendRequest(
     throw new Error('SELF_ADD');
   }
 
-  const client = requireClient('friend_requests');
   const friendshipId = buildFriendshipId(myProfile.uid, targetProfile.uid);
   const outgoingId = buildFriendRequestId(myProfile.uid, targetProfile.uid);
   const incomingId = buildFriendRequestId(targetProfile.uid, myProfile.uid);
 
-  const [existingFriendRes, existingOutgoingRes, existingIncomingRes] = await Promise.all([
-    client.from('friendships').select('id').eq('id', friendshipId).maybeSingle(),
-    client.from('friend_requests').select('id').eq('id', outgoingId).maybeSingle(),
-    client.from('friend_requests').select('*').eq('id', incomingId).maybeSingle(),
+  const [existingFriendRows, existingOutgoingRows, existingIncomingRows] = await Promise.all([
+    postgrestRequest<{ id: string }[]>(
+      `friendships?select=id&id=eq.${encodeURIComponent(friendshipId)}&limit=1`
+    ),
+    postgrestRequest<{ id: string }[]>(
+      `friend_requests?select=id&id=eq.${encodeURIComponent(outgoingId)}&limit=1`
+    ),
+    postgrestRequest<FriendRequestRow[]>(
+      `friend_requests?select=*&id=eq.${encodeURIComponent(incomingId)}&limit=1`
+    ),
   ]);
 
-  if (existingFriendRes.data) {
+  if (Array.isArray(existingFriendRows) && existingFriendRows.length > 0) {
     return 'already_friends';
   }
-  if (existingOutgoingRes.data) {
+  if (Array.isArray(existingOutgoingRows) && existingOutgoingRows.length > 0) {
     return 'already_sent';
   }
 
-  if (existingIncomingRes.data) {
-    await acceptFriendRequest(mapFriendRequestRow(existingIncomingRes.data as FriendRequestRow));
+  if (Array.isArray(existingIncomingRows) && existingIncomingRows[0]) {
+    await acceptFriendRequest(mapFriendRequestRow(existingIncomingRows[0]));
     return 'accepted';
   }
 
-  const { error } = await client.from('friend_requests').insert({
-    id: outgoingId,
-    from_uid: myProfile.uid,
-    to_uid: targetProfile.uid,
-    from_code: myProfile.playerCode,
-    to_code: targetProfile.playerCode,
-    from_nickname: sanitizeNickname(myProfile.nickname) || 'BlockPlayer',
-    from_avatar_color: sanitizeHexColor(myProfile.avatarColor),
-    to_nickname: sanitizeNickname(targetProfile.nickname) || 'BlockPlayer',
-    to_avatar_color: sanitizeHexColor(targetProfile.avatarColor),
-    status: 'pending',
-  });
-
-  if (error) {
+  try {
+    await postgrestRequest<null>('friend_requests', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: {
+        id: outgoingId,
+        from_uid: myProfile.uid,
+        to_uid: targetProfile.uid,
+        from_code: myProfile.playerCode,
+        to_code: targetProfile.playerCode,
+        from_nickname: sanitizeNickname(myProfile.nickname) || 'BlockPlayer',
+        from_avatar_color: sanitizeHexColor(myProfile.avatarColor),
+        to_nickname: sanitizeNickname(targetProfile.nickname) || 'BlockPlayer',
+        to_avatar_color: sanitizeHexColor(targetProfile.avatarColor),
+        status: 'pending',
+      },
+    });
+    emitTopic('friend_requests');
+    return 'sent';
+  } catch (error) {
     handleSupabaseError(error, OperationType.CREATE, `friend_requests/${outgoingId}`);
   }
-  return 'sent';
 }
 
 export async function acceptFriendRequest(request: FriendRequest): Promise<void> {
-  const client = requireClient(`friend_requests/${request.id}`);
   const incomingReqId = request.id || buildFriendRequestId(request.fromUid, request.toUid);
-  const { error } = await client.rpc('accept_friend_request', {
-    p_request_id: incomingReqId,
-  });
-  if (error) {
+  try {
+    await postgrestRequest<boolean>('rpc/accept_friend_request', {
+      method: 'POST',
+      body: { p_request_id: incomingReqId },
+    });
+    emitTopic('friend_requests');
+    emitTopic('friendships');
+  } catch (error) {
     handleSupabaseError(error, OperationType.WRITE, `accept_friend_request(${incomingReqId})`);
   }
 }
 
 export async function declineOrCancelFriendRequest(requestId: string): Promise<void> {
-  const client = requireClient(`friend_requests/${requestId}`);
-  const { error } = await client.from('friend_requests').delete().eq('id', requestId);
-  if (error) {
+  try {
+    await postgrestRequest<null>(`friend_requests?id=eq.${encodeURIComponent(requestId)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    });
+    emitTopic('friend_requests');
+  } catch (error) {
     handleSupabaseError(error, OperationType.DELETE, `friend_requests/${requestId}`);
   }
 }
 
 export async function removeFriend(myUid: string, friendUid: string): Promise<void> {
   const friendshipId = buildFriendshipId(myUid, friendUid);
-  const client = requireClient(`friendships/${friendshipId}`);
-  const { error } = await client.from('friendships').delete().eq('id', friendshipId);
-  if (error) {
+  try {
+    await postgrestRequest<null>(`friendships?id=eq.${encodeURIComponent(friendshipId)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    });
+    emitTopic('friendships');
+  } catch (error) {
     handleSupabaseError(error, OperationType.DELETE, `friendships/${friendshipId}`);
   }
 }
@@ -1552,51 +2137,23 @@ export function subscribeIncomingFriendRequests(
   onData: (requests: FriendRequest[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  if (!supabase || !myUid) {
+  if (!isSupabaseConfigured || !isUuid(myUid)) {
     queueMicrotask(() => onData([]));
     return () => {};
   }
 
-  let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const load = async () => {
-    if (disposed || !supabase) return;
-    const { data, error } = await supabase
-      .from('friend_requests')
-      .select('*')
-      .eq('to_uid', myUid)
-      .order('created_at', { ascending: false })
-      .limit(50);
-
-    if (disposed) return;
-    if (error) {
-      onError?.(new Error(error.message));
-      return;
-    }
-    onData((data as FriendRequestRow[]).map(mapFriendRequestRow));
-  };
-
-  void load();
-
-  const channel = supabase
-    .channel(`friend-req-in-${myUid.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'friend_requests', filter: `to_uid=eq.${myUid}` },
-      () => {
-        if (disposed) return;
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => void load(), 150);
-      }
-    )
-    .subscribe();
-
-  return () => {
-    disposed = true;
-    if (timer) clearTimeout(timer);
-    if (supabase) void supabase.removeChannel(channel);
-  };
+  return createSmartSubscription<FriendRequest[]>({
+    topic: 'friend_requests',
+    intervalMs: 25_000,
+    fetcher: async () => {
+      const rows = await postgrestRequest<FriendRequestRow[]>(
+        `friend_requests?select=*&to_uid=eq.${encodeURIComponent(myUid)}&order=created_at.desc&limit=50`
+      );
+      return Array.isArray(rows) ? rows.map(mapFriendRequestRow) : [];
+    },
+    onData,
+    onError,
+  });
 }
 
 export function subscribeOutgoingFriendRequests(
@@ -1604,51 +2161,23 @@ export function subscribeOutgoingFriendRequests(
   onData: (requests: FriendRequest[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  if (!supabase || !myUid) {
+  if (!isSupabaseConfigured || !isUuid(myUid)) {
     queueMicrotask(() => onData([]));
     return () => {};
   }
 
-  let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const load = async () => {
-    if (disposed || !supabase) return;
-    const { data, error } = await supabase
-      .from('friend_requests')
-      .select('*')
-      .eq('from_uid', myUid)
-      .order('created_at', { ascending: false })
-      .limit(50);
-
-    if (disposed) return;
-    if (error) {
-      onError?.(new Error(error.message));
-      return;
-    }
-    onData((data as FriendRequestRow[]).map(mapFriendRequestRow));
-  };
-
-  void load();
-
-  const channel = supabase
-    .channel(`friend-req-out-${myUid.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'friend_requests', filter: `from_uid=eq.${myUid}` },
-      () => {
-        if (disposed) return;
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => void load(), 150);
-      }
-    )
-    .subscribe();
-
-  return () => {
-    disposed = true;
-    if (timer) clearTimeout(timer);
-    if (supabase) void supabase.removeChannel(channel);
-  };
+  return createSmartSubscription<FriendRequest[]>({
+    topic: 'friend_requests',
+    intervalMs: 25_000,
+    fetcher: async () => {
+      const rows = await postgrestRequest<FriendRequestRow[]>(
+        `friend_requests?select=*&from_uid=eq.${encodeURIComponent(myUid)}&order=created_at.desc&limit=50`
+      );
+      return Array.isArray(rows) ? rows.map(mapFriendRequestRow) : [];
+    },
+    onData,
+    onError,
+  });
 }
 
 export function subscribeFriendships(
@@ -1656,50 +2185,23 @@ export function subscribeFriendships(
   onData: (friendships: Friendship[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  if (!supabase || !myUid) {
+  if (!isSupabaseConfigured || !isUuid(myUid)) {
     queueMicrotask(() => onData([]));
     return () => {};
   }
 
-  let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const load = async () => {
-    if (disposed || !supabase) return;
-    const { data, error } = await supabase
-      .from('friendships')
-      .select('*')
-      .contains('members', [myUid])
-      .limit(100);
-
-    if (disposed) return;
-    if (error) {
-      onError?.(new Error(error.message));
-      return;
-    }
-    onData((data as FriendshipRow[]).map(mapFriendshipRow));
-  };
-
-  void load();
-
-  const channel = supabase
-    .channel(`friendships-${myUid.slice(0, 8)}-${Math.random().toString(36).slice(2, 8)}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'friendships' },
-      () => {
-        if (disposed) return;
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => void load(), 150);
-      }
-    )
-    .subscribe();
-
-  return () => {
-    disposed = true;
-    if (timer) clearTimeout(timer);
-    if (supabase) void supabase.removeChannel(channel);
-  };
+  return createSmartSubscription<Friendship[]>({
+    topic: 'friendships',
+    intervalMs: 25_000,
+    fetcher: async () => {
+      const rows = await postgrestRequest<FriendshipRow[]>(
+        `friendships?select=*&members=cs.${encodeURIComponent(`{${myUid}}`)}&limit=100`
+      );
+      return Array.isArray(rows) ? rows.map(mapFriendshipRow) : [];
+    },
+    onData,
+    onError,
+  });
 }
 
 export async function fetchFriendProfiles(
@@ -1821,37 +2323,40 @@ export async function submitBugReport(
     createdAtMs,
   };
 
-  if (!supabase) {
+  if (!isSupabaseConfigured) {
     const localEntry: BugReportEntry = { ...entry, localOnly: true };
     saveLocalBugReports([localEntry, ...loadLocalBugReports()]);
     return { entry: localEntry, syncedToCloud: false, permissionPending: true };
   }
 
-  const { error } = await supabase.from('bug_reports').insert({
-    id: reportId,
-    category: input.category,
-    title,
-    description,
-    status: 'open',
-    reporter_uid: reporterUid,
-    reporter_code: reporterCode,
-    reporter_nickname: reporterNickname,
-    contact: contact || null,
-    diagnostics: cleanDiagnostics,
-    created_at_ms: createdAtMs,
-  });
-
-  if (!error) {
+  try {
+    await postgrestRequest<null>('bug_reports', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: {
+        id: reportId,
+        category: input.category,
+        title,
+        description,
+        status: 'open',
+        reporter_uid: reporterUid,
+        reporter_code: reporterCode,
+        reporter_nickname: reporterNickname,
+        contact: contact || null,
+        diagnostics: cleanDiagnostics,
+        created_at_ms: createdAtMs,
+      },
+    });
     return { entry, syncedToCloud: true };
+  } catch (error) {
+    const localEntry: BugReportEntry = { ...entry, localOnly: true };
+    saveLocalBugReports([localEntry, ...loadLocalBugReports()]);
+    return {
+      entry: localEntry,
+      syncedToCloud: false,
+      permissionPending: isSchemaOrPermissionError(error),
+    };
   }
-
-  const localEntry: BugReportEntry = { ...entry, localOnly: true };
-  saveLocalBugReports([localEntry, ...loadLocalBugReports()]);
-  return {
-    entry: localEntry,
-    syncedToCloud: false,
-    permissionPending: isSchemaOrPermissionError(error),
-  };
 }
 
 export async function fetchBugReportsAdmin(maxCount = 120): Promise<{
@@ -1860,31 +2365,29 @@ export async function fetchBugReportsAdmin(maxCount = 120): Promise<{
   permissionPending?: boolean;
 }> {
   const localItems = loadLocalBugReports();
-  if (!supabase || !isDeveloperUser(currentAuthUser)) {
+  if (!isSupabaseConfigured || !isDeveloperUser(currentAuthUser)) {
     return { entries: [], cloudError: 'Developer authentication required' };
   }
 
-  const { data, error } = await supabase
-    .from('bug_reports')
-    .select('*')
-    .order('created_at_ms', { ascending: false })
-    .limit(maxCount);
-
-  if (error) {
+  try {
+    const rows = await postgrestRequest<BugReportRow[]>(
+      `bug_reports?select=*&order=created_at_ms.desc&limit=${maxCount}`
+    );
+    const cloudEntries = (Array.isArray(rows) ? rows : []).map(mapBugReportRow);
+    const seen = new Set(cloudEntries.map((e) => e.id));
+    const merged = [
+      ...cloudEntries,
+      ...localItems.filter((item) => !seen.has(item.id)),
+    ].sort((a, b) => b.createdAtMs - a.createdAtMs);
+    return { entries: merged };
+  } catch (error) {
+    const { message } = getErrorCodeAndMessage(error);
     return {
       entries: localItems.sort((a, b) => b.createdAtMs - a.createdAtMs),
-      cloudError: error.message,
+      cloudError: message,
       permissionPending: isSchemaOrPermissionError(error),
     };
   }
-
-  const cloudEntries = (data as BugReportRow[]).map(mapBugReportRow);
-  const seen = new Set(cloudEntries.map((e) => e.id));
-  const merged = [
-    ...cloudEntries,
-    ...localItems.filter((item) => !seen.has(item.id)),
-  ].sort((a, b) => b.createdAtMs - a.createdAtMs);
-  return { entries: merged };
 }
 
 export async function updateBugReportAdmin(
@@ -1904,17 +2407,17 @@ export async function updateBugReportAdmin(
   if (!isDeveloperUser(currentAuthUser)) {
     throw new Error('Developer authentication required');
   }
-  const client = requireClient(`bug_reports/${reportId}`);
-  const { error } = await client
-    .from('bug_reports')
-    .update({
-      status: patch.status,
-      dev_note: cleanNote,
-      updated_at_ms: updatedAtMs,
-    })
-    .eq('id', reportId);
-
-  if (error) {
+  try {
+    await postgrestRequest<null>(`bug_reports?id=eq.${encodeURIComponent(reportId)}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: {
+        status: patch.status,
+        dev_note: cleanNote,
+        updated_at_ms: updatedAtMs,
+      },
+    });
+  } catch (error) {
     handleSupabaseError(error, OperationType.UPDATE, `bug_reports/${reportId}`);
   }
 }
@@ -1930,9 +2433,12 @@ export async function deleteBugReportAdmin(
   if (!isDeveloperUser(currentAuthUser)) {
     throw new Error('Developer authentication required');
   }
-  const client = requireClient(`bug_reports/${reportId}`);
-  const { error } = await client.from('bug_reports').delete().eq('id', reportId);
-  if (error) {
+  try {
+    await postgrestRequest<null>(`bug_reports?id=eq.${encodeURIComponent(reportId)}`, {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    });
+  } catch (error) {
     handleSupabaseError(error, OperationType.DELETE, `bug_reports/${reportId}`);
   }
 }
@@ -1962,15 +2468,15 @@ export async function recordAccountLoginSession(
   appVersion: string,
   incrementLoginCount = true
 ): Promise<void> {
-  if (!supabase || !user || !user.uid || !user.emailVerified) return;
+  if (!isSupabaseConfigured || !user || !isUuid(user.uid) || !user.emailVerified) return;
   try {
-    const { data: existingData } = await supabase
-      .from('account_registry')
-      .select('created_at_ms, login_count')
-      .eq('uid', user.uid)
-      .maybeSingle();
+    const existingRows = await postgrestRequest<
+      { created_at_ms?: number; login_count?: number }[]
+    >(
+      `account_registry?select=created_at_ms,login_count&uid=eq.${encodeURIComponent(user.uid)}&limit=1`
+    ).catch(() => []);
 
-    const existing = existingData as { created_at_ms?: number; login_count?: number } | null;
+    const existing = Array.isArray(existingRows) ? existingRows[0] : undefined;
     const nowMs = Date.now();
     const createdAtMs =
       typeof existing?.created_at_ms === 'number' && existing.created_at_ms > 0
@@ -1995,8 +2501,10 @@ export async function recordAccountLoginSession(
     const playerCode = (profile?.playerCode || 'ONBOARDING').slice(0, 16);
     const avatarColor = sanitizeHexColor(profile?.avatarColor || '#4f46e5');
 
-    await supabase.from('account_registry').upsert(
-      {
+    await postgrestRequest<null>('account_registry?on_conflict=uid', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: {
         uid: user.uid,
         email: rawEmail,
         display_name: rawDisplay,
@@ -2011,8 +2519,7 @@ export async function recordAccountLoginSession(
         login_count: loginCount,
         last_login_at: new Date(nowMs).toISOString(),
       },
-      { onConflict: 'uid' }
-    );
+    });
   } catch {
     // Gracefully skip if schema is not initialized yet
   }
@@ -2023,7 +2530,7 @@ export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
   registryPermissionPending?: boolean;
   cloudError?: string;
 }> {
-  if (!supabase || !isDeveloperUser(currentAuthUser)) {
+  if (!isSupabaseConfigured || !isDeveloperUser(currentAuthUser)) {
     return { accounts: [], cloudError: 'Developer authentication required' };
   }
 
@@ -2042,85 +2549,82 @@ export async function fetchAllAccountsAdmin(maxCount = 200): Promise<{
 
   const postResetBestMap = await fetchPostResetBestScoresMap(300);
 
-  const { data: playersData, error: playersErr } = await supabase
-    .from('players')
-    .select('*')
-    .limit(maxCount);
-
-  if (playersErr) {
-    cloudError = playersErr.message;
-  } else if (Array.isArray(playersData)) {
-    (playersData as PlayerRow[]).forEach((p) => {
-      const uid = p.uid;
-      const pCode = p.player_code || '-';
-      const createdMs = toMs(p.created_at);
-      const updatedMs = toMs(p.updated_at);
-      const cleanBest = pCode === DEVELOPER_PLAYER_CODE ? 0 : (postResetBestMap.get(uid) ?? 0);
-      byUid.set(uid, {
-        uid,
-        playerCode: pCode,
-        nickname: p.nickname || 'Unknown',
-        avatarColor: p.avatar_color || '#4f46e5',
-        email: '',
-        displayName: '',
-        provider: 'google',
-        createdAtMs: createdMs,
-        lastLoginAtMs: updatedMs || createdMs,
-        loginCount: 0,
-        platform: '-',
-        appVersion: '-',
-        bestScore: cleanBest,
-        totalCrowns: Number(p.total_crowns || 0),
-        totalMerit: Number(p.total_merit || 0),
-        hasRegistryRecord: false,
+  try {
+    const playersData = await postgrestRequest<PlayerRow[]>(`players?select=*&limit=${maxCount}`);
+    if (Array.isArray(playersData)) {
+      playersData.forEach((p) => {
+        const uid = p.uid;
+        const pCode = p.player_code || '-';
+        const createdMs = toMs(p.created_at);
+        const updatedMs = toMs(p.updated_at);
+        const cleanBest = pCode === DEVELOPER_PLAYER_CODE ? 0 : (postResetBestMap.get(uid) ?? 0);
+        byUid.set(uid, {
+          uid,
+          playerCode: pCode,
+          nickname: p.nickname || 'Unknown',
+          avatarColor: p.avatar_color || '#4f46e5',
+          email: '',
+          displayName: '',
+          provider: 'google',
+          createdAtMs: createdMs,
+          lastLoginAtMs: updatedMs || createdMs,
+          loginCount: 0,
+          platform: '-',
+          appVersion: '-',
+          bestScore: cleanBest,
+          totalCrowns: Number(p.total_crowns || 0),
+          totalMerit: Number(p.total_merit || 0),
+          hasRegistryRecord: false,
+        });
       });
-    });
+    }
+  } catch (err) {
+    cloudError = getErrorCodeAndMessage(err).message;
   }
 
-  const { data: regData, error: regErr } = await supabase
-    .from('account_registry')
-    .select('*')
-    .order('last_login_at_ms', { ascending: false })
-    .limit(maxCount);
-
-  if (regErr) {
-    if (isSchemaOrPermissionError(regErr)) {
+  try {
+    const regData = await postgrestRequest<AccountRegistryRow[]>(
+      `account_registry?select=*&order=last_login_at_ms.desc&limit=${maxCount}`
+    );
+    if (Array.isArray(regData)) {
+      regData.forEach((r) => {
+        const uid = r.uid;
+        const existing = byUid.get(uid);
+        const lastLoginMs =
+          Number(r.last_login_at_ms || 0) || toMs(r.last_login_at) || existing?.lastLoginAtMs || 0;
+        const createdMs = Number(r.created_at_ms || 0) || existing?.createdAtMs || lastLoginMs;
+        const resolvedCode =
+          existing?.playerCode && existing.playerCode !== '-'
+            ? existing.playerCode
+            : r.player_code || 'ONBOARDING';
+        const cleanBest =
+          resolvedCode === DEVELOPER_PLAYER_CODE ? 0 : (postResetBestMap.get(uid) ?? 0);
+        byUid.set(uid, {
+          uid,
+          playerCode: resolvedCode,
+          nickname: existing?.nickname || r.nickname || r.display_name || 'Unknown',
+          avatarColor: existing?.avatarColor || r.avatar_color || '#4f46e5',
+          email: r.email || '',
+          displayName: r.display_name || '',
+          provider: r.provider || 'google',
+          createdAtMs: createdMs,
+          lastLoginAtMs: lastLoginMs,
+          loginCount: Number(r.login_count || 1),
+          platform: r.platform || 'Web',
+          appVersion: r.app_version || '-',
+          bestScore: cleanBest,
+          totalCrowns: existing?.totalCrowns || 0,
+          totalMerit: existing?.totalMerit || 0,
+          hasRegistryRecord: true,
+        });
+      });
+    }
+  } catch (err) {
+    if (isSchemaOrPermissionError(err)) {
       registryPermissionPending = true;
     } else if (!cloudError) {
-      cloudError = regErr.message;
+      cloudError = getErrorCodeAndMessage(err).message;
     }
-  } else if (Array.isArray(regData)) {
-    (regData as AccountRegistryRow[]).forEach((r) => {
-      const uid = r.uid;
-      const existing = byUid.get(uid);
-      const lastLoginMs =
-        Number(r.last_login_at_ms || 0) || toMs(r.last_login_at) || existing?.lastLoginAtMs || 0;
-      const createdMs = Number(r.created_at_ms || 0) || existing?.createdAtMs || lastLoginMs;
-      const resolvedCode =
-        existing?.playerCode && existing.playerCode !== '-'
-          ? existing.playerCode
-          : r.player_code || 'ONBOARDING';
-      const cleanBest =
-        resolvedCode === DEVELOPER_PLAYER_CODE ? 0 : (postResetBestMap.get(uid) ?? 0);
-      byUid.set(uid, {
-        uid,
-        playerCode: resolvedCode,
-        nickname: existing?.nickname || r.nickname || r.display_name || 'Unknown',
-        avatarColor: existing?.avatarColor || r.avatar_color || '#4f46e5',
-        email: r.email || '',
-        displayName: r.display_name || '',
-        provider: r.provider || 'google',
-        createdAtMs: createdMs,
-        lastLoginAtMs: lastLoginMs,
-        loginCount: Number(r.login_count || 1),
-        platform: r.platform || 'Web',
-        appVersion: r.app_version || '-',
-        bestScore: cleanBest,
-        totalCrowns: existing?.totalCrowns || 0,
-        totalMerit: existing?.totalMerit || 0,
-        hasRegistryRecord: true,
-      });
-    });
   }
 
   const accounts = Array.from(byUid.values()).sort(
